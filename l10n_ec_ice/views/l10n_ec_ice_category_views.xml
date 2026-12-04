@@ -10,6 +10,9 @@
                 <field name="type"/>
                 <field name="specific_rate"/>
                 <field name="ad_valorem_rate"/>
+                <field name="ice_group"/>
+                <field name="resolution"/>
+                <field name="year"/>
             </list>
         </field>
     </record>
@@ -32,7 +35,14 @@
                     </group>
                     <group string="Rates">
                          <field name="specific_rate" invisible="type == 'ad_valorem'"/>
-                         <field name="ad_valorem_rate" invisible="type != 'ad_valorem'"/>
+                         <field name="ad_valorem_rate" invisible="type not in ('ad_valorem', 'mixed_content')"/>
+                         <field name="price_threshold" invisible="type != 'mixed_content'"/>
+                    </group>
+                    <group string="Legal Basis">
+                        <field name="ice_group"/>
+                        <field name="resolution"/>
+                        <field name="year"/>
+                        <field name="notes"/>
                     </group>
                 </sheet>
             </form>

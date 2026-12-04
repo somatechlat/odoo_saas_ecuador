@@ -9,6 +9,7 @@
                 <group string="Ecuador ICE" name="l10n_ec_ice">
                     <field name="l10n_ec_ice_category_id"/>
                     <field name="l10n_ec_ice_unit_content" invisible="not l10n_ec_ice_category_id"/>
+                    <field name="l10n_ec_ice_unit_volume" invisible="not l10n_ec_ice_category_id"/>
                     <field name="l10n_ec_pvp" invisible="not l10n_ec_ice_category_id"/>
                 </group>
             </xpath>

@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ===================================================================
+         Reference interest rates — Tarifario BIESS, vigencia noviembre 2026
+         (Banco del IESS, biess.fin.ec — Ley de Transparencia, tarifario
+         2026/tarifario/TARIFARIO_noviembre-2026.pdf).
+
+         Tasas nominales anuales; el tarifario establece reajuste cada
+         180 días. Estos registros son REFERENCIA citable: cada préstamo
+         debe llevar su tasa explícita (campo annual_interest_rate del
+         préstamo) o una declaración explícita de interés libre — no existe
+         tasa implícita ni fallback silencioso en este módulo.
+    ==================================================================== -->
+
+    <!-- ================ IESS QUIROGRAFARIO (tasa nominal anual) ======== -->
+    <record id="loan_rate_qui_1_6" model="l10n_ec.loan.rate">
+        <field name="name">Quirografario 1-6 meses</field>
+        <field name="loan_type">iess_qui</field>
+        <field name="product_line">Quirografario</field>
+        <field name="term_from">1</field>
+        <field name="term_to">6</field>
+        <field name="annual_rate">6.50</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+    </record>
+    <record id="loan_rate_qui_7_9" model="l10n_ec.loan.rate">
+        <field name="name">Quirografario 7-9 meses</field>
+        <field name="loan_type">iess_qui</field>
+        <field name="product_line">Quirografario</field>
+        <field name="term_from">7</field>
+        <field name="term_to">9</field>
+        <field name="annual_rate">7.50</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+    </record>
+    <record id="loan_rate_qui_10_12" model="l10n_ec.loan.rate">
+        <field name="name">Quirografario 10-12 meses</field>
+        <field name="loan_type">iess_qui</field>
+        <field name="product_line">Quirografario</field>
+        <field name="term_from">10</field>
+        <field name="term_to">12</field>
+        <field name="annual_rate">8.50</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+    </record>
+    <record id="loan_rate_qui_13_48" model="l10n_ec.loan.rate">
+        <field name="name">Quirografario 13-48 meses</field>
+        <field name="loan_type">iess_qui</field>
+        <field name="product_line">Quirografario</field>
+        <field name="term_from">13</field>
+        <field name="term_to">48</field>
+        <field name="annual_rate">11.00</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+    </record>
+    <record id="loan_rate_qui_49_60" model="l10n_ec.loan.rate">
+        <field name="name">Quirografario 49-60 meses</field>
+        <field name="loan_type">iess_qui</field>
+        <field name="product_line">Quirografario</field>
+        <field name="term_from">49</field>
+        <field name="term_to">60</field>
+        <field name="annual_rate">12.99</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+        <field name="notes">Jubilados: 12,84% nominal anual para 49-60 meses.</field>
+    </record>
+    <record id="loan_rate_qui_jub_49_60" model="l10n_ec.loan.rate">
+        <field name="name">Quirografario jubilados 49-60 meses</field>
+        <field name="loan_type">iess_qui</field>
+        <field name="product_line">Quirografario (jubilados)</field>
+        <field name="term_from">49</field>
+        <field name="term_to">60</field>
+        <field name="annual_rate">12.84</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+    </record>
+
+    <!-- ================ IESS HIPOTECARIO (tasa nominal anual) ========== -->
+    <record id="loan_rate_hip_credicasa" model="l10n_ec.loan.rate">
+        <field name="name">Hipotecario Vivienda Premier Credicasa (hasta USD 65.000)</field>
+        <field name="loan_type">iess_hip</field>
+        <field name="product_line">Vivienda Premier Credicasa</field>
+        <field name="term_from">1</field>
+        <field name="term_to">360</field>
+        <field name="annual_rate">2.99</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+        <field name="notes">Vivienda nueva y de primer uso; monto aprobado hasta USD 65.000; avalúo comercial hasta USD 71.504,70. Efectiva anual 3,03%.</field>
+    </record>
+    <record id="loan_rate_hip_preferencial" model="l10n_ec.loan.rate">
+        <field name="name">Hipotecario Vivienda Preferencial/Terminada hasta 195,65 SBU</field>
+        <field name="loan_type">iess_hip</field>
+        <field name="product_line">Vivienda Preferencial / Terminada</field>
+        <field name="term_from">1</field>
+        <field name="term_to">300</field>
+        <field name="annual_rate">5.99</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+        <field name="notes">Monto aprobado hasta 195,65 SBU (USD 94.303,30 con SBU 2026 = 482). Efectiva anual 6,16%.</field>
+    </record>
+    <record id="loan_rate_hip_terminada_mayor" model="l10n_ec.loan.rate">
+        <field name="name">Hipotecario Vivienda Terminada de 195,65 a 1.022 SBU</field>
+        <field name="loan_type">iess_hip</field>
+        <field name="product_line">Vivienda Terminada</field>
+        <field name="term_from">1</field>
+        <field name="term_to">300</field>
+        <field name="annual_rate">6.99</field>
+        <field name="annual_rate_max">8.74</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+        <field name="notes">Rango por monto aprobado y plazo (1-120 / 121-180 / 181-300 meses): de 6,99% (menor plazo, monto hasta 282,60 SBU) a 8,74% (mayor plazo). La tasa aplicable consta en la planilla del crédito.</field>
+    </record>
+    <record id="loan_rate_hip_construccion" model="l10n_ec.loan.rate">
+        <field name="name">Hipotecario Construcción de Vivienda</field>
+        <field name="loan_type">iess_hip</field>
+        <field name="product_line">Construcción de Vivienda</field>
+        <field name="term_from">1</field>
+        <field name="term_to">300</field>
+        <field name="annual_rate">6.99</field>
+        <field name="annual_rate_max">8.74</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+        <field name="notes">Rango 6,99%-8,74% nominal según monto aprobado y plazo (1-120 / 121-180 / 181-300 meses).</field>
+    </record>
+    <record id="loan_rate_hip_terreno_1_60" model="l10n_ec.loan.rate">
+        <field name="name">Hipotecario Terreno para Vivienda hasta 267 SBU, 1-60 meses</field>
+        <field name="loan_type">iess_hip</field>
+        <field name="product_line">Terreno para Vivienda</field>
+        <field name="term_from">1</field>
+        <field name="term_to">60</field>
+        <field name="annual_rate">8.40</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+        <field name="notes">Monto aprobado hasta 267 SBU; financiamiento hasta el 90% del avalúo.</field>
+    </record>
+    <record id="loan_rate_hip_terreno_61_120" model="l10n_ec.loan.rate">
+        <field name="name">Hipotecario Terreno para Vivienda hasta 267 SBU, 61-120 meses</field>
+        <field name="loan_type">iess_hip</field>
+        <field name="product_line">Terreno para Vivienda</field>
+        <field name="term_from">61</field>
+        <field name="term_to">120</field>
+        <field name="annual_rate">8.74</field>
+        <field name="source">Tarifario BIESS, vigencia noviembre 2026</field>
+    </record>
+
+    <!-- ================ COMPANY LOANS ================================== -->
+    <record id="loan_rate_company_contractual" model="l10n_ec.loan.rate">
+        <field name="name">Préstamo/anticipo patronal — tasa contractual</field>
+        <field name="loan_type">company</field>
+        <field name="product_line">Préstamo o anticipo del empleador</field>
+        <field name="annual_rate">0.0</field>
+        <field name="source">Contrato laboral / política interna del empleador (sin tarifario público)</field>
+        <field name="notes">No existe tarifario público: la tasa es contractual y debe registrarse explícitamente en cada préstamo (o declararse interés libre). El anticipo sobre remuneración se rige por el art. 119 CT en cuanto al descuento, no en cuanto a intereses.</field>
+    </record>
+</odoo>

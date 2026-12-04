@@ -5,14 +5,31 @@
         <field name="model">l10n_ec.sut.report.wizard</field>
         <field name="arch" type="xml">
             <form string="SUT Report Generator - MDT">
+                <div class="alert alert-warning" role="alert">
+                    <b>EXTRACTO INTERNO — SIN FORMATO OFICIAL MDT VIGENTE.</b>
+                    El Ministerio del Trabajo no publica un layout oficial para
+                    este reporte. La planilla generada es un extracto de
+                    cumplimiento para carga manual en Salarios en Línea.
+                </div>
                 <group>
                     <field name="report_type"/>
                     <field name="date_start"/>
                     <field name="date_end"/>
                 </group>
-                <group string="Utilidades (Art. 97-104)" invisible="report_type != 'utilidades'">
+                <group string="Utilidades (Arts. 97-106 CT)" invisible="report_type != 'utilidades'">
                     <field name="fiscal_year_profit" readonly="1" widget="monetary"/>
+                    <field name="income_tax_amount" widget="monetary"/>
+                    <field name="liquid_profit" readonly="1" widget="monetary"/>
                     <field name="company_profit" readonly="1" widget="monetary"/>
+                </group>
+                <group string="Plazos y Cumplimiento (Arts. 105-106 CT)" invisible="report_type != 'utilidades'">
+                    <field name="liquidation_date"/>
+                    <field name="filing_date"/>
+                    <field name="company_worker_count"/>
+                    <field name="company_years_operation"/>
+                </group>
+                <group invisible="report_type != 'utilidades'">
+                    <field name="warning_text" readonly="1"/>
                 </group>
                 <group invisible="not file_data">
                     <field name="filename" invisible="1"/>
@@ -26,23 +43,16 @@
         </field>
     </record>
 
-    <record id="action_l10n_ec_sut_report" model="ir.actions.act_window">
-        <field name="name">Reportes SUT (MDT)</field>
+    <record id="action_l10n_ec_sut_report_wizard" model="ir.actions.act_window">
+        <field name="name">Generate SUT Report</field>
         <field name="res_model">l10n_ec.sut.report.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
     </record>
 
-    <!-- Menu under Employees root -->
-    <menuitem id="menu_l10n_ec_sut_root"
-              name="SUT (Ministerio Trabajo)"
-              parent="hr.menu_hr_root"
-              sequence="90"/>
-
-    <menuitem id="menu_l10n_ec_sut_report"
-              name="Generar Reportes SUT"
-              parent="menu_l10n_ec_sut_root"
-              action="action_l10n_ec_sut_report"
-              sequence="10"/>
+    <menuitem id="menu_l10n_ec_sut_report_wizard"
+              name="SUT Report Generator"
+              parent="l10n_ec_hr_payroll.menu_l10n_ec_payroll_root"
+              action="action_l10n_ec_sut_report_wizard"
+              sequence="50"/>
 </odoo>
-

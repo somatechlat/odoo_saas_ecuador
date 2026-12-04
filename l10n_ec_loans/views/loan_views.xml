@@ -9,6 +9,7 @@
                 <field name="employee_id"/>
                 <field name="loan_type"/>
                 <field name="amount_total"/>
+                <field name="annual_interest_rate"/>
                 <field name="state"/>
             </list>
         </field>
@@ -35,6 +36,14 @@
                             <field name="date_start"/>
                         </group>
                     </group>
+                    <group string="Interest Rate (explicit — no fallback)">
+                        <field name="annual_interest_rate" invisible="interest_free"/>
+                        <field name="interest_free"/>
+                        <field name="rate_source"/>
+                    </group>
+                    <group string="Deduction Caps (CT art. 91)">
+                        <field name="deduction_cap_preview" readonly="1"/>
+                    </group>
                     <notebook>
                         <page string="Installments">
                             <field name="installment_ids">
@@ -47,6 +56,51 @@
                             </field>
                         </page>
                     </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_l10n_ec_loan_rate_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.loan.rate.tree</field>
+        <field name="model">l10n_ec.loan.rate</field>
+        <field name="arch" type="xml">
+            <list string="Reference Loan Interest Rates">
+                <field name="name"/>
+                <field name="loan_type"/>
+                <field name="product_line"/>
+                <field name="term_from"/>
+                <field name="term_to"/>
+                <field name="annual_rate"/>
+                <field name="annual_rate_max"/>
+                <field name="source"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_l10n_ec_loan_rate_form" model="ir.ui.view">
+        <field name="name">l10n_ec.loan.rate.form</field>
+        <field name="model">l10n_ec.loan.rate</field>
+        <field name="arch" type="xml">
+            <form string="Reference Loan Interest Rate">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="loan_type"/>
+                            <field name="product_line"/>
+                        </group>
+                        <group>
+                            <field name="term_from"/>
+                            <field name="term_to"/>
+                            <field name="annual_rate"/>
+                            <field name="annual_rate_max"/>
+                        </group>
+                    </group>
+                    <group string="Legal Basis">
+                        <field name="source"/>
+                        <field name="notes"/>
+                    </group>
                 </sheet>
             </form>
         </field>
@@ -65,6 +119,12 @@
         <field name="target">new</field>
     </record>
 
+    <record id="action_l10n_ec_loan_rate" model="ir.actions.act_window">
+        <field name="name">Reference Loan Interest Rates</field>
+        <field name="res_model">l10n_ec.loan.rate</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
     <menuitem id="menu_l10n_ec_loan"
               name="Loans"
               parent="l10n_ec_hr_payroll.menu_l10n_ec_payroll_root"
@@ -76,4 +136,10 @@
               parent="menu_l10n_ec_loan"
               action="action_l10n_ec_loan_import"
               sequence="10"/>
+
+    <menuitem id="menu_l10n_ec_loan_rate"
+              name="Reference Interest Rates (Tarifario BIESS)"
+              parent="menu_l10n_ec_loan"
+              action="action_l10n_ec_loan_rate"
+              sequence="20"/>
 </odoo>

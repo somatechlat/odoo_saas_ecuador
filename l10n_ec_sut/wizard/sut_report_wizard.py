@@ -2,23 +2,46 @@
 """
 SUT Report Generator - MDT Integration.
 
-Scope: TXT/csv helpers for the three MDT "SUT" (Sistema Único de
-Trabajo) style reporting extracts that this repo supports:
+Scope: TXT/CSV helpers for the three MDT "SUT" (Sistema Único de
+Trabajo) reporting extracts that this repo supports:
   * Décimo Tercero (13th)   — earnings ÷ 12 (KB_LABOR_SBU_DECIMOS §2.1)
   * Décimo Cuarto (14th)    — SBU/360 × days, region-dependent window
                               (KB_LABOR_SBU_DECIMOS §3)
-  * Utilidades (art. 97-104) — 15% of net profit: 10% equal +
-                              5% by cargas familiares, filed by April 15.
+  * Utilidades (art. 97-106) — 15% of the AFTER-tax profit: 10% by days
+                              + 5% by cargas familiares.
 
-Legal basis:
-- Código Trabajo Art. 97-104: 15% Utilidades
-  - 10% repartición directa (igual para todos)
-  - 5% por cargas familiares
-- Filing: April 15 each year
-- Décimo Cuarto deadlines (KB §3.1): Costa/Galápagos → 15 marzo;
-  Sierra/Amazonía → 15 agosto. NOT Sept 15 — the old comment here was
-  wrong. Calculation periods (KB §3.2): Costa 1 mar prev → 28/29 feb;
-  Sierra 1 ago prev → 31 jul.
+IMPORTANT (audit finding 7): the Ministerio del Trabajo does not publish
+an official column layout for these extracts. The generated files are
+INTERNAL EXTRACTS ("extracto interno — sin formato oficial MDT
+vigente") for manual upload to Salarios en Línea (trámite MT-044-03-10).
+Every row is validated (cédula mod-10 / RUC mod-11) and invalid rows
+abort the generation with an explicit error — rows are never silently
+dropped.
+
+Legal basis (texts verified 2026-12-04 — see
+``wizard/sut_utilidades_calc.py`` for the full citations):
+- CT art. 97: 15% of the utilidades LÍQUIDAS = 10% (proportional to days
+  worked) + 5% (proportional to family loads). When nobody has family
+  loads the 5% is redistributed among ALL workers proportionally to
+  time worked.
+- CT art. 97.1: individual share capped at 24 SBU (24 × 482 = USD
+  11,568 for 2026); the excess goes to the IESS régimen de prestaciones
+  solidarias.
+- CT art. 104: the distribution base follows the income-tax
+  determination → AFTER the income-tax provision, not pre-tax.
+- CT art. 105: liquidación by March 31; payment within 15 days of the
+  liquidación.
+- CT art. 106: unclaimed amounts deposited with the Ministry of Labor
+  within 30 days after the payment deadline (double surcharge if not).
+- Filing (Salarios en Línea): by April 15; late legalization is
+  sanctioned per CT arts. 628-629.
+- CT art. 98 (as cited by the legal audit 2026): exclusion check for
+  companies with ≤ 3 workers and < 2 years of operation — reported as a
+  verified warning, never applied silently.
+
+Décimo Cuarto deadlines (KB §3.1): Costa/Galápagos → 15 marzo;
+Sierra/Amazonía → 15 agosto. Calculation periods (KB §3.2): Costa
+1 mar prev → 28/29 feb; Sierra 1 ago prev → 31 jul.
 """
 import base64
 from datetime import date
@@ -26,6 +49,8 @@ from datetime import date
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError
 from collections import defaultdict
+
+from . import sut_utilidades_calc as util
 
 try:
     from odoo.addons.l10n_ec_hr_payroll.models import (
@@ -54,31 +79,83 @@ class L10nEcSutReportWizard(models.TransientModel):
 
     # For utilidades - AUTO-CALCULATED from accounting P&L
     fiscal_year_profit = fields.Float(
-        "Utilidad Neta del Ejercicio",
+        "Utilidad Neta del Ejercicio (antes de impuesto)",
         compute="_compute_fiscal_profit",
-        help="Auto-calculado desde cuentas de Ingresos - Gastos del período",
+        help="Auto-calculado desde cuentas de Ingresos - Gastos del período. "
+        "Base ANTES de la provisión del impuesto a la renta.",
+    )
+    income_tax_amount = fields.Float(
+        "Impuesto a la Renta del Ejercicio (provisión)",
+        help="CT art. 104: la utilidad a repartir se determina sobre las "
+        "declaraciones del impuesto a la renta, es decir DESPUÉS del "
+        "impuesto. Si el impuesto ya está registrado como gasto contable "
+        "del período, deje este valor en 0.",
+    )
+    liquid_profit = fields.Float(
+        "Utilidad Líquida (después de impuesto)",
+        compute="_compute_fiscal_profit",
+        help="CT arts. 97 + 104: utilidad neta menos la provisión del "
+        "impuesto a la renta. Base real del reparto del 15%.",
     )
     company_profit = fields.Float(
         "Utilidad a Repartir (15%)",
         compute="_compute_fiscal_profit",
-        help="Código Trabajo Art. 97: 15% de utilidad neta, auto-calculado",
+        help="Código Trabajo Art. 97: 15% de la utilidad LÍQUIDA "
+        "(después del impuesto a la renta).",
+    )
+
+    # Deadlines / compliance (CT arts. 105-106 + SUT filing)
+    liquidation_date = fields.Date(
+        "Fecha de Liquidación",
+        help="CT art. 105: la liquidación debe hacerse hasta el 31 de marzo "
+        "del año siguiente al ejercicio.",
+    )
+    filing_date = fields.Date(
+        "Fecha de Registro (Salarios en Línea)",
+        help="Fecha de declaración/registro en el SUT. Fecha límite: "
+        "15 de abril del año siguiente al ejercicio.",
+    )
+    company_worker_count = fields.Integer(
+        "Nro. de Trabajadores de la Empresa",
+        help="Para la verificación de exclusión del reparto (art. 98 CT, "
+        "citado en la auditoría legal 2026).",
+    )
+    company_years_operation = fields.Float(
+        "Años de Funcionamiento",
+        help="Para la verificación de exclusión del reparto (art. 98 CT, "
+        "citado en la auditoría legal 2026).",
+    )
+    warning_text = fields.Text(
+        "Advertencias Legales", compute="_compute_fiscal_profit"
     )
 
     # Generated File
     filename = fields.Char("Filename")
     file_data = fields.Binary("Report File")
 
-    @api.depends("date_start", "date_end")
+    @api.depends(
+        "date_start",
+        "date_end",
+        "income_tax_amount",
+        "company_worker_count",
+        "company_years_operation",
+    )
     def _compute_fiscal_profit(self):
         """
         Auto-calculate company profit from accounting:
         - Income accounts (type: income, income_other)
         - Expense accounts (type: expense, expense_depreciation, expense_direct_cost)
+
+        The 15% is computed over the AFTER-tax profit (CT arts. 97 + 104):
+        ``liquid_profit = fiscal_year_profit - income_tax_amount``.
         """
         for rec in self:
+            warnings = []
             if not rec.date_start or not rec.date_end:
                 rec.fiscal_year_profit = 0.0
+                rec.liquid_profit = 0.0
                 rec.company_profit = 0.0
+                rec.warning_text = False
                 continue
 
             # Get income and expense totals from account.move.line
@@ -103,12 +180,72 @@ class L10nEcSutReportWizard(models.TransientModel):
             total_income = result[0] if result else 0
             total_expense = result[1] if result else 0
 
-            # Net profit = Income - Expenses
+            # Net profit (before income-tax provision) = Income - Expenses
             net_profit = total_income - total_expense
-            rec.fiscal_year_profit = max(net_profit, 0)  # Only distribute if profit
-            rec.company_profit = (
-                rec.fiscal_year_profit * 0.15
-            )  # 15% per Código Trabajo Art. 97
+            rec.fiscal_year_profit = max(net_profit, 0.0)
+
+            # CT arts. 97 + 104: distribute AFTER the income-tax provision.
+            rec.liquid_profit = max(
+                0.0, rec.fiscal_year_profit - max(0.0, rec.income_tax_amount)
+            )
+            rec.company_profit = rec.liquid_profit * 0.15
+
+            exclusion = util.exclusion_warning(
+                rec.company_worker_count or None,
+                rec.company_years_operation if rec.company_worker_count else None,
+            )
+            if exclusion:
+                warnings.append(exclusion)
+            rec.warning_text = "\n".join(warnings) if warnings else False
+
+    @api.constrains("income_tax_amount", "company_worker_count", "company_years_operation")
+    def _check_utilidades_inputs(self):
+        for rec in self:
+            if rec.income_tax_amount < 0:
+                raise UserError(
+                    _("La provisión del impuesto a la renta no puede ser negativa.")
+                )
+            if rec.income_tax_amount > rec.fiscal_year_profit:
+                raise UserError(
+                    _(
+                        "La provisión del impuesto a la renta ($%.2f) no puede "
+                        "exceder la utilidad neta del ejercicio ($%.2f)."
+                    )
+                    % (rec.income_tax_amount, rec.fiscal_year_profit)
+                )
+            if rec.company_worker_count < 0 or rec.company_years_operation < 0:
+                raise UserError(
+                    _("El número de trabajadores y los años de funcionamiento no pueden ser negativos.")
+                )
+
+    # ------------------------------------------------------------------
+    # Report scaffolding
+    # ------------------------------------------------------------------
+    def _company_registry_lines(self):
+        company = self.env.company
+        return [
+            "# Empleador RUC: %s" % (company.vat or "NO INFORMADO"),
+            "# Razón social: %s" % (company.name or ""),
+            "# Período: %s a %s" % (self.date_start, self.date_end),
+        ]
+
+    def _report_header(self, legal_basis):
+        """Honest header: internal extract, employer registry, legal basis."""
+        lines = [util.REPORT_DISCLAIMER]
+        lines.extend(self._company_registry_lines())
+        lines.append("# Base legal: %s" % legal_basis)
+        return "\n".join(lines) + "\n"
+
+    def _validate_rows_or_raise(self, rows):
+        errors = util.validate_report_rows(rows)
+        if errors:
+            raise UserError(
+                _(
+                    "Filas inválidas en el reporte (cédula mod-10 / RUC "
+                    "mod-11 y montos). Corrija los datos antes de generar: \n"
+                )
+                + "\n".join(errors)
+            )
 
     def action_generate(self):
         self.ensure_one()
@@ -148,7 +285,18 @@ class L10nEcSutReportWizard(models.TransientModel):
 
     def _generate_13th_report(self, payslips):
         """Décimo Tercero report for SUT."""
-        content = "Cedula,Nombres,Dias_Trabajados,Total_Ganado,Valor_Decimo\n"
+        content = self._report_header(
+            "CT décimo tercero (KB_LABOR_SBU_DECIMOS §2.1) — extracto interno"
+        )
+        rows = [
+            {
+                "identification": p.employee_id.identification_id or "",
+                "amounts": [p.total_income, p.thirteenth],
+            }
+            for p in payslips
+        ]
+        self._validate_rows_or_raise(rows)
+        content += "Cedula,Nombres,Dias_Trabajados,Total_Ganado,Valor_Decimo\n"
         for p in payslips:
             content += f"{p.employee_id.identification_id},{p.employee_id.name},{p.days_worked},{p.total_income},{p.thirteenth}\n"
         return content
@@ -161,7 +309,18 @@ class L10nEcSutReportWizard(models.TransientModel):
         15 marzo (period 1 mar prev → 28/29 feb); Sierra/Amazonía pays
         by 15 agosto (period 1 ago prev → 31 jul).
         """
-        content = (
+        content = self._report_header(
+            "CT décimo cuarto (KB_LABOR_SBU_DECIMOS §3.1/§3.2) — extracto interno"
+        )
+        rows = [
+            {
+                "identification": p.employee_id.identification_id or "",
+                "amounts": [p.fourteenth],
+            }
+            for p in payslips
+        ]
+        self._validate_rows_or_raise(rows)
+        content += (
             "Cedula,Nombres,Region,Dias_Trabajados,"
             "Valor_Decimo,Fecha_Limite_Pago\n"
         )
@@ -194,32 +353,54 @@ class L10nEcSutReportWizard(models.TransientModel):
 
     def _generate_utilidades_report(self, payslips):
         """
-        Utilidades report per Código Trabajo Art. 97-104 and
-        KB_LABOR_UTILIDADES §3:
+        Utilidades report per Código Trabajo arts. 97-106 (see
+        ``sut_utilidades_calc`` for the verified citations):
 
-        - 10% component: proportional to DAYS WORKED
-          (Factor A = days worked by employee; Factor B = total days).
-        - 5% component: proportional to DAYS WORKED × FAMILY LOADS
-          (Factor 1 = days × cargas; Factor 2 = sum of Factor 1).
-
-        Profit is AUTO-CALCULATED from accounting (15% of net profit).
+        - 10% component: proportional to DAYS WORKED.
+        - 5% component: proportional to DAYS WORKED × FAMILY LOADS;
+          redistributed among ALL workers by days when nobody has
+          family loads (art. 97 CT).
+        - Base: AFTER the income-tax provision (art. 104 CT).
+        - Art. 97.1 CT: individual cap of 24 SBU; excess routed to the
+          IESS régimen de prestaciones solidarias.
+        - Deadlines: liquidación ≤ 31-mar, pago ≤ +15 días (art. 105),
+          depósito de no cobrados ≤ +30 días (art. 106), registro SUT ≤
+          15-abr.
         """
+        fiscal_year = (self.date_end or date.today()).year
+
+        # Deadline guards (audit finding 8 / scope addition b).
+        violations = util.check_utilidades_dates(
+            fiscal_year,
+            liquidation_date=self.liquidation_date,
+            filing_date=self.filing_date,
+        )
+        if violations:
+            raise UserError(
+                _(
+                    "PLAZOS LEGALES DE UTILIDADES EXCEDIDOS (CT arts. 105-106 "
+                    "y arts. 628-629):\n\n"
+                )
+                + "\n".join(violations)
+            )
+
         if self.company_profit <= 0:
             raise UserError(
                 _(
-                    "No hay utilidad a repartir. La utilidad neta del ejercicio es: $%.2f"
+                    "No hay utilidad a repartir. La utilidad líquida del "
+                    "ejercicio es: $%.2f"
                 )
-                % self.fiscal_year_profit
+                % self.liquid_profit
             )
-
-        # Calculate 10% (days) and 5% (days × cargas)
-        total_profit = self.company_profit
-        equal_portion = total_profit * (10 / 15)  # 10% of 15% = 2/3
-        cargas_portion = total_profit * (5 / 15)  # 5% of 15% = 1/3
 
         # Aggregate by employee
         employee_data = defaultdict(
-            lambda: {"name": "", "cedula": "", "days": 0, "cargas": 0}
+            lambda: {
+                "name": "",
+                "cedula": "",
+                "days": 0.0,
+                "cargas": 0.0,
+            }
         )
 
         for p in payslips:
@@ -232,39 +413,105 @@ class L10nEcSutReportWizard(models.TransientModel):
                 getattr(p.employee_id, "l10n_ec_family_loads", 0) or 0
             )
 
-        total_days = sum(emp["days"] for emp in employee_data.values())
-        # KB §3.2 Factor 2 = Σ (days worked × cargas)
-        total_days_cargas = sum(
-            emp["days"] * emp["cargas"] for emp in employee_data.values()
+        workers = [
+            {
+                "identification": data["cedula"],
+                "name": data["name"],
+                "days": data["days"],
+                "cargas": data["cargas"],
+            }
+            for data in employee_data.values()
+        ]
+
+        sbu = 482.0
+        param_sbu = (
+            self.env["ir.config_parameter"]
+            .sudo()
+            .get_param("l10n_ec.sbu", False)
+        )
+        if param_sbu:
+            try:
+                sbu = float(param_sbu)
+            except (TypeError, ValueError):
+                pass
+
+        result = util.build_distribution(
+            workers,
+            profit_before_tax=self.liquid_profit + max(0.0, self.income_tax_amount),
+            income_tax=max(0.0, self.income_tax_amount),
+            sbu=sbu,
         )
 
-        # Calculate per employee
-        content = "Cedula,Nombres,Dias_Trabajados,Cargas_Familiares,Utilidad_10pct,Utilidad_5pct,Total_Utilidad\n"
+        self._validate_rows_or_raise(
+            [
+                {
+                    "identification": row["identification"],
+                    "amounts": [row["capped_total"]],
+                }
+                for row in result["rows"]
+            ]
+        )
 
-        for emp_id, emp in employee_data.items():
-            # 10% portion: proportional to days worked (KB §3.1)
-            if total_days > 0:
-                utilidad_10 = (emp["days"] / total_days) * equal_portion
-            else:
-                utilidad_10 = 0
-
-            # 5% portion: proportional to days × cargas (KB §3.2)
-            factor_1 = emp["days"] * emp["cargas"]
-            if total_days_cargas > 0 and factor_1 > 0:
-                utilidad_5 = (factor_1 / total_days_cargas) * cargas_portion
-            else:
-                utilidad_5 = 0
-
-            total_util = utilidad_10 + utilidad_5
-
+        deadlines = util.utilidades_deadlines(fiscal_year)
+        content = self._report_header(
+            "CT arts. 97, 97.1, 104, 105 y 106; Acuerdo MDT-2023-140 art. 16 "
+            "(cargas familiares) — extracto interno"
+        )
+        content += (
+            "Cedula,Nombres,Dias_Trabajados,Cargas_Familiares,"
+            "Utilidad_10pct,Utilidad_5pct,Total_Utilidad,Total_A_Pagar,"
+            "Excedente_IESS_Prestaciones_Solidarias\n"
+        )
+        for row in result["rows"]:
             content += (
-                f"{emp['cedula']},"
-                f"{emp['name']},"
-                f"{emp['days']},"
-                f"{emp['cargas']},"
-                f"{utilidad_10:.2f},"
-                f"{utilidad_5:.2f},"
-                f"{total_util:.2f}\n"
+                f"{row['identification']},"
+                f"{row['name']},"
+                f"{row['days']},"
+                f"{row['cargas']},"
+                f"{row['utilidad_10']:.2f},"
+                f"{row['utilidad_5']:.2f},"
+                f"{row['total']:.2f},"
+                f"{row['capped_total']:.2f},"
+                f"{row['excess']:.2f}\n"
             )
+
+        # Summary lines — nothing is dropped silently.
+        content += "\n# RESUMEN\n"
+        content += "# Utilidad neta del ejercicio (antes de impuesto): %.2f\n" % (
+            result["profit_before_tax"] - result["income_tax"],
+        )
+        content += "# Impuesto a la renta del ejercicio (provisión): %.2f\n" % result[
+            "income_tax"
+        ]
+        content += "# Utilidad líquida (base art. 104 CT): %.2f\n" % result["liquid_profit"]
+        content += "# 15%% a repartir (art. 97 CT): %.2f\n" % result["distributable"]
+        content += "# - 10%% por días trabajados: %.2f\n" % result["equal_portion"]
+        content += "# - 5%% por cargas familiares: %.2f\n" % result["cargas_portion"]
+        content += (
+            "# Excedente art. 97.1 CT (tope 24 SBU = %.2f) destinado al IESS, "
+            "régimen de prestaciones solidarias: %.2f\n"
+            % (result["cap_per_worker"], result["excess_to_iess"])
+        )
+        content += "# Fecha límite de liquidación (art. 105 CT): %s\n" % (
+            deadlines["liquidation_limit"],
+        )
+        content += "# Fecha límite de pago (art. 105 CT, liquidación + 15 días): %s\n" % (
+            deadlines["payment_deadline"],
+        )
+        content += (
+            "# Depósito de utilidades no cobradas en el Ministerio del Trabajo "
+            "(art. 106 CT, pago + 30 días — duplo de recargo si no se deposita): %s\n"
+            % deadlines["deposit_deadline"]
+        )
+        content += "# Fecha límite de registro en Salarios en Línea: %s\n" % (
+            deadlines["filing_limit"],
+        )
+
+        if result["warnings"]:
+            content += "\n# ADVERTENCIAS\n"
+            for warning in result["warnings"]:
+                content += "# %s\n" % warning
+        if self.warning_text:
+            content += "# %s\n" % self.warning_text.replace("\n", "\n# ")
 
         return content

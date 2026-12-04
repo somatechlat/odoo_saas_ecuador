@@ -200,7 +200,7 @@ Ubicación: `l10n_ec_hr_payroll/data/l10n_ec_payroll_data.xml`.
 | Utilidades: liquidación hasta 31-mar, pago en 15 días | Art. **105** | ✅ OK |
 | Maternidad 12 semanas / paternidad 10 días | Arts. **152–153** | ✅ OK |
 | Recargos 50% suplementarias, 100% extraordinarias/feriados, 25% nocturnas | Art. **55** | ✅ OK |
-| Topes de descuento 40% / 33.33% | No se localizó norma expresa en el Código del Trabajo consultado | ⚠️ NO_VERIFICADO |
+| Topes de descuento 40% / 33.33% | **Citación corregida**: la cita antigua "art. 119 CT" era **ERRÓNEA** — el art. 119 regula los anticipos sobre remuneraciones, no los topes de descuento. Base real: **art. 91 CT** (la remuneración es inembargable, salvo pensiones alimenticias — derecho preferente, exento del tope) + **política de crédito IESS/BIESS** (Manual de Crédito: "cuota máxima de haberes líquidos"/capacidad de endeudamiento; una fuente secundaria indica cuota ≤ 50% del sueldo de aportación para quirografario, frente al 40% del parámetro del repo). Los porcentajes 40% / 33.33% son **parámetros administrativos configurables** (`l10n_ec.tope_descuento_porcentaje` / `l10n_ec.tope_descuento_decreto`), sin artículo del Código del Trabajo que los fije; el decreto del 33.33% no fue localizado. | 🔧 CORREGIDO (citación); ⚠️ NO_VERIFICADO (cifra 33.33%) |
 | Desahucio 25% por año | Art. **186** | ✅ OK |
 | Indemnización por despido (tabla por antigüedad) | Art. **188** | ✅ OK |
 | Escala de cesantía por antigüedad (`l10n_ec.cesantia_pct_*`) | **No es ley**: el auxilio de cesantía se paga con la fórmula del art. 192 (última remuneración × años/12), no con una tabla de porcentajes. Los 6 registros XML se conservan como **deprecados** porque el wizard `l10n_ec_liquidacion_wizard` lanza error si faltan los parámetros requeridos. | 🗑 NO_APLICA (deprecada; recomienda eliminarse en la siguiente versión) |
@@ -227,8 +227,14 @@ Ninguno de estos valores fue alterado; requieren confirmación antes del próxim
    Buscar la resolución/comunicado oficial del IESS que fije el múltiplo (posible "Resolución
    CD 655", cuyo texto íntegro no fue localizado).
 2. **"Resolución CD 655" del IESS** — verificar existencia, número y contenido antes de citarla.
-3. **Topes de descuento de planilla: 40% y 33.33%** — sin norma expresa localizada en el
-   Código del Trabajo (posible fuente: LOSEC o Acuerdo MDT; verificar).
+3. **Topes de descuento de planilla: 40% y 33.33%** — la citación histórica
+   "art. 119 CT" era errónea (el art. 119 regula anticipos sobre remuneraciones, no
+   topes). Base verificada: **art. 91 CT** (inembargabilidad de la remuneración salvo
+   pensiones alimenticias) + política de crédito IESS/BIESS ("cuota máxima de haberes
+   líquidos"; una fuente secundaria indica ≤ 50% del sueldo de aportación en
+   quirografario). Las cifras 40% / 33.33% siguen siendo **parámetros administrativos**
+   sin norma expresa localizada: verificar el decreto/acuerdo que fije el 33.33% (y la
+   relación 40% vs. 50%) antes de citar una fuente definitiva.
 4. **Fondos de reserva: regla de "13 meses"** — el art. 196 sólo dice "por más de un año";
    la elegibilidad práctica desde el mes 13 requiere confirmación normativa.
 5. **ICE de vehículos: código oficial para el tramo PVP 20.000–30.000 (10%)** — el tramo existe

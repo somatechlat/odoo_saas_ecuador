@@ -81,7 +81,7 @@ Applied to `account.move`.
 
 ## 4. DEPLOYMENT & UPDATES
 *   **Tax Tables**: Loaded via CSV data files in `data/`.
-*   **Update Policy**: When SRI changes rates (e.g., IVA 16%), update the CSV and upgrade the module. Fiscal Positions auto-update.
+*   **Update Policy**: When SRI changes rates (e.g., an IVA rate change), update the CSV and upgrade the module. Fiscal Positions auto-update.
 
 ---
 

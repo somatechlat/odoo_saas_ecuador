@@ -516,6 +516,10 @@ class AccountChartTemplate(models.AbstractModel):
                 "tax_group_id": "tax_group_ret_ir",
                 "repartition_line_ids": retention_repartition("2010504"),
             },
+            # 35% = pagos a personas residentes o establecidas en paraísos
+            # fiscales o con regímenes fiscales preferentes (Res. 26-00000009
+            # art. 4; tarifa máxima de personas naturales). La general para
+            # no residentes es 25% (tabla l10n_ec_withholding).
             "ir_withholding_35": {
                 "name": "Retención IR 35%", "amount": -35.0, "amount_type": "percent",
                 "type_tax_use": "purchase",
@@ -528,14 +532,19 @@ class AccountChartTemplate(models.AbstractModel):
                 "tax_group_id": "tax_group_ret_ir",
                 "repartition_line_ids": retention_repartition("2010504"),
             },
+            # Nota de depuración legal: estos presets se llamaban "ISLR"
+            # (acrónimo venezolano, no ecuatoriano — aquí es IR) y rotulaban
+            # "(Bienes Muebles)" una tasa de 1.75% que no existe: la
+            # transferencia de bienes muebles es 312 = 2%. Rótulos alineados
+            # con la tabla verificada (l10n_ec_withholding, Res. 26-00000009).
             "islr_withholding_1": {
-                "name": "Retención ISLR 1% (Bienes Muebles)", "amount": -1.0,
+                "name": "Retención IR 1% (compras al productor art. 27.1 LRTI — cód. 312A)", "amount": -1.0,
                 "amount_type": "percent", "type_tax_use": "purchase",
                 "tax_group_id": "tax_group_ret_ir",
                 "repartition_line_ids": retention_repartition("2010504"),
             },
             "islr_withholding_1_75": {
-                "name": "Retención ISLR 1.75% (Bienes Muebles)", "amount": -1.75,
+                "name": "Retención IR 1.75% (compras al comercializador art. 27.1 LRTI — cód. 312C)", "amount": -1.75,
                 "amount_type": "percent", "type_tax_use": "purchase",
                 "tax_group_id": "tax_group_ret_ir",
                 "repartition_line_ids": retention_repartition("2010504"),

@@ -138,7 +138,7 @@ requieren ORM). La trazabilidad a requisitos está en ISO-EC-10 §5.
 | Pruebas E2E de firma→SRI (celcer) | Alto (producción) | Instalar módulos y correr flujo completo en contenedor |
 | Pruebas de módulos Odoo en BD limpia | **Bajo** (2026-10-16: barrido de 5 módulos en `odooec` = **0 failed / 0 errors**; sólo falta BD recién creada de cero) | `-i` en BD nueva con `--test-enable` |
 | Fuzzing de firma XAdES / claves | Medio | l10n_ec_security (planificado) |
-| Cobertura de techo IESS 25×SBU | Bajo | Resolución pendiente (NO_VERIFICADO, ISO-EC-10 §6) |
+| Cobertura de techo IESS 25×SBU | — | **N/A — el techo no existe** (LSS art. 11; "25 SBU" solo umbral de mora, LSS art. 53). Tests fijan la **ausencia** del parámetro (ISO-EC-10 §6) |
 
 ## 6. Cómo ejecutar (evidencia reproducible)
 

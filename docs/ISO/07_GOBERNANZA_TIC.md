@@ -102,7 +102,7 @@ Resto del catálogo no listado (4 tools sin detalle en el registro): se clasific
 
 | Rol | Responsabilidad |
 |---|---|
-| Dueño del gateway MCP | Publicar/mantener el código (`l10n_ec_base/mcp/`), clasificar tools, aplicar rate limit |
+| Dueño del gateway MCP | Publicar/mantener el código (`mcp_server/`), clasificar tools, aplicar rate limit |
 | Aprobador humano (fiscal) | Autoriza operaciones mutantes; responde por errores de negocio |
 | Seguridad | Auditoría de logs, permisos y revisiones trimestrales |
 | Auditor | Verifica segregación y trazabilidad |

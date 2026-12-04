@@ -44,7 +44,7 @@
 | IESS SECAP | 0.50% | IESS |
 | IESS IECE | 0.50% | IESS |
 | Total Empleador | 12.15% | Computed |
-| Techo IESS | $12,050 | 25 SBU |
+| Techo IESS | **No existe** | LSS art. 11 (aporte sobre remuneración total); "25 SBU" solo es umbral de mora (LSS art. 53) |
 | IVA General | 15% | SRI |
 | IVA Construcción | 5% | SRI |
 | Fondos Reserva | 8.33% | MDT |

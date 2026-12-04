@@ -72,7 +72,8 @@ Fuentes: S1 (tabla_retenciones.xls del SRI), S2 (Res. NAC-DGERCGC26-00000009, RO
 27-feb-2026), S3 (Ficha v2.33).
 Ubicaciones corregidas: `l10n_ec_withholding/data/retention_codes_2026.xml`,
 `l10n_ec_base/data/l10n_ec_config_data.xml`, `l10n_ec_base/mcp/retention_manager.py:21-36`,
-`l10n_ec_base/mcp/open_data_sources.py`.
+`l10n_ec_base/mcp/open_data_sources.py`. (Estado actual: `l10n_ec_base/mcp/` fue
+**eliminado** después de esta auditoría; el gateway MCP vive hoy en `mcp_server/`.)
 
 | Código | Valor en el código (antes) | Valor legal (Tabla 19 / Res. 26-00000009) | Veredicto |
 |---|---|---|---|
@@ -203,7 +204,7 @@ Ubicación: `l10n_ec_hr_payroll/data/l10n_ec_payroll_data.xml`.
 | Topes de descuento 40% / 33.33% | **Citación corregida**: la cita antigua "art. 119 CT" era **ERRÓNEA** — el art. 119 regula los anticipos sobre remuneraciones, no los topes de descuento. Base real: **art. 91 CT** (la remuneración es inembargable, salvo pensiones alimenticias — derecho preferente, exento del tope) + **política de crédito IESS/BIESS** (Manual de Crédito: "cuota máxima de haberes líquidos"/capacidad de endeudamiento; una fuente secundaria indica cuota ≤ 50% del sueldo de aportación para quirografario, frente al 40% del parámetro del repo). Los porcentajes 40% / 33.33% son **parámetros administrativos configurables** (`l10n_ec.tope_descuento_porcentaje` / `l10n_ec.tope_descuento_decreto`), sin artículo del Código del Trabajo que los fije; el decreto del 33.33% no fue localizado. | 🔧 CORREGIDO (citación); ⚠️ NO_VERIFICADO (cifra 33.33%) |
 | Desahucio 25% por año | Art. **186** | ✅ OK |
 | Indemnización por despido (tabla por antigüedad) | Art. **188** | ✅ OK |
-| Escala de cesantía por antigüedad (`l10n_ec.cesantia_pct_*`) | **No es ley**: el auxilio de cesantía se paga con la fórmula del art. 192 (última remuneración × años/12), no con una tabla de porcentajes. Los 6 registros XML se conservan como **deprecados** porque el wizard `l10n_ec_liquidacion_wizard` lanza error si faltan los parámetros requeridos. | 🗑 NO_APLICA (deprecada; recomienda eliminarse en la siguiente versión) |
+| Escala de cesantía por antigüedad (`l10n_ec.cesantia_pct_*`) | **No es ley** (tabla fabricada). Régimen real de cesantía: **LSS arts. 274+** (cuenta individual, FSD 2% personal / 1% patronal) + figuras de terminación **CT arts. 185/188** (bonificación por desahucio 25%/año máx. 25; indemnización 3 sueldos ≤3 años, +1 sueldo/año, máx. 25). **Corrección de esta fila**: la fórmula del **art. 192** citada aquí antes era errónea — el art. 192 regula el cambio de ocupación, NO es fórmula de cesantía. Los registros XML `cesantia_pct_*` y la tabla `CESANTIA_SCHEDULE` fueron **eliminados** (junto con la dependencia del wizard). | 🗑 NO_APLICA (fabricada; ELIMINADA) |
 
 ## 7. (F) SBU 2026 y (G) reglas de días
 
@@ -280,16 +281,18 @@ Tests que **siguen pasando** tras las correcciones: `test_holidays_2026` (sólo 
    para no orfandar registros de BD; el campo `code` es el legal.
 4. **Parámetros de cesantía**: se conservan como deprecados (`NO_ES_LEY`); eliminarlos exige
    antes retirar la dependencia del wizard `l10n_ec_liquidacion_wizard`.
-5. **Deriva documental (no corregida en esta auditoría)**: `docs/CUMPLIMIENTO_REGULATORIO.md`,
-   `docs/MANUAL_USUARIO.md` (aún dicen "5 días hábiles desde la fecha de la factura" sin la
-   salvedad de recepción) y `docs/ESTADO_CUMPLIMIENTO_2026.md:73` (aún lista el "Split 30/70
-   Decreto 745" como implementado). Actualizarlos alinearlos con este informe.
+5. **Deriva documental**: corregida en la pasada de integración 2026-12-04 —
+   `docs/MANUAL_USUARIO.md` (5 días hábiles desde la **recepción** del comprobante de venta,
+   LRTI art. 50), `docs/ESTADO_CUMPLIMIENTO_2026.md` (split 30/70 eliminado, techo 25×SBU
+   inexistente, SBU $482 confirmado) y los docs ISO-EC-01/06/07/09/10/11 alineados con este
+   informe. `docs/CUMPLIMIENTO_REGULATORIO.md` §4–6 ya corregido en la pasada de impuestos.
 
 ## 11. Trabajo pendiente de validación antes del commit
 
 - Ejecutar `python3 -m py_compile` sobre los archivos Python editados
   (`mcp_server/rules.py`, `mcp_server/server.py`, `mcp_server/tools.py`,
-  `l10n_ec_base/mcp/retention_manager.py`, `l10n_ec_base/mcp/open_data_sources.py`,
+  `l10n_ec_base/mcp/retention_manager.py`, `l10n_ec_base/mcp/open_data_sources.py`, *(nota
+  actual: ambos `l10n_ec_base/mcp/*` fueron eliminados tras esta auditoría)*,
   `l10n_ec_reports/report_lib.py`, `l10n_ec_rimpe/models/account_move.py`,
   `l10n_ec_withholding/models/{account_retention,account_move,l10n_ec_retention_tariff}.py`,
   `l10n_ec_base/models/template_ec.py`) — esta sesión no disponía de shell; la revisión fue

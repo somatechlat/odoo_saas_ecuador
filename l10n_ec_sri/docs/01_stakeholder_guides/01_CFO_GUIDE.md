@@ -14,7 +14,7 @@
 |:----------|:------------|:--------------------|
 | Late Form 104 (IVA) | 3% per month, max 100% of tax | Up to 12× base |
 | Missing E-Invoice | $30 per document | $3,600/month @ 120 invoices |
-| Invalid Access Key | Document void + re-issue | €0 (system prevents) |
+| Invalid Access Key | Document void + re-issue | $0 (system prevents) |
 | Late Withholding | Document void (>5 days) | System blocks via `_check_date()` |
 | Consumidor Final >$50 | UAFE AML flag | Reputational + investigation |
 

@@ -70,7 +70,7 @@
 |---|---|---|---|
 | Retención IR (Tabla 19) | 303…500 | 🟢 Reescrita + test-lock | ✅ **Confirmado vs ley oct-2026** (Res. NAC-DGERCGC26-00000009; ver ISO-EC-10 FR-LE-20) |
 | Retención IVA (Tabla 21) | 721–731 | 🟢 Escala doble implementada | ✅ **Confirmado vs Res. NAC-DGERCGC20-00000061** (ISO-EC-10 FR-LE-10; `iva_retention_bucket`) |
-| Split 30% SRI / 70% IESS (Decreto 745) | — | 🔴 Sin respaldo en IVA | Auditoría 2026: la retención de IVA va **100% al SRI**; no existe split IESS/SECE del IVA. Verificar alcance de Decreto 745 (si aplica a otra retención) |
+| Split 30% SRI / 70% IESS ("Decreto 745") | — | 🗑 **Eliminado** | **No existe norma alguna** que lo respalde (el "Decreto 745" es una referencia fabricada); código convergido a **100% al SRI** (casilleros 721–731), parámetros migrados 100/0 |
 | Transmisión mismo día (Res. 25-00000017) | — | 🟢 Implementado | `transmission_deadline`/`annulment_ok` (ISO-EC-10 FR-LE-30) |
 | Regla 5 días (entrega retención) | — | 🟢 Resuelta | **5 días hábiles desde RECEICIÓN** del comprobante (LRTI art. 50); verificado |
 | Detección auto por 4to díg. RUC | — | 🟢 Modelo nuevo | — |
@@ -78,7 +78,7 @@
 | IVA 12/14/15% + Costa/Galápagos | — | 🟡 | Confirmar tasas vigentes |
 | Clasificación actividad 4to díg. | — | 🟢 | — |
 
-**Bloqueo crítico (Agent B):** `l10n_ec_base/models/template_ec.py` (Agent C) tiene **tasas IR equivocadas** — 312→1.75 (debe 1.0), 320→2.75 (debe 1.75), **344→1 (debe 25)**, y faltan 309/319/322/323/340/500. Los `account.tax` generados contradicen las tablas ya corregidas. **Debe corregirse antes de cualquier prueba.**
+**Bloqueo crítico (Agent B) — RESUELTO:** los impuestos por concepto (312/320/344…) fueron **eliminados** de `template_ec.py`; las tasas legales viven en la tabla citada de `l10n_ec_withholding` (72 códigos, Res. NAC-DGERCGC26-00000009 con cita por fila). `template_ec.py` solo genera presets genéricos de tasa (1/1.75/2/5/10/20/35/100%) con los conceptos reales de la tabla. (Nota: la fila antigua "344→debe 25" era a su vez incorrecta: 344A/B/C = 2%, 325 = 25%.)
 
 ---
 
@@ -86,10 +86,10 @@
 
 | Ítem | Valor legal | Estado | Pendiente |
 |---|---|---|---|
-| SBU 2026 | $482 (Acuerdo MDT-2025-195) | 🟡 | **Verificar** (fuentes internas discrepaban 195 vs 227) |
+| SBU 2026 | $482 | 🟢 | **Confirmado** (Acuerdo MDT-2025-195); la discrepancia interna 195 vs 227 quedó resuelta — el valor verificado es **$482** |
 | Aporte personal | 9.45% | 🟢 | Verificar vigencia |
 | Aporte patronal + SECAP + IECE | 11.15% + 0.5% + 0.5% | 🟢 | Verificar |
-| Techo contribución | 25×SBU ($12,050) | 🟢 | Verificar |
+| Techo contribución | **No existe** (LSS art. 11: aporte sobre la remuneración total) | 🟢 | "25 SBU" es solo umbral de mora/cobranza (LSS art. 53); el "techo 25×SBU" era un concepto argentino (AFIP) — **eliminado** del código y su ausencia fijada por test |
 | Horas extra recargos | +50/+100/+25%, topes 4h/día 12h/sem | 🟢 | Validación dura implementada |
 | Tope deducciones | 40% / 33.33% | 🟢 | — |
 | Fondos reserva | 8.33% desde mes 13 | 🟢 | — |

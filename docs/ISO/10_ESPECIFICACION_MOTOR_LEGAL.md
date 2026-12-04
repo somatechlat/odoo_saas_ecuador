@@ -91,7 +91,7 @@ Fuente única (`R3`): `l10n_ec_base/data/l10n_ec_sri_config.xml` (owner de los c
 | `l10n_ec.iess_aporte_personal` | 9.45 | L-05 |
 | `l10n_ec.iess_aporte_patronal` | 11.15 | L-05 |
 | `l10n_ec.iess_secap` / `iess_iece` | 0.5 / 0.5 | L-05 (total patronal 12.15%) |
-| `l10n_ec.iess_ceiling_sbu_multiplicador` | 25 | **NO_VERIFICADO** (múltiplo 25×SBU; techo $12,050) |
+| `l10n_ec.iess_ceiling_sbu_multiplicador` | **ELIMINADO** | 🗑 **No existe en la ley ecuatoriana** (era el concepto argentino AFIP "remuneración máxima aportable"): LSS art. 11 = aporte sobre la **remuneración total**; "25 SBU" solo es umbral de mora/cobranza (LSS art. 53). El parámetro fue eliminado y su **ausencia está fijada por test** |
 
 `l10n_ec_hr_payroll` **depende de `l10n_ec_base`** (garantiza existencia de los parámetros
 compartidos sin duplicar claves).
@@ -134,7 +134,7 @@ reglas enseñadas por el operador (D-02/D-03, SRS-VERT-AGRO §7).
 
 | Ítem | Nota |
 |---|---|
-| Techo IESS 25×SBU | No se localizó la norma que fije el múltiplo; verificar antes de auditoría externa |
+| Techo IESS 25×SBU | **RESUELTO — el techo no existe**: el aporte es sobre la remuneración total (LSS art. 11); "25 SBU" es solo umbral de mora (LSS art. 53). Concepto extranjero (AFIP) eliminado del código y documentación |
 | Casillero 727 (50%) | Existe en el F.104 oficial pero el gatillo exacto requiere el texto completo de Res. 61 |
 
 > Los marcados `NO_VERIFICADO` se revisan en la próxima auditoría legal (KPI-16, ISO-EC-08).

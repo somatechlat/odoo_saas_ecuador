@@ -47,7 +47,7 @@ INDUSTRIA × TAMAÑO × CAPACIDADES  +  CAPA LEGAL EC (fija, no editable)
 
 | Control ID | Control | Evidencia |
 |---|---|---|
-| DES-01 | La **capa legal EC es compartida**: ninguna plantilla copia constantes legales (SBU, topes, límites $50, 5 días, 7 días, 30/70). Cambio único ⇒ heredado por todos los verticales. | `l10n_ec_base/data/*` · prueba de herencia |
+| DES-01 | La **capa legal EC es compartida**: ninguna plantilla copia constantes legales (SBU, topes, límites $50, 5 días, 7 días, retención IVA 100%→SRI). Cambio único ⇒ heredado por todos los verticales. | `l10n_ec_base/data/*` · prueba de herencia |
 | DES-02 | Las plantillas se declaran como **datos versionados** (YAML/CSV en git), nunca como código condicional. | ruta `templates/<vertical>/<size>.*` |
 | DES-03 | Cada plantilla publica declara **`version` + `checksum` + `changelog`**; el loader es **idempotente** por XML-ID (re-cargar = actualizar, jamás duplicar). | `l10n_ec_vertical` · test de re-ejecución |
 | DES-04 | Toda aplicación de plantilla exige **dry-run previo** con diff (creará/actualizará/saltará). | `preview_template()` · log |
@@ -62,7 +62,7 @@ INDUSTRIA × TAMAÑO × CAPACIDADES  +  CAPA LEGAL EC (fija, no editable)
 | CAP-02 | `cap.ec_invoicing` está **bloqueado ON** (obligación SRI): no puede desactivarse. | validación wizard + tool `set_capability` |
 | CAP-03 | El wizard **muestra el menú resultante** antes de aplicar (lo que verá el usuario = lo que se activa). | paso ⑤/⑪ |
 | CAP-04 | Cambiar de tamaño (`simple→medium→enterprise`) es **aditivo**: nunca re-crea ni degrada datos existentes. | `apply_setup` idempotente |
-| CAP-05 | Parámetros legales bloqueados (constante + `source=DEFAULT` + `readonly`): CF 50.00, 5 días hábiles, 7 días anulación, split 30/70 IVA. | `mcp_server/rules.py` tests 54/54 |
+| CAP-05 | Parámetros legales bloqueados (constante + `source=DEFAULT` + `readonly`): CF 50.00, 5 días hábiles, 7 días anulación, retención IVA 100% al SRI. | `mcp_server/rules.py` · suite de reglas |
 
 ## 5. Modelo de tenant (SaaS multi-empresa)
 

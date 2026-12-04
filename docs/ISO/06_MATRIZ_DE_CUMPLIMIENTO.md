@@ -28,7 +28,7 @@ Criterios de estado:
 | Resoluciones SRI de facturación electrónica [VERIFY: números de resolución vigentes] | Comprobantes electrónicos |
 | Código Tributario — obligación de retener [VERIFY: artículos aplicables] | Retenciones IR/IVA |
 | Reglamento para la Aplicación de la Ley de Régimen Tributario Interno [VERIFY] | ATS, formularios, ICE, RIMPE |
-| Convenio de Colaboración SRI–IESS [VERIFY: convenio vigente] | Split 30%/70% de retenciones |
+| ❌ **Inexistente** — "Convenio de Colaboración SRI–IESS" / "Decreto 745" | ~~Split 30%/70% de retenciones~~: **el split no existe en norma alguna** (referencias fabricadas). La retención de IVA se declara **íntegra al SRI** (casilleros 721–731). Ver auditoría legal 2026 |
 | Ley Orgánica de Seguridad Social (LOESS), reglamentos de aportes [VERIFY] | IESS |
 | Acuerdos MDT sobre SBU y actualizaciones salariales [VERIFY: acuerdo MDT-2025-195 vs MDT-2025-227 — discrepancia entre fuentes internas] | SBU |
 | Código del Trabajo (décimos, fondos de reserva, vacaciones, utilidades, horas extra) [VERIFY] | Laboral |
@@ -54,7 +54,7 @@ Criterios de estado:
 | ID | Obligación | Implementación actual | Control | Estado | Brecha / próxima acción |
 |---|---|---|---|---|---|
 | CM-06 | Retención IR en la fuente (rentas 15/17/27, etc.) | Parcial: catálogos y cálculo básico en `l10n_ec_edi`/`l10n_ec_withholding` | CHG-11 | **Parcial** | Validar mapeo por tipo de renta vs RUC del proveedor |
-| CM-07 | Split 30% SRI / 70% IESS en retención IVA | Solo códigos de impuesto definidos; **sin lógica de división de pago** | CHG-11 | **Pendiente** | Implementar liquidación y pago separados (Convenio SRI–IESS [VERIFY]) |
+| CM-07 | Split 30% SRI / 70% IESS en retención IVA | **REQUISITO INEXISTENTE** — el "Convenio SRI–IESS"/"Decreto 745" nunca existió; código convergido a **100% al SRI** (casilleros 721–731), parámetros migrados 100/0 | CHG-11 | **🗑 CERRADO (no aplica)** | Nada que implementar; ver auditoría legal 2026 |
 | CM-08 | Regla de retención "5 días hábiles" (aplicar retención cuando el proveedor también retiene) | Marcada **ELIMINADA en 2026** en el código fuente, pero `CUMPLIMIENTO_REGULATORIO.md` la reporta vigente | CHG-11 | **Parcial** | [VERIFY: vigencia de la regla en el SRI — conciliar código vs documentación] |
 | CM-09 | Comprobante de retención electrónico (codDoc 06) | No implementado | CHG-11 | **Pendiente** | Sprint posterior |
 
@@ -110,7 +110,7 @@ Criterios de estado:
 |---|---|---|---|---|---|
 | CM-36 | Ley 0/14 — tratamiento de datos personales (consentimiento, minimización, derechos ARCO) | — | SEG-19 | **Pendiente** | Inventario de datos, política de retención, mecanismo de ejercicio de derechos |
 | CM-37 | Reglamento de la Ley 0/14 [VERIFY: decreto] | — | SEG-19 | **Pendiente** | Alineado con CM-36 |
-| CM-38 | Gobierno de agentes MCP/IA (uso de tools, aprobación humana) | Parcial: `l10n_ec_base/mcp/`, managers por módulo; `mcp_server/` **ausente del repo** aunque `docker-compose.yml` lo monta (R-014) | GOV-09, GOV-10 | **Parcial** | Publicar `mcp_server/` o ajustar compose; aplicar clasificación read-only vs mutating (07 §5) |
+| CM-38 | Gobierno de agentes MCP/IA (uso de tools, aprobación humana) | Parcial: `mcp_server/` (gateway real en el repo; rules enforcement activo — las tools validan contra las reglas legales antes de mutar); `l10n_ec_base/mcp/` **eliminado** | GOV-09, GOV-10 | **Parcial** | Aplicar clasificación read-only vs mutating (07 §5) |
 | CM-39 | Control de credenciales y permisos (RO 395-2025) | Implementado: `l10n_ec_base/security/l10n_ec_groups.xml`, `l10n_ec/security/l10n_ec_security.xml` (Auditor de Transparencia solo lectura) | SEG-12, AUD-12 | **Implementado** | Auditoría trimestral (AUD-12) |
 
 ### 3.8 Agrícola / agroalimentario (vertical AGRO multi-crop — N-06)
@@ -134,7 +134,7 @@ vertical (SRI + trazabilidad) ya están cubiertas en §3.1–3.3. Referencia: `S
 | **Total** | **42** |
 
 **Secuencia sugerida** (alineada con `DEVELOPMENT_PLAN.md`):
-1. Sprint 12: Liquidación de compra (CM-03), completar 104/107 (CM-14/15), split 30/70 (CM-07).
+1. Sprint 12: Liquidación de compra (CM-03), completar 104/107 (CM-14/15). (CM-07 "split 30/70": cerrado — requisito inexistente.)
 2. Formularios 101/102/103/108 (CM-11..13, CM-16).
 3. Libros y BCE (CM-17, CM-32, CM-33).
 4. Ministerio del Trabajo restante (CM-27, CM-30) y techo IESS (CM-21).

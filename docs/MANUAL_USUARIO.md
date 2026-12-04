@@ -127,7 +127,7 @@ Esta guía explica cómo usar los módulos de localización ecuatoriana para Odo
 
 ### 4.2 Regla de 5 Días
 
-> ⚠️ **Obligatorio**: La retención debe emitirse dentro de **5 días hábiles** desde la fecha de la factura.
+> ⚠️ **Obligatorio**: La retención debe emitirse dentro de **5 días hábiles** contados desde la **recepción del comprobante de venta** (LRTI art. 50: "dentro del término no mayor de cinco días de recibido el comprobante de venta"; los días son hábiles por el Código Tributario art. 12).
 
 El sistema bloqueará automáticamente retenciones fuera de plazo.
 

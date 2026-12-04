@@ -105,7 +105,7 @@ BUYER       │ Natural      │ Sociedad     │ Contrib.     │ Sin RUC      
 | Décimo Cuarto | SBU 2026 | $482.00 |
 | Fondos Reserva | Salario × 8.33% | $40.15 |
 | Vacaciones | Salario ÷ 24 × días | 15 días/año |
-| Techo IESS | 25 × SBU | $12,050.00 |
+| Techo IESS | **No existe** — aporte sobre remuneración total (LSS art. 11) | "25 SBU" solo es umbral de mora (LSS art. 53); el "techo" era un artefacto extranjero (AFIP), eliminado |
 
 ---
 

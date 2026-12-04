@@ -28,7 +28,7 @@ Proteger la confidencialidad, integridad y disponibilidad de la información de 
 | Respaldo | Servicio `backup` (`postgres:16-alpine`, `pg_dump -Fc` cada 21600 s = 6 h, retención `KEEP_DAYS=14`) |
 | Configuración | `config/odoo.conf` (montado `:ro`), `config/postgresql.conf` (montado `:ro`), `config/entrypoint.sh` (renderiza `odoo.conf` en arranque), `.env` (secretos) |
 | Red | Red `backend` (bridge, `internal: false`); puertos 8069/8072 publicados |
-| Código | 20 módulos `l10n_ec*`, `tests/`, `l10n_ec_base/mcp/` |
+| Código | 22 módulos `l10n_ec*`, `tests/`, `mcp_server/` |
 
 **Fuera de alcance (gestionado como riesgo de tercero):** infraestructura física del proveedor cloud, SRI/IESS (sistemas externos), emisor de certificados, proveedor de correo para RIDE.
 
@@ -53,7 +53,7 @@ Proteger la confidencialidad, integridad y disponibilidad de la información de 
 | AS-02 | Volumen `dbdata` | Datos | C/I/A | DBA | `volumes.dbdata` | Respaldado vía AS-06 (SQL) |
 | AS-03 | Servicio `odoo` | Aplicación | C/I/A | Arquitecto | `docker-compose.yml` (69–125), límite 10 G | Código en git; filestore **sin respaldo automatizado** (→ R-002) |
 | AS-04 | Volumen `odoo-filestore` | Datos | **A/I — XML firmados, RIDE** | Oficial Cumpl. | mount `odoo-filestore:/var/lib/odoo/filestore` | **Pendiente** (ver `02` §5.2, BC-03) |
-| AS-05 | Servicio `mcp` + `l10n_ec_base/mcp/` | Agente IA | C/I/A | Líder Dev | `docker-compose.yml` (127–142) | Código en git |
+| AS-05 | Servicio `mcp` + `mcp_server/` | Agente IA | C/I/A | Líder Dev | `docker-compose.yml` (127–142) | Código en git |
 | AS-06 | Servicio `backup` + volumen `dbbackups` | Respaldos | A | DBA | `docker-compose.yml` (144–172) | 14 días, máx. 56 dumps |
 | AS-07 | Certificados `.p12` de clientes | Credencial | **C/A — no repudio** | Custodio .p12 | Modelo `l10n_ec.certificate` (`l10n_ec_edi/models/l10n_ec_certificate.py`) con `attachment=True` | En filestore (AS-04) |
 | AS-08 | `.env` (contraseñas PG/Odoo), `config/*` | Configuración | C/I | DBA | raíz del repo | Cambios vía CHG (`04`) |

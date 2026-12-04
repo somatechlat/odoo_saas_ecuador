@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Official Ecuadorian national holidays 2026 (días de descanso
+        obligatorio, CT art. 55 — work on these dates is extraordinaria
+        +100%). Sources: Ministerio del Trabajo official calendar; movable
+        dates derived from Easter Sunday 2026 = April 5 (see the pure
+        computation in l10n_ec_payroll_calc.ec_holidays).
+    -->
+    <data noupdate="1">
+
+        <record id="holiday_2026_01_01" model="l10n_ec.holiday">
+            <field name="name">Año Nuevo</field>
+            <field name="date">2026-01-01</field>
+        </record>
+        <record id="holiday_2026_02_16" model="l10n_ec.holiday">
+            <field name="name">Carnaval (lunes)</field>
+            <field name="date">2026-02-16</field>
+        </record>
+        <record id="holiday_2026_02_17" model="l10n_ec.holiday">
+            <field name="name">Carnaval (martes)</field>
+            <field name="date">2026-02-17</field>
+        </record>
+        <record id="holiday_2026_04_03" model="l10n_ec.holiday">
+            <field name="name">Viernes Santo</field>
+            <field name="date">2026-04-03</field>
+        </record>
+        <record id="holiday_2026_04_05" model="l10n_ec.holiday">
+            <field name="name">Domingo de Resurrección</field>
+            <field name="date">2026-04-05</field>
+        </record>
+        <record id="holiday_2026_05_01" model="l10n_ec.holiday">
+            <field name="name">Día del Trabajo</field>
+            <field name="date">2026-05-01</field>
+        </record>
+        <record id="holiday_2026_05_24" model="l10n_ec.holiday">
+            <field name="name">Batalla de Pichincha</field>
+            <field name="date">2026-05-24</field>
+        </record>
+        <record id="holiday_2026_08_10" model="l10n_ec.holiday">
+            <field name="name">Primer Grito de Independencia</field>
+            <field name="date">2026-08-10</field>
+        </record>
+        <record id="holiday_2026_10_09" model="l10n_ec.holiday">
+            <field name="name">Independencia de Guayaquil</field>
+            <field name="date">2026-10-09</field>
+        </record>
+        <record id="holiday_2026_11_02" model="l10n_ec.holiday">
+            <field name="name">Día de los Difuntos</field>
+            <field name="date">2026-11-02</field>
+        </record>
+        <record id="holiday_2026_11_03" model="l10n_ec.holiday">
+            <field name="name">Independencia de Cuenca</field>
+            <field name="date">2026-11-03</field>
+        </record>
+        <record id="holiday_2026_12_25" model="l10n_ec.holiday">
+            <field name="name">Navidad</field>
+            <field name="date">2026-12-25</field>
+        </record>
+
+    </data>
+</odoo>

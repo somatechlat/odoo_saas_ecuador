@@ -8,11 +8,16 @@
       Registro Oficial Suplemento 187 (2025)
     - IESS: tasas de aportación oficiales publicadas en iess.gob.ec
       (sector privado: personal 9.45% / patronal 11.15%)
-    - Código del Trabajo (RO Suplemento 906, 20-dic-2016):
+    - Código del Trabajo (RO Suplemento 906, 20-dic-2016 y reformas):
       décimo tercero art. 111, décimo cuarto art. 113,
-      utilidades art. 97 y 105, vacaciones art. 69, horas art. 55,
-      fondo de reserva art. 196, desahucio art. 186,
-      indemnización art. 188, maternidad/paternidad art. 152-153
+      utilidades art. 97 y 105, vacaciones arts. 69/71/72/73,
+      horas art. 55, fondo de reserva arts. 196/197,
+      desahucio art. 185 (el art. 186 fue derogado),
+      indemnización art. 188, inembargabilidad art. 91,
+      maternidad/paternidad art. 152-153
+
+    Legal review 2026-12: every parameter below was checked against the
+    primary norm; see the block comments and docs/legal_audit_2026.md.
 
     All values configurable via ir.config_parameter
 -->
@@ -53,14 +58,15 @@
             <field name="value">0.5</field>
         </record>
 
-        <!-- Techo de aportación: 25 × SBU = $12,050 (SBU $482).
-             Aplica a la BASE de cálculo, nunca al salario.
-             NO_VERIFICADO: no se localizó la norma que fije el múltiplo
-             25×SBU en las fuentes oficiales consultadas; verificar. -->
-        <record id="l10n_ec_iess_techo_sbu" model="ir.config_parameter">
-            <field name="key">l10n_ec.iess_ceiling_sbu_multiplicador</field>
-            <field name="value">25</field>
-        </record>
+        <!-- Base de aportación (LSS art. 11): la materia de aportación es la
+             remuneración TOTAL del trabajador — no existe techo de
+             aportación en la ley ecuatoriana. El antiguo "techo 25×SBU"
+             ($12,050 con el SBU 2026) era un parámetro FABRICADO (concepto
+             argentino de "remuneración máxima aportable") y fue eliminado
+             en la convergencia legal 2026-12 (ítem M6/m4): las tasas
+             9.45/11.15/0.5/0.5 aplican a toda la remuneración. Los únicos
+             múltiplos de SBU son los topes de afiliación voluntaria
+             (Res. C.D. 656: 300–600% SBU). Ver docs/legal_audit_2026.md §9.3. -->
 
         <!-- Sector Público - Personal: 11.45% -->
         <record id="l10n_ec_iess_personal_publico" model="ir.config_parameter">
@@ -92,11 +98,14 @@
             <field name="value">8.33</field>
         </record>
 
-        <!-- Elegibilidad: después de 13 meses de servicio continuo.
-             El art. 196 otorga el derecho "por más de un año" y por cada
-             año completo posterior al primero; el cómputo mensual 8.33%
-             desde el mes 13 es práctica habitual. NO_VERIFICADO: no se
-             localizó norma expresa que fije "13 meses". -->
+        <!-- Elegibilidad: primer desembolso en el mes 13 de servicio
+             continuo. Fundamento: CT art. 196 (el trabajador "acumulará
+             mensualmente una provisión de fondos de reserva" después del
+             primer año de servicio) y art. 197 (el derecho nace después de
+             un año de servicios continuos; la provisión mensual es 1/12 =
+             8.33% de la remuneración aportable). Es decir: los 12 primeros
+             meses generan el derecho y la provisión mensual comienza el
+             mes 13. -->
         <record id="l10n_ec_fondos_reserva_meses" model="ir.config_parameter">
             <field name="key">l10n_ec.fondos_reserva_meses</field>
             <field name="value">13</field>
@@ -223,14 +232,23 @@
         </record>
 
         <!-- ================================================================
-             TOPES DE DESCUENTO
+             TOPES DE DESCUENTO (parámetros administrativos configurables)
              40% del salario líquido para IESS + otras obligaciones;
              33.33% en casos generales de bienes y créditos.
              Las pensiones alimenticias son derecho preferente: se descuentan
              primero y quedan EXENTAS del tope.
-             NO_VERIFICADO: no se identificó el decreto/reglamento exacto
-             que fija los topes 40% / 33.33% en las fuentes oficiales
-             consultadas; verificar antes de producir.
+
+             Fundamento normativo verificado (revisión legal 2026-12):
+             - CT art. 91: la remuneración es inembargable, salvo para el
+               pago de pensiones alimenticias (COEP arts. 183 ss. regulan el
+               embargo de remuneraciones).
+             - Cuotas de crédito quirografario IESS/Biess: el Manual de
+               Crédito del Biess limita la cuota mensual descontada por
+               planilla (históricamente 40%; tasa vigente verificable en el
+               manual publicado).
+             Los valores 40% / 33.33% NO responden a un decreto único
+             localizado: son topes administrativos por defecto, ajustables
+             según el criterio del empleador. Ver docs/legal_audit_2026.md.
         ================================================================= -->
 
         <record id="l10n_ec_tope_descuento" model="ir.config_parameter">
@@ -244,44 +262,26 @@
         </record>
 
         <!-- ================================================================
-             AUXILIO DE CESANTÍA — % del décimo tercero total devengado
-             por años de servicio cumplidos (>1 año):
-               1-5: 25% | 6-10: 50% | 11-15: 75% | 16-20: 100%
-               21-24: 110% | 25+: 120%
+             AUXILIO DE CESANTÍA — ELIMINADO (NO ES LEY)
 
-             ⚠ NO_ES_LEY: esta escala NO existe en el Código del Trabajo
-             ecuatoriano (no hay "auxilio de cesantía" en la legislación
-             laboral ecuatoriana; el concepto cercano es el desahucio,
-             art. 186). Los registros se conservan SOLO por compatibilidad
-             con el asistente de liquidaciones (l10n_ec_liquidacion_wizard
-             los requiere); se recomienda deprecarlos. Ver
-             docs/legal_audit_2026.md.
+             La escala 25/50/75/100/110/120% por años de servicio era una
+             fabricación sin respaldo normativo (revisión legal 2026-12:
+             no existe "auxilio de cesantía" con esa escala en el Código
+             del Trabajo ecuatoriano). Sus ir.config_parameter fueron
+             eliminados de este módulo.
+
+             Régimen real (usado por el asistente de liquidación):
+             - Cesantía moderna: cuenta individual del IESS (LSS arts. 274
+               ss.; Fondo de Seguro de Desempleo), no pagada por el
+               empleador al liquidar.
+             - Desahucio: CT art. 185 — bonificación del 25% de la última
+               remuneración mensual por cada año de servicio (el art. 186
+               fue derogado).
+             - Despido intempestivo: CT art. 188 — 3 remuneraciones hasta
+               3 años; 1 remuneración por año a partir del cuarto, tope 25;
+               la fracción de año cuenta como año completo.
+             Ver docs/legal_audit_2026.md.
         ================================================================= -->
-
-        <record id="l10n_ec_cesantia_1_5" model="ir.config_parameter">
-            <field name="key">l10n_ec.cesantia_pct_1_5</field>
-            <field name="value">25</field>
-        </record>
-        <record id="l10n_ec_cesantia_6_10" model="ir.config_parameter">
-            <field name="key">l10n_ec.cesantia_pct_6_10</field>
-            <field name="value">50</field>
-        </record>
-        <record id="l10n_ec_cesantia_11_15" model="ir.config_parameter">
-            <field name="key">l10n_ec.cesantia_pct_11_15</field>
-            <field name="value">75</field>
-        </record>
-        <record id="l10n_ec_cesantia_16_20" model="ir.config_parameter">
-            <field name="key">l10n_ec.cesantia_pct_16_20</field>
-            <field name="value">100</field>
-        </record>
-        <record id="l10n_ec_cesantia_21_24" model="ir.config_parameter">
-            <field name="key">l10n_ec.cesantia_pct_21_24</field>
-            <field name="value">110</field>
-        </record>
-        <record id="l10n_ec_cesantia_25_mas" model="ir.config_parameter">
-            <field name="key">l10n_ec.cesantia_pct_25_mas</field>
-            <field name="value">120</field>
-        </record>
 
         <!-- ================================================================
              INDEMNIZACIONES

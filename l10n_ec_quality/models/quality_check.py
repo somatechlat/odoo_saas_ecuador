@@ -81,6 +81,17 @@ class QualityCheck(models.Model):
     )
     check_date = fields.Datetime(string="Fecha Control", default=fields.Datetime.now)
 
+    # Campos cuya modificación re-evalúa el auto-rechazo por medición.
+    # Mismo conjunto que disparaba el antiguo @api.constrains, ampliado con
+    # los campos de los que derivan los límites (point_id/check_type).
+    _MEASURE_TRIGGER_FIELDS = {
+        "measure_value",
+        "measure_min",
+        "measure_max",
+        "check_type",
+        "point_id",
+    }
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
@@ -88,7 +99,15 @@ class QualityCheck(models.Model):
                 vals["name"] = self.env["ir.sequence"].next_by_code(
                     "l10n_ec.quality.check"
                 ) or _("New")
-        return super().create(vals_list)
+        checks = super().create(vals_list)
+        checks._apply_measurement_autofail()
+        return checks
+
+    def write(self, vals):
+        res = super().write(vals)
+        if self._MEASURE_TRIGGER_FIELDS & set(vals):
+            self._apply_measurement_autofail()
+        return res
 
     def action_pass(self):
         """Mark quality check as passed."""
@@ -102,18 +121,34 @@ class QualityCheck(models.Model):
             )
         self.write({"quality_state": "fail"})
 
-    @api.constrains("measure_value", "measure_min", "measure_max")
-    def _check_measurement(self):
-        """Auto-validate measurement against min/max."""
+    def _measurement_out_of_range_message(self):
+        """Mensaje de rechazo si la medida está fuera de rango, o ``None``.
+
+        Método de solo lectura compartido por ``create``/``write``.
+        """
+        self.ensure_one()
+        if self.measure_min and self.measure_value < self.measure_min:
+            return _(
+                "Valor medido (%.2f) está por debajo del mínimo (%.2f)"
+            ) % (self.measure_value, self.measure_min)
+        if self.measure_max and self.measure_value > self.measure_max:
+            return _(
+                "Valor medido (%.2f) está por encima del máximo (%.2f)"
+            ) % (self.measure_value, self.measure_max)
+        return None
+
+    def _apply_measurement_autofail(self):
+        """Auto-rechaza controles de medición fuera del rango del punto.
+
+        Una medida fuera de mínimo/máximo deja el control en estado "fail"
+        con el motivo de rechazo correspondiente. La lógica vive aquí —y no
+        en un ``@api.constrains``— porque las restricciones deben ser de solo
+        lectura: escribir registros dentro de una restricción provoca
+        recursión/recomputación.
+        """
         for check in self:
-            if check.check_type == "measure" and check.point_id:
-                if check.measure_min and check.measure_value < check.measure_min:
-                    check.quality_state = "fail"
-                    check.failure_reason = _(
-                        "Valor medido (%.2f) está por debajo del mínimo (%.2f)"
-                    ) % (check.measure_value, check.measure_min)
-                elif check.measure_max and check.measure_value > check.measure_max:
-                    check.quality_state = "fail"
-                    check.failure_reason = _(
-                        "Valor medido (%.2f) está por encima del máximo (%.2f)"
-                    ) % (check.measure_value, check.measure_max)
+            if check.check_type != "measure" or not check.point_id:
+                continue
+            message = check._measurement_out_of_range_message()
+            if message:
+                check.write({"quality_state": "fail", "failure_reason": message})

@@ -3,7 +3,7 @@
 #
 # NTE INEN ISO 9001 - Quality Control Points
 
-from odoo import models, fields
+from odoo import api, models, fields
 
 
 class QualityPoint(models.Model):
@@ -66,10 +66,22 @@ class QualityPoint(models.Model):
     # Instructions
     instructions = fields.Html(string="Instrucciones de Control")
 
+    # Checks registered on this point
+    check_ids = fields.One2many(
+        "l10n_ec.quality.check", "point_id", string="Controles"
+    )
+
     # Counts
     check_count = fields.Integer(compute="_compute_check_count")
 
+    @api.depends("check_ids")
     def _compute_check_count(self):
+        """Cuenta los controles registrados sobre el punto.
+
+        Depende de ``check_ids`` (relación inversa de ``point_id``) para que
+        el contador se invalide al crear/borrar controles y no devuelva un
+        valor obsoleto cacheado.
+        """
         for point in self:
             point.check_count = self.env["l10n_ec.quality.check"].search_count(
                 [("point_id", "=", point.id)]

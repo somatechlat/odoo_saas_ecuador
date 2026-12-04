@@ -15,8 +15,12 @@
 
     <template id="portal_my_home_menu_loan" name="Portal layout : Loans" inherit_id="portal.portal_breadcrumbs" priority="25">
         <xpath expr="//ol[hasclass('o_portal_submenu')]" position="inside">
-            <li t-if="page_name == 'loan'" class="breadcrumb-item active">
-                Loans
+            <li t-if="page_name == 'loan' or loan" t-attf-class="breadcrumb-item #{'active' if not loan else ''}">
+                <a t-if="loan" t-attf-href="/my/loans?{{ keep_query() }}">Loans</a>
+                <t t-else="">Loans</t>
+            </li>
+            <li t-if="loan" class="breadcrumb-item active">
+                <span t-field="loan.name"/>
             </li>
         </xpath>
     </template>
@@ -61,7 +65,7 @@
                         <tr>
                             <td><a t-attf-href="/my/payslips/#{payslip.id}"><t t-esc="payslip.name"/></a></td>
                             <td><span t-field="payslip.date_start"/> - <span t-field="payslip.date_end"/></td>
-                            <td class="text-right"><span t-field="payslip.net_wage" t-options='{"widget": "monetary", "display_currency": payslip.employee_id.company_id.currency_id}'/></td>
+                            <td class="text-right"><span t-field="payslip.net_wage" t-options='{"widget": "monetary", "display_currency": payslip.employee_id.company_id.currency_id or payslip.env.company.currency_id}'/></td>
                             <td><span t-field="payslip.state"/></td>
                         </tr>
                     </t>
@@ -73,8 +77,8 @@
     <!-- Detail View: Payslip -->
     <template id="portal_my_payslip_detail">
         <t t-call="portal.portal_layout">
-            <t t-call="portal.portal_record_layout">
-                <t t-set="card_header">
+            <div class="card mb-4">
+                <div class="card-header">
                     <div class="row no-gutters">
                         <div class="col-12">
                             <h5 class="d-flex mb-1 mb-md-0 row">
@@ -86,14 +90,14 @@
                             </h5>
                         </div>
                     </div>
-                </t>
-                <t t-set="card_body">
+                </div>
+                <div class="card-body">
                     <div class="row mb-4">
                         <div class="col-12 col-md-6">
                             <strong>Period:</strong> <span t-field="payslip.date_start"/> to <span t-field="payslip.date_end"/>
                         </div>
                         <div class="col-12 col-md-6 text-right">
-                            <strong>Net Pay:</strong> <span t-field="payslip.net_wage" t-options='{"widget": "monetary", "display_currency": payslip.company_id.currency_id}'/>
+                            <strong>Net Pay:</strong> <span t-field="payslip.net_wage" t-options='{"widget": "monetary", "display_currency": payslip.employee_id.company_id.currency_id or payslip.env.company.currency_id}'/>
                         </div>
                     </div>
                     <!-- Detailed Breakdown -->
@@ -116,13 +120,13 @@
                     </div>
                     <div class="row mt-5">
                        <div class="col-12 text-center">
-                           <a class="btn btn-primary" t-attf-href="/report/pdf/l10n_ec_hr_payroll.report_payslip/#{payslip.id}" download="true">
+                           <a class="btn btn-primary" t-attf-href="/report/pdf/l10n_ec_portal.report_payslip/#{payslip.id}" download="true">
                                <i class="fa fa-download"/> Download PDF
                            </a>
                        </div>
                     </div>
-                </t>
-            </t>
+                </div>
+            </div>
         </t>
     </template>
 
@@ -141,7 +145,7 @@
                 <tbody>
                     <t t-foreach="loans" t-as="loan">
                         <tr>
-                            <td><t t-esc="loan.name"/></td>
+                            <td><a t-attf-href="/my/loans/#{loan.id}"><t t-esc="loan.name"/></a></td>
                             <td><span t-field="loan.loan_type"/></td>
                             <td class="text-right"><span t-field="loan.amount_total"/></td>
                             <td><span t-field="loan.state"/></td>
@@ -149,6 +153,62 @@
                     </t>
                 </tbody>
             </t>
+        </t>
+    </template>
+
+    <!-- Detail View: Loan -->
+    <template id="portal_my_loan_detail">
+        <t t-call="portal.portal_layout">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <div class="row no-gutters">
+                        <div class="col-12">
+                            <h5 class="d-flex mb-1 mb-md-0 row">
+                                <span t-field="loan.name" class="col-9 text-truncate"/>
+                                <div class="col-3 text-right">
+                                    <small class="text-right">Status:</small>
+                                    <span t-field="loan.state" class="badge badge-pill badge-info"/>
+                                </div>
+                            </h5>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-12 col-md-6">
+                            <strong>Type:</strong> <span t-field="loan.loan_type"/>
+                        </div>
+                        <div class="col-12 col-md-6 text-right">
+                            <strong>Amount:</strong> <span t-field="loan.amount_total" t-options='{"widget": "monetary", "display_currency": loan.employee_id.company_id.currency_id or loan.env.company.currency_id}'/>
+                        </div>
+                    </div>
+                    <div class="row mb-4">
+                        <div class="col-12 col-md-6">
+                            <strong>Start Date:</strong> <span t-field="loan.date_start"/>
+                        </div>
+                    </div>
+                    <!-- Installments -->
+                    <h6>Installments</h6>
+                    <t t-call="portal.portal_table">
+                        <thead>
+                            <tr class="active">
+                                <th>Due Date</th>
+                                <th class="text-right">Amount</th>
+                                <th>Paid</th>
+                                <th>Payslip</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="loan.installment_ids" t-as="line">
+                                <td><span t-field="line.date_due"/></td>
+                                <td class="text-right"><span t-field="line.amount" t-options='{"widget": "monetary", "display_currency": loan.employee_id.company_id.currency_id or loan.env.company.currency_id}'/></td>
+                                <td><t t-esc="'Yes' if line.is_paid else 'No'"/></td>
+                                <td><t t-esc="line.payslip_id.display_name if line.payslip_id else '-'"/></td>
+                            </tr>
+                        </tbody>
+                    </t>
+                </div>
+            </div>
         </t>
     </template>
 </odoo>

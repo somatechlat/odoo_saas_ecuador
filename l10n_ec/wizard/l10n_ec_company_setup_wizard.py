@@ -4,6 +4,8 @@
 # Copyright 2026 Somatech.dev
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 
+import json
+
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
@@ -301,6 +303,48 @@ class L10nEcCompanySetupWizard(models.TransientModel):
     sri_loaded = fields.Boolean(string="Datos Cargados del SRI", default=False)
     sri_message = fields.Char(string="Mensaje SRI", readonly=True)
 
+    def _fill_from_sri_data(self, data):
+        """Completa el asistente con una fila de datos devuelta por el SRI.
+
+        MEZCLA COMPARTIDA por el onchange del RUC, la búsqueda por nombre
+        (resultado único) y la selección de resultados: dentro de un método
+        de botón los onchange NO se disparan, así que el llenado debe vivir
+        en un método callable.
+        """
+        self.ensure_one()
+        ruc = (data.get("ruc") or self.company_ruc or "").strip()
+        if len(ruc) == 13 and ruc.isdigit():
+            # Deducir tipo de persona del RUC aunque el SRI no responda
+            # (3er dígito: 0-5 persona natural, 6-9 jurídica)
+            self.person_type = "natural" if ruc[2] in "012345" else "juridica"
+
+        # Auto-completar campos
+        self.company_name = data.get("razon_social", "")
+        self.commercial_name = data.get("nombre_comercial", "")
+        self.street = data.get("direccion", "")
+        self.city = data.get("canton", "")
+        self.province = data.get("provincia", "")
+        self.phone = data.get("telefono", "")
+        self.email = data.get("email", "")
+
+        # Datos del SRI
+        self.sri_estado = data.get("estado", "")
+        self.sri_tipo_contribuyente = data.get("tipo_contribuyente", "")
+        self.sri_clase_contribuyente = data.get("clase_contribuyente", "")
+        self.sri_actividad = data.get("actividad_economica", "")
+        self.obligado_contabilidad = data.get("obligado_contabilidad", False)
+        self.contribuyente_especial = data.get("contribuyente_especial", "")
+        self.agente_retencion = data.get("agente_retencion", "")
+        self.regimen_rimpe = data.get("regimen_rimpe", "")
+
+        # Autocompletar régimen tributario desde el SRI
+        self.regimen = self._guess_regimen()
+
+        self.sri_loaded = True
+        self.sri_message = (
+            f"✅ Datos cargados del SRI - Estado: {data.get('estado', 'N/A')}"
+        )
+
     @api.onchange("company_ruc")
     def _onchange_company_ruc(self):
         """Auto-cargar datos del SRI cuando se ingresa un RUC válido."""
@@ -326,33 +370,7 @@ class L10nEcCompanySetupWizard(models.TransientModel):
 
             if result["success"]:
                 data = result["data"]
-
-                # Auto-completar campos
-                self.company_name = data.get("razon_social", "")
-                self.commercial_name = data.get("nombre_comercial", "")
-                self.street = data.get("direccion", "")
-                self.city = data.get("canton", "")
-                self.province = data.get("provincia", "")
-                self.phone = data.get("telefono", "")
-                self.email = data.get("email", "")
-
-                # Datos del SRI
-                self.sri_estado = data.get("estado", "")
-                self.sri_tipo_contribuyente = data.get("tipo_contribuyente", "")
-                self.sri_clase_contribuyente = data.get("clase_contribuyente", "")
-                self.sri_actividad = data.get("actividad_economica", "")
-                self.obligado_contabilidad = data.get("obligado_contabilidad", False)
-                self.contribuyente_especial = data.get("contribuyente_especial", "")
-                self.agente_retencion = data.get("agente_retencion", "")
-                self.regimen_rimpe = data.get("regimen_rimpe", "")
-
-                # Autocompletar régimen tributario desde el SRI
-                self.regimen = self._guess_regimen()
-
-                self.sri_loaded = True
-                self.sri_message = (
-                    f"✅ Datos cargados del SRI - Estado: {data.get('estado', 'N/A')}"
-                )
+                self._fill_from_sri_data(data)
 
                 # Advertir si no está ACTIVO
                 if data.get("estado", "").upper() != "ACTIVO":
@@ -371,7 +389,12 @@ class L10nEcCompanySetupWizard(models.TransientModel):
             self.sri_message = f"❌ Error al consultar SRI: {str(e)}"
 
     def action_search_by_name(self):
-        """Buscar contribuyentes por nombre en el SRI."""
+        """Buscar contribuyentes por nombre en el SRI y seleccionar uno.
+
+        Un solo resultado se carga directamente en el asistente; varios se
+        materializan como registros ``l10n_ec.ruc.search.result`` y el
+        usuario elige con el botón "Seleccionar" de cada fila.
+        """
         self.ensure_one()
 
         if not self.search_name or len(self.search_name) < 3:
@@ -383,25 +406,39 @@ class L10nEcCompanySetupWizard(models.TransientModel):
         if not result["success"]:
             raise ValidationError(_(result.get("error", "Error en búsqueda")))
 
-        # Crear registros temporales para selección
         resultados = result["data"]
 
         if len(resultados) == 1:
-            # Si solo hay uno, cargar directamente
-            self.company_ruc = resultados[0].get("ruc")
-            return
+            # Un solo candidato: cargarlo directamente. El llenado vive en
+            # _fill_from_sri_data porque los onchange no se disparan aquí.
+            self.company_ruc = resultados[0].get("ruc") or ""
+            self._fill_from_sri_data(resultados[0])
+            return self._get_wizard_action()
 
-        # Si hay múltiples, mostrar lista para seleccionar
+        # Varios candidatos: materializarlos como transitorios para que el
+        # usuario elija (botón "Seleccionar" por fila).
+        Result = self.env["l10n_ec.ruc.search.result"]
+        Result.search([("wizard_id", "=", self.id)]).unlink()
+        for row in resultados:
+            Result.create(
+                {
+                    "wizard_id": self.id,
+                    "name": row.get("razon_social") or row.get("ruc") or "",
+                    "ruc": row.get("ruc") or "",
+                    "estado": row.get("estado") or "",
+                    "actividad": row.get("actividad_economica") or "",
+                    "payload": json.dumps(row, ensure_ascii=False, default=str),
+                }
+            )
+
         return {
             "type": "ir.actions.act_window",
             "name": f"Resultados: {self.search_name}",
             "res_model": "l10n_ec.ruc.search.result",
             "view_mode": "tree",
             "target": "new",
-            "context": {
-                "search_results": resultados,
-                "wizard_id": self.id,
-            },
+            "domain": [("wizard_id", "=", self.id)],
+            "context": {"wizard_id": self.id},
         }
 
     def _guess_regimen(self):
@@ -489,7 +526,58 @@ class L10nEcCompanySetupWizard(models.TransientModel):
         if self.agente_retencion:
             company_vals["l10n_ec_withhold_resolution"] = self.agente_retencion
             company_vals["l10n_ec_withhold_agent"] = True
+
+        # --- Facturación electrónica (auditoría: campos muertos) --------
+        # Certificado digital: crear el registro real de firma
+        # (l10n_ec.certificate, definido en l10n_ec_edi) y enlazarlo.
+        if self.certificate_file:
+            if not self.certificate_valid:
+                raise ValidationError(_("El certificado no es válido"))
+            certificate = (
+                self.env["l10n_ec.certificate"]
+                .sudo()
+                .create(
+                    {
+                        "name": self.certificate_filename or self.company_name,
+                        "content": self.certificate_file,
+                        "password": self.certificate_password or "",
+                        "company_id": company.id,
+                    }
+                )
+            )
+            certificate.action_validate()
+            company_vals["l10n_ec_certificate_id"] = certificate.id
+
+        # Establecimiento / punto de emisión / secuencia inicial
+        company_vals["l10n_ec_establishment"] = self.establecimiento or "001"
+        company_vals["l10n_ec_emission_point"] = self.punto_emision or "001"
+        company_vals["l10n_ec_document_sequence_start"] = self.secuencia_inicio or 1
+
+        # --- Nómina / IESS (auditoría: campos muertos) ------------------
+        company_vals["l10n_ec_payroll_region"] = self.payroll_region or "sierra"
+        company_vals["l10n_ec_payroll_period"] = self.payroll_period or "monthly"
+        company_vals["l10n_ec_fondos_reserva_mode"] = (
+            self.fondos_reserva_mode or "monthly"
+        )
+        company_vals["l10n_ec_needs_inventory"] = self.needs_inventory
+        company_vals["l10n_ec_needs_purchases"] = self.needs_purchases
+
+        # --- Tamaño/plantilla de negocio (auditoría: campos muertos) ----
+        if self.business_template_id:
+            company_vals["l10n_ec_business_template_id"] = self.business_template_id.id
+        if self.business_size:
+            company_vals["l10n_ec_business_size"] = self.business_size
+
         company.write(company_vals)
+
+        # Puente de compatibilidad: l10n_ec_hr_payroll (fuera de nuestro
+        # alcance de edición) lee la región del décimo cuarto desde este
+        # parámetro global (hr_employee_ec.py); la fuente de verdad es
+        # res.company.l10n_ec_payroll_region.
+        if self.payroll_region:
+            self.env["ir.config_parameter"].sudo().set_param(
+                "l10n_ec.decimo_cuarto_region_default", self.payroll_region
+            )
 
         # --- Plan de cuentas NEC (auditoría items 1 y 3) ------------------
         # Nota: Odoo 18 auto-instala `generic_coa`; sólo se salta si el plan
@@ -504,6 +592,21 @@ class L10nEcCompanySetupWizard(models.TransientModel):
             except Exception as exc:  # pragma: no cover - entorno sin CoA
                 chart_message = f" (Plan de cuentas no instalado: {exc})"
 
+        # --- Plantilla de negocio: cargar productos/proveedores ---------
+        template_message = ""
+        if self.business_template_id:
+            counts = self.business_template_id.action_load_template(
+                company, self.business_size or "simple"
+            )
+            template_message = (
+                " Plantilla '%s': %d productos, %d proveedores."
+                % (
+                    self.business_template_id.name,
+                    counts.get("products_created", 0),
+                    counts.get("suppliers_created", 0),
+                )
+            )
+
         # Install demo data if selected
         demo_message = ""
         if self.install_demo_data:
@@ -517,9 +620,9 @@ class L10nEcCompanySetupWizard(models.TransientModel):
             "params": {
                 "title": _("✅ Empresa Configurada"),
                 "message": _(
-                    "La empresa %s ha sido configurada correctamente para Ecuador.%s%s"
+                    "La empresa %s ha sido configurada correctamente para Ecuador.%s%s%s"
                 )
-                % (self.company_name, chart_message, demo_message),
+                % (self.company_name, chart_message, template_message, demo_message),
                 "type": "success",
                 "sticky": False,
                 "next": {

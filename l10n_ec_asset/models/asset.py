@@ -5,7 +5,8 @@
 
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
-from dateutil.relativedelta import relativedelta
+
+from .. import depreciation_lib
 
 
 class Asset(models.Model):
@@ -118,7 +119,13 @@ class Asset(models.Model):
         self.write({"state": "close"})
 
     def _generate_depreciation_schedule(self):
-        """Generate monthly depreciation lines per LORTI Art. 28."""
+        """Generate monthly depreciation lines per LORTI Art. 28.
+
+        All math lives in ``depreciation_lib.linear_depreciation_schedule``
+        (pure python, standalone unit tests): straight-line monthly amounts
+        whose LAST line absorbs the remainder (e.g. 33% x 3 years = 99%)
+        so the asset is always fully depreciated.
+        """
         self.ensure_one()
 
         if not self.useful_life_years or not self.annual_rate:
@@ -129,35 +136,30 @@ class Asset(models.Model):
         # Delete existing unposted lines
         self.depreciation_line_ids.filtered(lambda l: not l.move_posted).unlink()
 
-        depreciable_value = self.acquisition_value - self.residual_value
-        monthly_amount = depreciable_value * (self.annual_rate / 100) / 12
-        total_months = self.useful_life_years * 12
-
-        current_date = self.start_depreciation_date
-        remaining = depreciable_value
+        schedule = depreciation_lib.linear_depreciation_schedule(
+            self.acquisition_value,
+            self.residual_value,
+            self.annual_rate,
+            self.useful_life_years,
+            self.start_depreciation_date,
+        )
 
         lines = []
-        for i in range(total_months):
-            if remaining <= 0:
-                break
-
-            amount = min(monthly_amount, remaining)
-            remaining -= amount
-
+        total = len(schedule)
+        for i, entry in enumerate(schedule):
             lines.append(
                 {
                     "asset_id": self.id,
-                    "name": _("Depreciación %s/%s") % (i + 1, total_months),
-                    "date": current_date,
-                    "amount": amount,
-                    "depreciated_value": depreciable_value - remaining,
-                    "remaining_value": remaining + self.residual_value,
+                    "name": _("Depreciación %s/%s") % (i + 1, total),
+                    "date": entry["date"],
+                    "amount": entry["amount"],
+                    "depreciated_value": entry["depreciated_value"],
+                    "remaining_value": entry["remaining_value"],
                 }
             )
 
-            current_date = current_date + relativedelta(months=1)
-
-        self.env["l10n_ec.asset.depreciation.line"].create(lines)
+        if lines:
+            self.env["l10n_ec.asset.depreciation.line"].create(lines)
 
 
 class AssetDepreciationLine(models.Model):

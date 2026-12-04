@@ -7,31 +7,55 @@ Every legal number used by ``l10n_ec_hr_payroll`` / ``l10n_ec_loans`` /
 
     python3 -m pytest tests/unit/test_payroll_calc_standalone.py
 
-Legal sources (repo knowledge base, all figures re-verified against them):
+Legal sources — every figure below was re-verified against the primary
+norm (Código del Trabajo, Ley de Seguridad Social, IESS/Biess rules) in
+the 2026-12 legal review; the repo knowledge base (KB_*.md) is cited as
+cross-reference only:
 
 ===============================  ==========================================
 Function group                   Source
 ===============================  ==========================================
-IESS rates + 25xSBU ceiling      KB_IESS_2026.md §1-2,
-                                 KB_IESS_CONTRIBUTIONS.md §1-2,
-                                 docs/CUMPLIMIENTO_REGULATORIO.md §5.3
-Overtime rates/topes (art. 55)   KB_MINISTERIO_TRABAJO_2026.md §6,
-                                 CUMPLIMIENTO §5.5
-Deduction caps 40% / 33.33%      DEVELOPMENT_PLAN.md (Min. Trabajo row)
-Décimo 13 / 14                   KB_LABOR_SBU_DECIMOS.md §2-4,
-                                 KB_MINISTERIO_TRABAJO_2026.md §4
-Fondos de reserva 8.33%/13m      KB_LABOR_FONDOS_RESERVA.md §2-3,
-                                 KB_IESS_2026.md §3
-Liquidación components           KB_LABOR_TERMINATION.md §2-3
-Auxilio de cesantía schedule     Sprint requirement (see CESANTIA_SCHEDULE —
-                                 NOT present in the knowledge base,
-                                 see report/README note in this module)
+IESS rates 9.45/11.15/0.5/0.5    CT arts. 95, 103; LSS; KB_IESS_2026 §1-2
+SBU 2026 = $482                  Acuerdo MDT-2025-195 (RO Supl. 187)
+Contribution base                LSS art. 11: materia de aportación = the
+                                 worker's FULL remuneration. There is NO
+                                 contribution ceiling in Ecuadorian law —
+                                 the former 25×SBU cap was fabricated
+                                 (Argentine "remuneración máxima aportable"
+                                 concept) and was REMOVED in the 2026-12
+                                 legal convergence review. The only SBU
+                                 multiples are the voluntary-affiliation
+                                 caps (Res. C.D. 656, 300–600% SBU).
+Overtime rates/topes (art. 55)   CT art. 55: hora = sueldo/240; +50%
+                                 suplementaria, +100% extraordinaria,
+                                 +25% nocturna; 4 h/día y 12 h/semana.
+Deduction caps                   CT art. 91: remuneración inembargable
+                                 salvo pensiones alimenticias (COEP);
+                                 cuotas de crédito quirografario Biess.
+                                 The 40% / 33.33% values are configurable
+                                 administrative defaults (no single decree
+                                 located fixing them).
+Décimo 13 / 14                   CT arts. 111, 113 (113: Costa/Galápagos
+                                 15-mar, Sierra/Amazonía 15-ago)
+Fondos de reserva 8.33%          CT arts. 196/197: provisión mensual tras
+                                 el primer año de servicio; 1/12 = 8.33%.
+Liquidación components           CT arts. 185 (bonificación desahucio 25%
+                                 última remuneración por año), 188
+                                 (indemnización despido intempestivo).
+                                 Cesantía moderna: cuenta individual IESS
+                                 (LSS arts. 274+), NO schedule by age.
+Vacaciones                       CT arts. 69 (15 días + 1/año desde el 6º),
+                                 71 (1/24 de TODO lo percibido: horas
+                                 ordinarias, suplementarias, extraordinarias
+                                 y retribuciones accesorias normales),
+                                 72 (irrenunciable), 73 (aviso 3 meses).
+Retención IR                     Res. NAC-DGERCGC25-00000043 (tabla 2026);
+                                 proyección acumulada YTD (no mensual×12).
 ===============================  ==========================================
 """
-from datetime import date
+from datetime import date, timedelta
 
 __all__ = [
-    "iess_ceiling",
     "iess_contributions",
     "hour_rate",
     "overtime_amount",
@@ -39,9 +63,11 @@ __all__ = [
     "check_daily_overtime",
     "check_weekly_overtime",
     "check_deduction_caps",
-    "auxilio_cesantia_pct",
-    "auxilio_cesantia_amount",
-    "CESANTIA_SCHEDULE",
+    "income_tax_withholding_ytd",
+    "easter_sunday",
+    "ec_holidays",
+    "bonificacion_desahucio",
+    "indemnizacion_despido_intempestivo",
     "decimo_tercero_proporcional",
     "decimo_cuarto_proporcional",
     "decimo_cuarto_deadline",
@@ -67,41 +93,37 @@ def _money(amount):
 
 
 # ===========================================================================
-# 1. IESS CONTRIBUTIONS (KB_IESS_2026.md §1-2)
+# 1. IESS CONTRIBUTIONS (LSS art. 11 — full remuneration, NO ceiling)
 #    Employee 9.45% | Employer 11.15% + SECAP 0.5% + IECE 0.5% = 12.15%
-#    Ceiling 25 x SBU = $12,050 (SBU 2026 = $482)
+#    Legal convergence review 2026-12: Ecuadorian law has NO contribution
+#    ceiling (the former 25×SBU cap was fabricated — Argentine concept).
+#    The only SBU multiples are the voluntary-affiliation caps (C.D. 656).
 # ===========================================================================
-
-def iess_ceiling(sbu, multiplier=25):
-    """Contribution ceiling: ``multiplier`` x SBU (25 x 482 = 12,050)."""
-    if sbu <= 0 or multiplier <= 0:
-        raise ValueError("SBU and ceiling multiplier must be positive")
-    return float(sbu) * float(multiplier)
-
 
 def iess_contributions(
     gross_income,
-    ceiling,
     personal_pct,
     patronal_pct,
     secap_pct=0.0,
     iece_pct=0.0,
 ):
-    """Compute every IESS contribution on the *contribution base*.
+    """Compute every IESS contribution on the FULL remuneration.
 
-    The ceiling is applied to the base used for the contributions — the
-    gross salary itself is never reduced by it::
+    LSS art. 11: the materia de aportación is the worker's total
+    remuneration — there is no ceiling::
 
-        base      = min(gross_income, ceiling)
+        base      = gross_income
         personal  = base * 9.45%
         patronal  = base * 11.15%
         SECAP     = base * 0.5%
         IECE      = base * 0.5%
         employer  = base * 12.15%
     """
-    if ceiling <= 0:
-        raise ValueError("IESS contribution ceiling must be positive")
-    base = max(0.0, min(float(gross_income), float(ceiling)))
+    if gross_income < 0:
+        raise ValueError("Gross income cannot be negative")
+    if personal_pct < 0 or patronal_pct < 0 or secap_pct < 0 or iece_pct < 0:
+        raise ValueError("IESS contribution rates must be non-negative")
+    base = float(gross_income)
     personal = _money(base * personal_pct / 100.0)
     patronal = _money(base * patronal_pct / 100.0)
     secap = _money(base * secap_pct / 100.0)
@@ -215,10 +237,12 @@ def check_overtime_caps(total_hours, days, max_per_day=4.0, max_per_week=12.0):
 
 
 # ===========================================================================
-# 3. DEDUCTION CAPS (DEVELOPMENT_PLAN.md: topes de descuento 40% / 33.3%)
-#    * 40% of the liquid salary for IESS + other obligations.
-#    * 33.33% in general assets/credit cases (Decreto).
-#    * Legally-priority deductions (pensiones alimenticias) exempt, paid first.
+# 3. DEDUCTION CAPS (CT art. 91 / COEP / Manual de Crédito Biess)
+#    * CT art. 91: the remuneración is inembargable, except for pensiones
+#      alimenticias (paid first, exempt from the caps).
+#    * 40% / 33.33% are configurable administrative defaults used to guard
+#      payroll discount volumes (no single "Decreto" fixing those figures
+#      was located in the 2026 legal review — see docs/legal_audit_2026.md).
 # ===========================================================================
 
 def check_deduction_caps(
@@ -277,46 +301,63 @@ def check_deduction_caps(
 
 
 # ===========================================================================
-# 4. AUXILIO DE CESANTÍA / LIQUIDACIÓN POR SALIDA
-#    Schedule given by the sprint requirement (NOT found in the knowledge
-#    base docs — KB_LABOR_TERMINATION.md does not mention auxilio de
-#    cesantía). Encoded here as data so it can be overridden per parameter.
-#    Base: total décimo tercero earned during the service relationship.
+# 4. TERMINATION FIGURES (CT arts. 185 / 188)
+#
+#    The fabricated "auxilio de cesantía" schedule (CESANTIA_SCHEDULE,
+#    25/50/75/100/110/120% by service bands) never existed in Ecuadorian
+#    law and was DELETED in the 2026-12 foreign-law sweep ("no dead code
+#    left"). The real régime:
+#
+#    * Cesantía: the worker's IESS individual account (LSS arts. 274+,
+#      Fondo de Seguro de Desempleo, 2% personal / 1% employer — real law).
+#    * Bonificación por desahucio (CT art. 185): 25% of the last monthly
+#      remuneration per completed year of service.
+#    * Indemnización por despido intempestivo (CT art. 188): 3 remuneraciones
+#      up to 3 years of service; 1 remuneration per year beyond, capped at
+#      25; a fraction of a year counts as a full year.
+#
+#    CT art. 192 is "cambio de ocupación" — it is NOT a severance formula
+#    and must never be cited as one.
 # ===========================================================================
 
-CESANTIA_SCHEDULE = (
-    (1, 5, 25.0),    # 1-5 años  → 25% del décimo tercero total
-    (6, 10, 50.0),   # 6-10 años → 50%
-    (11, 15, 75.0),  # 11-15 años → 75%
-    (16, 20, 100.0), # 16-20 años → 100%
-    (21, 24, 110.0), # 21-24 años → 110%
-    (25, None, 120.0),  # ≥25 años → 120%
-)
+def bonificacion_desahucio(last_monthly_wage, years_of_service):
+    """CT art. 185 — bonificación por desahucio.
 
-
-def auxilio_cesantia_pct(years_of_service, schedule=None):
-    """Percentage of the accrued décimo tercero paid as auxilio de cesantía.
-
-    0% until the first completed year of service (art. 196+ CT per the
-    requirement: services >1 year), then the schedule above on *completed*
-    years of service.
+    25% of the last monthly remuneration for each year of service (also
+    paid when the relationship ends by mutual agreement). Fractions of a
+    year do not count for this bonificación ("por cada uno de los años de
+    servicio prestados").
     """
-    schedule = CESANTIA_SCHEDULE if schedule is None else schedule
-    completed = int(max(0.0, years_of_service))
-    if completed < 1:
+    if last_monthly_wage < 0:
+        raise ValueError("Wage cannot be negative")
+    years = int(max(0.0, years_of_service))
+    return _money(float(last_monthly_wage) * 0.25 * years)
+
+
+def indemnizacion_despido_intempestivo(last_monthly_wage, years_of_service):
+    """CT art. 188 — indemnización por despido intempestivo.
+
+    * Up to 3 years of service: 3 monthly remunerations.
+    * More than 3 years: 1 monthly remuneration per year of service,
+      never exceeding 25 remunerations.
+    * A fraction of a year counts as a full year ("La fracción de un año
+      se considerará como año completo").
+    * Base: the remuneration the worker was earning at dismissal
+      (CNJ Res. 02-2025: the last/best remuneration).
+    """
+    if last_monthly_wage < 0:
+        raise ValueError("Wage cannot be negative")
+    if years_of_service <= 0:
         return 0.0
-    for low, high, pct in schedule:
-        if completed >= low and (high is None or completed <= high):
-            return float(pct)
-    return 0.0
-
-
-def auxilio_cesantia_amount(
-    decimo_13_total, years_of_service, schedule=None
-):
-    """Auxilio de cesantía = % × total décimo tercero earned in service."""
-    pct = auxilio_cesantia_pct(years_of_service, schedule)
-    return _money(decimo_13_total * pct / 100.0)
+    # CT art. 188: "La fracción de un año se considerará como año completo."
+    effective_years = int(years_of_service)
+    if float(years_of_service) > effective_years:
+        effective_years += 1
+    if effective_years <= 3:
+        remunerations = 3.0
+    else:
+        remunerations = float(min(effective_years, 25))
+    return _money(float(last_monthly_wage) * remunerations)
 
 
 # ===========================================================================
@@ -396,9 +437,12 @@ def days_inclusive(start, end):
 
 
 # ===========================================================================
-# 6. FONDOS DE RESERVA (KB_LABOR_FONDOS_RESERVA.md §2-3)
-#    8.33% after 13 months of service, administered by IESS (paid through
-#    the monthly IESS planilla — not as cash in the rol de pagos).
+# 6. FONDOS DE RESERVA (CT arts. 196/197)
+#    8.33% (1/12 of the aportable remuneration): the right is born after
+#    the first year of continuous service and provisions accumulate monthly
+#    from then on — i.e. the first monthly provision corresponds to month 13.
+#    Administered by the IESS (deposited with the monthly planilla, not paid
+#    as cash in the rol de pagos).
 # ===========================================================================
 
 def fondos_reserva_amount(
@@ -406,15 +450,16 @@ def fondos_reserva_amount(
     rate_pct,
     months_of_service,
     eligibility_months=13,
-    ceiling=None,
 ):
-    """8.33% of the IESS contribution base, only from month 13 onwards."""
+    """8.33% of the FULL remuneration, only from month 13 onwards.
+
+    LSS art. 11: the materia de aportación is the worker's total
+    remuneration — there is no contribution ceiling in Ecuadorian law, so
+    no cap applies to this base either (CT arts. 196/197).
+    """
     if months_of_service < eligibility_months:
         return 0.0
-    base = float(gross_income)
-    if ceiling is not None:
-        base = min(base, float(ceiling))
-    base = max(0.0, base)
+    base = max(0.0, float(gross_income))
     return _money(base * rate_pct / 100.0)
 
 
@@ -429,11 +474,27 @@ VACATION_SENIORITY_AFTER_YEARS = 5
 VACATION_MAX_EXTRA_DAYS = 15.0
 
 
-def vacaciones_pay(monthly_wage, unused_days):
-    """Vacation pay = (monthly wage ÷ 24) × unused days — KB §3.3."""
+def vacaciones_pay(monthly_wage, unused_days, perceived_year=None):
+    """Vacation pay = (monthly base ÷ 24) × unused days.
+
+    CT art. 71: the liquidación must be computed on 1/24 of **everything
+    perceived** by the worker during a complete year of work — ordinary,
+    supplementary and extraordinary hours and every other accessory
+    remuneration of a normal character in the company (art. 95).
+
+    Pass ``perceived_year`` (total perceived during the reference year:
+    wages + horas suplementarias/extraordinarias + normal accessory pay)
+    to use that legal base; when omitted the monthly wage is used.
+    """
     if unused_days < 0:
         raise ValueError("Unused vacation days cannot be negative")
-    return _money(float(monthly_wage) / 24.0 * float(unused_days))
+    if perceived_year is not None:
+        if perceived_year < 0:
+            raise ValueError("Perceived income cannot be negative")
+        base = float(perceived_year) / 12.0
+    else:
+        base = float(monthly_wage)
+    return _money(base / 24.0 * float(unused_days))
 
 
 def vacaciones_accrued_days(
@@ -489,10 +550,10 @@ def years_of_service(start_date, end_date):
 #    are tried in order AND validated against the account name so a wrong
 #    account with the same numeric code can never be picked.
 #
-#    NOTE for l10n_ec_withholding (30/70 IVA retention split): the 70%
-#    destined to the IESS must be credited to the SAME account payroll uses
-#    for the aporte personal — i.e. ``ACCOUNT_CODES["iess_aporte_personal"]``
-#    = ``2010301`` (loaded chart) / ``2.01.04.01`` / ``2.01.06.01``.
+#    NOTE: there is NO "30% SRI / 70% IESS" split of the withheld IVA — the
+#    "Decreto 745" split does not exist (2026-12 foreign-law sweep); the
+#    IVA retenido goes íntegro to the SRI. ``ACCOUNT_CODES`` entries below
+#    are used by payroll postings only.
 # ===========================================================================
 
 ACCOUNT_CODES = {
@@ -536,3 +597,106 @@ ACCOUNT_NAME_PATTERNS = {
 #: account payroll posts to and the account the 70% IVA retention destined
 #: to the IESS must use as well.
 APORTE_PERSONAL_ACCOUNT_CODES = ACCOUNT_CODES["iess_aporte_personal"]
+
+
+# ===========================================================================
+# 10. INCOME TAX WITHHOLDING — cumulative YTD re-projection (M8)
+#
+#     Res. NAC-DGERCGC25-00000043 (tabla 2026). The monthly retention is
+#     NOT the same monthly×12 projection every month: the annual projection
+#     must be rebuilt from what has actually been perceived so far
+#     (YTD gross / YTD IESS), the cumulative due tax computed and the tax
+#     already withheld discounted. Pure function: callables are injected,
+#     no Odoo imports.
+# ===========================================================================
+
+def income_tax_withholding_ytd(
+    current_gross,
+    current_iess,
+    ytd_gross_before,
+    ytd_iess_before,
+    ytd_tax_withheld_before,
+    months_elapsed,
+    annual_tax_fn,
+    rebate=0.0,
+):
+    """Cumulative income-tax withholding for the current payslip (M8).
+
+    1. Annual projection = (YTD perceived incl. current ÷ months_elapsed)
+       × 12 (not simply current × 12).
+    2. Taxable base = projected gross − projected IESS personal (décimos
+       and fondos de reserva are exempt).
+    3. Annual due = progressive tax (``annual_tax_fn``) − rebate (family
+       loads basket, art. 10 LIR).
+    4. Cumulative due = annual × months_elapsed ÷ 12.
+    5. Withholding = max(0, cumulative due − already withheld YTD).
+
+    ``annual_tax_fn(taxable_annual_base) -> float`` is injected (wraps the
+    ``l10n_ec.tax.table`` progressive brackets in Odoo, or any pure table
+    in tests). Returns the amount to withhold this period (>= 0).
+    """
+    if months_elapsed <= 0:
+        raise ValueError("months_elapsed must be positive")
+    if months_elapsed > 12:
+        months_elapsed = 12
+    ytd_gross = float(ytd_gross_before) + float(current_gross)
+    ytd_iess = float(ytd_iess_before) + float(current_iess)
+    projected_gross = ytd_gross / float(months_elapsed) * 12.0
+    projected_iess = ytd_iess / float(months_elapsed) * 12.0
+    taxable_base = max(0.0, projected_gross - projected_iess)
+
+    annual_tax = max(0.0, float(annual_tax_fn(taxable_base)) - float(rebate))
+    cumulative_due = annual_tax * float(months_elapsed) / 12.0
+    withholding = cumulative_due - float(ytd_tax_withheld_before)
+    return _money(max(0.0, withholding))
+
+
+# ===========================================================================
+# 11. ECUADORIAN HOLIDAY CALENDAR (M7) — pure fallback for the
+#     l10n_ec.holiday model data (data/l10n_ec_holiday_data.xml).
+#
+#     Catholic Easter (Anonymous Gregorian algorithm) drives the movable
+#     holidays: Carnaval (−48/−47 days), Viernes Santo (−2 days), Domingo de
+#     Resurrección. Fixed holidays: enero 1, mayo 1, mayo 24 (Battle of
+#     Pichincha), agosto 10 (Primer Grito de Independencia), octubre 9
+#     (Independencia de Guayaquil), noviembre 2-3 (Día de los Difuntos /
+#     Independencia de Cuenca), diciembre 25.
+# ===========================================================================
+
+def easter_sunday(year):
+    """Date of Easter Sunday (Gregorian computus)."""
+    year = int(year)
+    a = year % 19
+    b, c = divmod(year, 100)
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month = (h + l - 7 * m + 114) // 31
+    day = ((h + l - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
+
+
+def ec_holidays(year):
+    """Official Ecuadorian national holidays (``date`` objects) for ``year``."""
+    year = int(year)
+    easter = easter_sunday(year)
+    fixed = (
+        (1, 1),    # Año Nuevo
+        (5, 1),    # Día del Trabajo
+        (5, 24),   # Batalla de Pichincha
+        (8, 10),   # Primer Grito de Independencia
+        (10, 9),   # Independencia de Guayaquil
+        (11, 2),   # Día de los Difuntos
+        (11, 3),   # Independencia de Cuenca
+        (12, 25),  # Navidad
+    )
+    holidays = {date(year, month, day) for month, day in fixed}
+    holidays.add(easter)                       # Domingo de Resurrección
+    holidays.add(easter - timedelta(days=2))   # Viernes Santo
+    holidays.add(easter - timedelta(days=48))  # Carnaval (lunes)
+    holidays.add(easter - timedelta(days=47))  # Carnaval (martes)
+    return holidays

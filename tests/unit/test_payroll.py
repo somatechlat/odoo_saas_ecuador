@@ -6,7 +6,7 @@ Payroll Module Tests
 Tests IESS, SBU, décimos, fondos de reserva, caps and params.
 All rates from ir.config_parameter.
 
-The deep legal math (rates, ceilings, caps, schedules) is covered by the
+The deep legal math (rates, caps, schedules) is covered by the
 standalone suite ``tests/unit/test_payroll_calc_standalone.py`` which runs
 without Odoo. This file covers the Odoo-side wiring: ir.config_parameter
 records loaded by ``l10n_ec_payroll_data.xml``, model constraints and the
@@ -74,18 +74,21 @@ class TestPayroll(TransactionCase):
         )
 
     def test_iess_extra_rates_configurable(self):
-        """[PAY-11] SECAP/IECE and the 25xSBU ceiling params exist."""
+        """[PAY-11] SECAP/IECE params exist; the fabricated ceiling param is GONE."""
         self.assertEqual(
             float(self.ICP.get_param("l10n_ec.iess_secap", "0")), 0.5
         )
         self.assertEqual(
             float(self.ICP.get_param("l10n_ec.iess_iece", "0")), 0.5
         )
-        self.assertEqual(
-            float(
-                self.ICP.get_param("l10n_ec.iess_ceiling_sbu_multiplicador", "0")
-            ),
-            25.0,
+        # LSS art. 11: the materia de aportación is the FULL remuneration —
+        # there is NO contribution ceiling in Ecuadorian law. The "25xSBU"
+        # cap was an Argentine concept ("remuneración máxima aportable")
+        # and the parameter row was removed in the 2026-12 convergence
+        # review (M6/m4): if this fails, the fabricated param is back.
+        self.assertFalse(
+            self.ICP.get_param("l10n_ec.iess_ceiling_sbu_multiplicador"),
+            "the fabricated 25xSBU ceiling param must not exist",
         )
 
     def test_labor_caps_configurable(self):

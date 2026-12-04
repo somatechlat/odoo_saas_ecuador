@@ -121,17 +121,11 @@ class L10nEcConfig(models.Model):
         store=True,
     )
 
-    iess_techo_sbu_multiplicador = fields.Integer(
-        string='Multiplicador Techo IESS (en SBU)',
-        default=25,
-        help='Máximo de SBUs para cálculo IESS',
-    )
-    iess_techo = fields.Float(
-        string='Techo Aportación IESS',
-        compute='_compute_iess_techo',
-        store=True,
-    )
-
+    # NO existe techo de aportación IESS en la ley ecuatoriana: la materia de
+    # aportación (LSS art. 11) es la remuneración completa. El umbral de 25
+    # SBU corresponde únicamente a mora/cobranza (LSS art. 53), no limita la
+    # base de aportación. (Swept 2026-12-04: eliminado el artefacto argentino
+    # "SBU × 25" — tope de contribución ajeno a la legislación ecuatoriana.)
     fondos_reserva = fields.Float(
         string='Fondos de Reserva (%)',
         default=8.33,
@@ -193,11 +187,6 @@ class L10nEcConfig(models.Model):
                 rec.iess_patronal + rec.iess_secap + rec.iess_iece
             )
 
-    @api.depends('sbu', 'iess_techo_sbu_multiplicador')
-    def _compute_iess_techo(self):
-        for rec in self:
-            rec.iess_techo = rec.sbu * rec.iess_techo_sbu_multiplicador
-
     # =========================================================================
     # MÉTODOS DE CONSULTA
     # =========================================================================
@@ -235,7 +224,12 @@ class L10nEcConfig(models.Model):
 
     @api.model
     def get_iess_rates(self, year=None):
-        """Obtiene tasas IESS del año."""
+        """Obtiene tasas IESS del año.
+
+        Sin "techo" de aportación: en Ecuador la materia de aportación es la
+        remuneración completa (LSS art. 11). El umbral de 25 SBU es un tope de
+        MORA/COBRANZA (LSS art. 53), no un límite de la base de aportación.
+        """
         config = self.get_current_config(year)
         return {
             'personal': config.iess_personal,
@@ -243,7 +237,6 @@ class L10nEcConfig(models.Model):
             'secap': config.iess_secap,
             'iece': config.iess_iece,
             'total_empleador': config.iess_total_empleador,
-            'techo': config.iess_techo,
         }
 
     @api.model

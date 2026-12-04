@@ -11,9 +11,16 @@ python, unit tested standalone); this model only converts Odoo records into
 the plain structures that library consumes.
 """
 
+import logging
+
 from odoo import models, api
 
 from .. import report_lib as lib
+
+_logger = logging.getLogger(__name__)
+
+# Legacy ``..._smmlv`` config params already warned about (one-time note).
+_LEGACY_SMMLV_WARNED = set()
 
 
 class L10nEcReportCommon(models.AbstractModel):
@@ -73,18 +80,43 @@ class L10nEcReportCommon(models.AbstractModel):
 
     @api.model
     def _get_gastos_caps(self):
-        """Gastos personales caps in SMMLV per category.
+        """Gastos personales caps in "veces SBU" per category.
 
         NOT stated in the in-repo docs -> fully configurable via
-        ``l10n_ec.gastos_personales.cap.<category>_smmlv``. Missing param
+        ``l10n_ec.gastos_personales.cap.<category>_sbu``. Missing param
         returns None (report shows the category as unlimited / unconfigured).
+
+        Migration: DBs configured before the SMMLV -> SBU rename still hold
+        ``l10n_ec.gastos_personales.cap.<category>_smmlv``.  The legacy key
+        is read as a fallback (no silent loss of caps) and a one-time
+        warning asks the administrator to rename the parameter.
         """
         caps = {}
         for key, _label in lib.GASTOS_PERSONALES_CATEGORIES:
-            caps[key] = self._get_param(
-                lib.GASTOS_CAP_PARAM % key, default=None
-            )
+            value = self._get_param(lib.GASTOS_CAP_PARAM % key, default=None)
+            if value is None:
+                legacy = self._get_param(
+                    lib.GASTOS_CAP_PARAM_LEGACY % key, default=None
+                )
+                if legacy is not None:
+                    value = legacy
+                    self._warn_legacy_smmlv_param(key)
+            caps[key] = value
         return caps
+
+    @api.model
+    def _warn_legacy_smmlv_param(self, key):
+        """One-time note per process: the SMMLV unit was Colombian; Ecuador
+        uses the SBU.  Rename the parameter to ``..._<category>_sbu``."""
+        if key in _LEGACY_SMMLV_WARNED:
+            return
+        _LEGACY_SMMLV_WARNED.add(key)
+        _logger.warning(
+            "l10n_ec_reports: using legacy parameter %s. The SMMLV unit is "
+            "Colombian; Ecuador's legal unit is the SBU. Rename it to %s.",
+            lib.GASTOS_CAP_PARAM_LEGACY % key,
+            lib.GASTOS_CAP_PARAM % key,
+        )
 
     @api.model
     def _get_tax_brackets(self, year):
@@ -297,7 +329,14 @@ class L10nEcReportCommon(models.AbstractModel):
             "estab": estab,
             "pto": pto,
             "secuencial": sec,
-            "autorizacion": clave,
+            # P5: the supplier's authorization (l10n_ec_supplier_authorization)
+            # first, the supplier document's own access key as fallback.
+            # Deliberately NOT the "9999999999" last resort here: an unknown
+            # authorization must stay empty so REQ-ATS-001 flags the missing
+            # clave de acceso / autorizacion before the ATS is generated.
+            "autorizacion": (
+                getattr(inv, "l10n_ec_supplier_authorization", False) or clave
+            ),
             # no default here: an empty sustento must reach report_lib so
             # REQ-ATS-001 can flag it before the ATS is generated
             "sustento": inv.l10n_ec_sustento_code or "",
@@ -309,7 +348,16 @@ class L10nEcReportCommon(models.AbstractModel):
             "is_import": is_import,
             "emision_linea": bool(clave)
             or inv.l10n_ec_sri_status in ("sent", "authorized"),
-            "forma_pago": getattr(inv, "l10n_ec_forma_pago", False) or "20",
+            # The field is a Many2one to l10n_ec.payment.method: always emit
+            # its CODE string (never the record object).  When the field is
+            # empty, mirror the base module's documented create-default
+            # (efectivo/cash journal -> 01, any other -> 20) - see
+            # l10n_ec_base/models/account_move.py.
+            "forma_pago": lib.forma_pago_code(
+                getattr(inv, "l10n_ec_forma_pago", False)
+            ) or lib.forma_pago_default(
+                getattr(getattr(inv, "journal_id", False), "type", "")
+            ),
             "retentions": retentions,
         }
 

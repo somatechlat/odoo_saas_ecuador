@@ -29,7 +29,9 @@
         <field name="iess_patronal">11.15</field>
         <field name="iess_secap">0.5</field>
         <field name="iess_iece">0.5</field>
-        <field name="iess_techo_sbu_multiplicador">25</field>
+        <!-- Sin techo de aportación: LSS art. 11 — la materia de aportación es la
+             remuneración total (el "25 SBU" es solo umbral de mora/cobranza,
+             LSS art. 53). El campo iess_techo_sbu_multiplicador fue eliminado. -->
         <field name="fondos_reserva">8.33</field>
         <!-- Parámetros Tributarios (SRI) -->
         <field name="iva_general">15.0</field>

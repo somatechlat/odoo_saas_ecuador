@@ -1,205 +1,1207 @@
 <?xml version="1.0" encoding="utf-8"?>
-<odoo>
-    <data noupdate="1">
-        <!-- ========================================================= -->
-        <!-- TABLA 19: RETENCIONES IMPUESTO A LA RENTA                  -->
-        <!-- Rates are legal constants (SRI Tabla 19), verificadas     -->
-        <!-- contra Resolución NAC-DGERCGC26-00000009 (27-feb-2026,    -->
-        <!-- Registro Oficial 233) y Ficha Técnica SRI v2.33.          -->
-        <!-- ========================================================= -->
+<!--
+    SRI WITHHOLDING CODE TABLES — single source of truth (legal audit 2026).
 
-        <!-- Professional / services -->
+    Every rate below is a legal constant and carries its citation:
+    * IR (Tabla 19 / Formulario 103 / Anexo Transaccional):
+      Res. NAC-DGERCGC26-00000009 «Expedir los porcentajes de retención en
+      la fuente de Impuesto a la Renta» (RO 4º Suplemento 233, 27-02-2026),
+      aplicable desde el 01-03-2026. Deroga la Res.
+      NAC-DGERCGC24-00000008 (p. ej. el código 311 pasa de 2% a 3%).
+    * Dividendos: LRTI art. 39.2 (reformado por la Ley Orgánica de
+      Transparencia Social, RO Supl. 112, 28-08-2025) y Res.
+      NAC-DGERCGC20-00000013. Franja exenta de 3 SBU por sociedad para
+      personas naturales residentes (2026: 3 x 482 = 1.446,00); el agente
+      retiene el 100% del impuesto (ver
+      l10n_ec.withholding.tax.compute_dividend_withholding).
+    * No residentes: LRTI arts. 48 y 39. Tarifa general de retención 25%;
+      37% cuando el beneficiario reside o está establecido en un paraíso
+      fiscal o régimen de menor imposición; los CDI reducen a 3/5/8/10/15%.
+    * IVA (Tabla 21 / Formulario 104): Res. NAC-DGERCGC20-00000061 (RO 473,
+      29-sep-2020) y reformas (NAC-DGERCGC21-00000037,
+      NAC-DGERCGC23-00000026). Casilleros 721/723/725/727/729/731 =
+      10/20/30/50/70/100%. NO existe reparto SRI/IESS/SENAE de la
+      retención: el 100% se deposita al SRI.
+    * ISD: Ley Reformatoria para la Equidad Tributaria arts. 155-162
+      (tarifa 5%: art. 162) y Reglamento para la Aplicación del ISD
+      (D.E. 1064, R.O. 771-S, 08-VI-2016 y reformas). Tarifas
+      diferenciadas 2026 (0% combustibles/farmacéutico/maquinaria de
+      energía; 2,5% sectores productivos): Acuerdo
+      MPCEI-MPCEI-2026-0003-A. Exenciones: art. 159 LRETE.
+      NOTA: el art. 75 de la LRTI regula el ICE («Objeto del impuesto»),
+      NO el ISD; la base legal del ISD es la LRETE citada.
+    * RIMPE: LRTI arts. 97.1 a 97.10 y Res. NAC-DGERCGC21-00000060
+      (código 332 = 0% Negocios Populares; 343 = 1% Emprendedores).
+
+    Se omiten (tasa variable o sectorial, se agregan como datos cuando se
+    necesiten): 338 banano local (1 a 2), 346/346A-346D/350 (varios),
+    3480/3481, códigos financieros 323A-323U salvo 323O, 332C-332I,
+    505A-505F, 509A, 513-525.
+
+    noupdate="0": estos registros se refrescan en cada actualización del
+    módulo para que las bases existentes hereden cualquier corrección
+    legal. No personalice estos códigos; cree códigos propios aparte.
+-->
+<odoo>
+    <data noupdate="0">
+        <!--
+            One-shot data migration (idempotent, marker:
+            ir.config_parameter l10n_ec_withholding.retention_data_migrated).
+            Deletes the l10n_ec.retention.code records that
+            l10n_ec_base/data/l10n_ec_config_data.xml used to duplicate and
+            the pre-audit l10n_ec.withholding.tax rows whose xmlid does not
+            match their SRI code. Must run BEFORE the records below load.
+        -->
+        <function model="l10n_ec.withholding.tax" name="_l10n_ec_migrate_retention_data"/>
+    </data>
+
+    <data noupdate="0">
+        <!-- ==================== IR — residentes (Tabla 19) ==================== -->
+        <!-- 303 · F103 casillero 303 · ATS 303 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_303" model="l10n_ec.withholding.tax">
             <field name="code">303</field>
-            <field name="name">Honorarios profesionales (10%)</field>
+            <field name="name">Honorarios profesionales y demás pagos por servicios relacionados con el título profesional (10%)</field>
             <field name="type">renta</field>
             <field name="percentage">10.0</field>
         </record>
+        <record id="ret_ir_303" model="l10n_ec.retention.code">
+            <field name="code">303</field>
+            <field name="name">Honorarios profesionales y demás pagos por servicios relacionados con el título profesional (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 303 · ATS 303. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 303A · F103 casillero 3030 · ATS 303A · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_303a" model="l10n_ec.withholding.tax">
+            <field name="code">303A</field>
+            <field name="name">Servicios profesionales prestados por sociedades residentes (5%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">5.0</field>
+        </record>
+        <record id="ret_ir_303a" model="l10n_ec.retention.code">
+            <field name="code">303A</field>
+            <field name="name">Servicios profesionales prestados por sociedades residentes (5%)</field>
+            <field name="type">ir</field>
+            <field name="rate">5.0</field>
+            <field name="notes">F103 casillero 3030 · ATS 303A. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 304 · F103 casillero 304 · ATS 304 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_304" model="l10n_ec.withholding.tax">
             <field name="code">304</field>
-            <field name="name">Servicios donde predomina el intelecto (10%)</field>
+            <field name="name">Servicios donde predomina el intelecto no relacionados con el título profesional (10%)</field>
             <field name="type">renta</field>
             <field name="percentage">10.0</field>
         </record>
+        <record id="ret_ir_304" model="l10n_ec.retention.code">
+            <field name="code">304</field>
+            <field name="name">Servicios donde predomina el intelecto no relacionados con el título profesional (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 304 · ATS 304. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 304A · F103 casillero 304 · ATS 304A · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_304a" model="l10n_ec.withholding.tax">
+            <field name="code">304A</field>
+            <field name="name">Comisiones y demás pagos por servicios donde predomina el intelecto no relacionados con el título profesional (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_304a" model="l10n_ec.retention.code">
+            <field name="code">304A</field>
+            <field name="name">Comisiones y demás pagos por servicios donde predomina el intelecto no relacionados con el título profesional (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 304 · ATS 304A. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 304B · F103 casillero 304 · ATS 304B · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_304b" model="l10n_ec.withholding.tax">
+            <field name="code">304B</field>
+            <field name="name">Pagos a notarios y registradores de la propiedad y mercantil por sus actividades ejercidas como tales (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_304b" model="l10n_ec.retention.code">
+            <field name="code">304B</field>
+            <field name="name">Pagos a notarios y registradores de la propiedad y mercantil por sus actividades ejercidas como tales (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 304 · ATS 304B. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 304C · F103 casillero 304 · ATS 304C · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_304c" model="l10n_ec.withholding.tax">
+            <field name="code">304C</field>
+            <field name="name">Pagos a deportistas, entrenadores, árbitros y miembros del cuerpo técnico por sus actividades ejercidas como tales (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_304c" model="l10n_ec.retention.code">
+            <field name="code">304C</field>
+            <field name="name">Pagos a deportistas, entrenadores, árbitros y miembros del cuerpo técnico por sus actividades ejercidas como tales (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 304 · ATS 304C. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 304D · F103 casillero 304 · ATS 304D · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_304d" model="l10n_ec.withholding.tax">
+            <field name="code">304D</field>
+            <field name="name">Pagos a artistas por sus actividades ejercidas como tales (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_304d" model="l10n_ec.retention.code">
+            <field name="code">304D</field>
+            <field name="name">Pagos a artistas por sus actividades ejercidas como tales (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 304 · ATS 304D. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 304E · F103 casillero 304 · ATS 304E · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_304e" model="l10n_ec.withholding.tax">
+            <field name="code">304E</field>
+            <field name="name">Honorarios y demás pagos por servicios de docencia (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_304e" model="l10n_ec.retention.code">
+            <field name="code">304E</field>
+            <field name="name">Honorarios y demás pagos por servicios de docencia (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 304 · ATS 304E. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 307 · F103 casillero 307 · ATS 307 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_307" model="l10n_ec.withholding.tax">
             <field name="code">307</field>
             <field name="name">Servicios donde predomina la mano de obra (3%)</field>
             <field name="type">renta</field>
             <field name="percentage">3.0</field>
         </record>
+        <record id="ret_ir_307" model="l10n_ec.retention.code">
+            <field name="code">307</field>
+            <field name="name">Servicios donde predomina la mano de obra (3%)</field>
+            <field name="type">ir</field>
+            <field name="rate">3.0</field>
+            <field name="notes">F103 casillero 307 · ATS 307. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 308 · F103 casillero 308 · ATS 308 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_308" model="l10n_ec.withholding.tax">
             <field name="code">308</field>
-            <field name="name">Uso o aprovechamiento de la imagen o renombre (10%)</field>
+            <field name="name">Utilización o aprovechamiento de la imagen o renombre (personas naturales, sociedades, influencers) (10%)</field>
             <field name="type">renta</field>
             <field name="percentage">10.0</field>
         </record>
+        <record id="ret_ir_308" model="l10n_ec.retention.code">
+            <field name="code">308</field>
+            <field name="name">Utilización o aprovechamiento de la imagen o renombre (personas naturales, sociedades, influencers) (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 308 · ATS 308. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 309 · F103 casillero 309 · ATS 309 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_309" model="l10n_ec.withholding.tax">
             <field name="code">309</field>
-            <field name="name">Publicidad y agencias de comunicación (3%)</field>
+            <field name="name">Servicios prestados por medios de comunicación y agencias de publicidad (3%)</field>
             <field name="type">renta</field>
             <field name="percentage">3.0</field>
         </record>
+        <record id="ret_ir_309" model="l10n_ec.retention.code">
+            <field name="code">309</field>
+            <field name="name">Servicios prestados por medios de comunicación y agencias de publicidad (3%)</field>
+            <field name="type">ir</field>
+            <field name="rate">3.0</field>
+            <field name="notes">F103 casillero 309 · ATS 309. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 310 · F103 casillero 310 · ATS 310 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_310" model="l10n_ec.withholding.tax">
             <field name="code">310</field>
-            <field name="name">Transporte privado de pasajeros o carga (1%)</field>
+            <field name="name">Servicio de transporte privado de pasajeros o transporte público o privado de carga (1%)</field>
             <field name="type">renta</field>
             <field name="percentage">1.0</field>
         </record>
-
-        <!-- Goods -->
+        <record id="ret_ir_310" model="l10n_ec.retention.code">
+            <field name="code">310</field>
+            <field name="name">Servicio de transporte privado de pasajeros o transporte público o privado de carga (1%)</field>
+            <field name="type">ir</field>
+            <field name="rate">1.0</field>
+            <field name="notes">F103 casillero 310 · ATS 310. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 311 · F103 casillero 311 · ATS 311 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_311" model="l10n_ec.withholding.tax">
+            <field name="code">311</field>
+            <field name="name">Pagos a través de liquidación de compra (nivel cultural o rusticidad) (3%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">3.0</field>
+        </record>
+        <record id="ret_ir_311" model="l10n_ec.retention.code">
+            <field name="code">311</field>
+            <field name="name">Pagos a través de liquidación de compra (nivel cultural o rusticidad) (3%)</field>
+            <field name="type">ir</field>
+            <field name="rate">3.0</field>
+            <field name="notes">F103 casillero 311 · ATS 311. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 312 · F103 casillero 312 · ATS 312 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_312" model="l10n_ec.withholding.tax">
             <field name="code">312</field>
-            <field name="name">Transferencia de bienes muebles (2%)</field>
+            <field name="name">Transferencia de bienes muebles de naturaleza corporal (2%)</field>
             <field name="type">renta</field>
             <field name="percentage">2.0</field>
         </record>
-
-        <!-- Leases / financial -->
+        <record id="ret_ir_312" model="l10n_ec.retention.code">
+            <field name="code">312</field>
+            <field name="name">Transferencia de bienes muebles de naturaleza corporal (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 312 · ATS 312. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 312A · F103 casillero 3120 · ATS 312A · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_312a" model="l10n_ec.withholding.tax">
+            <field name="code">312A</field>
+            <field name="name">Compras al productor: bienes de origen bioacuático, forestal y los descritos en el art. 27.1 de la LRTI (1%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">1.0</field>
+        </record>
+        <record id="ret_ir_312a" model="l10n_ec.retention.code">
+            <field name="code">312A</field>
+            <field name="name">Compras al productor: bienes de origen bioacuático, forestal y los descritos en el art. 27.1 de la LRTI (1%)</field>
+            <field name="type">ir</field>
+            <field name="rate">1.0</field>
+            <field name="notes">F103 casillero 3120 · ATS 312A. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 312C · F103 casillero 3121 · ATS 312C · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_312c" model="l10n_ec.withholding.tax">
+            <field name="code">312C</field>
+            <field name="name">Compras al comercializador: bienes de origen bioacuático, forestal y los descritos en el art. 27.1 de la LRTI (1,75%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">1.75</field>
+        </record>
+        <record id="ret_ir_312c" model="l10n_ec.retention.code">
+            <field name="code">312C</field>
+            <field name="name">Compras al comercializador: bienes de origen bioacuático, forestal y los descritos en el art. 27.1 de la LRTI (1,75%)</field>
+            <field name="type">ir</field>
+            <field name="rate">1.75</field>
+            <field name="notes">F103 casillero 3121 · ATS 312C. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 314A · F103 casillero 314 · ATS 314A · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_314a" model="l10n_ec.withholding.tax">
+            <field name="code">314A</field>
+            <field name="name">Regalías por concepto de franquicias de acuerdo al Código INGENIOS (COESCCI) - pago a personas naturales (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_314a" model="l10n_ec.retention.code">
+            <field name="code">314A</field>
+            <field name="name">Regalías por concepto de franquicias de acuerdo al Código INGENIOS (COESCCI) - pago a personas naturales (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 314 · ATS 314A. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 314B · F103 casillero 314 · ATS 314B · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_314b" model="l10n_ec.withholding.tax">
+            <field name="code">314B</field>
+            <field name="name">Cánones, derechos de autor, marcas, patentes y similares de acuerdo al Código INGENIOS (COESCCI) - pago a personas naturales (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_314b" model="l10n_ec.retention.code">
+            <field name="code">314B</field>
+            <field name="name">Cánones, derechos de autor, marcas, patentes y similares de acuerdo al Código INGENIOS (COESCCI) - pago a personas naturales (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 314 · ATS 314B. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 314C · F103 casillero 314 · ATS 314C · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_314c" model="l10n_ec.withholding.tax">
+            <field name="code">314C</field>
+            <field name="name">Regalías por concepto de franquicias de acuerdo al Código INGENIOS (COESCCI) - pago a sociedades (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_314c" model="l10n_ec.retention.code">
+            <field name="code">314C</field>
+            <field name="name">Regalías por concepto de franquicias de acuerdo al Código INGENIOS (COESCCI) - pago a sociedades (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 314 · ATS 314C. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 314D · F103 casillero 314 · ATS 314D · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_314d" model="l10n_ec.withholding.tax">
+            <field name="code">314D</field>
+            <field name="name">Cánones, derechos de autor, marcas, patentes y similares de acuerdo al Código INGENIOS (COESCCI) (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_314d" model="l10n_ec.retention.code">
+            <field name="code">314D</field>
+            <field name="name">Cánones, derechos de autor, marcas, patentes y similares de acuerdo al Código INGENIOS (COESCCI) (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 314 · ATS 314D. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 319 · F103 casillero 319 · ATS 319 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_319" model="l10n_ec.withholding.tax">
             <field name="code">319</field>
-            <field name="name">Arrendamiento mercantil (2%)</field>
+            <field name="name">Cuotas de arrendamiento mercantil (prestado por sociedades), inclusive la de opción de compra (2%)</field>
             <field name="type">renta</field>
             <field name="percentage">2.0</field>
         </record>
+        <record id="ret_ir_319" model="l10n_ec.retention.code">
+            <field name="code">319</field>
+            <field name="name">Cuotas de arrendamiento mercantil (prestado por sociedades), inclusive la de opción de compra (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 319 · ATS 319. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 320 · F103 casillero 320 · ATS 320 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_320" model="l10n_ec.withholding.tax">
             <field name="code">320</field>
             <field name="name">Arrendamiento de bienes inmuebles (10%)</field>
             <field name="type">renta</field>
             <field name="percentage">10.0</field>
         </record>
+        <record id="ret_ir_320" model="l10n_ec.retention.code">
+            <field name="code">320</field>
+            <field name="name">Arrendamiento de bienes inmuebles (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 320 · ATS 320. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 322 · F103 casillero 322 · ATS 322 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_322" model="l10n_ec.withholding.tax">
             <field name="code">322</field>
-            <field name="name">Seguros y reaseguros (2%)</field>
+            <field name="name">Seguros y reaseguros (primas y cesiones) (2%)</field>
             <field name="type">renta</field>
             <field name="percentage">2.0</field>
         </record>
+        <record id="ret_ir_322" model="l10n_ec.retention.code">
+            <field name="code">322</field>
+            <field name="name">Seguros y reaseguros (primas y cesiones) (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 322 · ATS 322. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 323 · F103 casillero 323 · ATS 323 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_323" model="l10n_ec.withholding.tax">
             <field name="code">323</field>
-            <field name="name">Rendimientos financieros (3%)</field>
+            <field name="name">Rendimientos financieros pagados a naturales y sociedades (no a IFIs) (3%)</field>
             <field name="type">renta</field>
             <field name="percentage">3.0</field>
         </record>
-
-        <!-- Other -->
+        <record id="ret_ir_323" model="l10n_ec.retention.code">
+            <field name="code">323</field>
+            <field name="name">Rendimientos financieros pagados a naturales y sociedades (no a IFIs) (3%)</field>
+            <field name="type">ir</field>
+            <field name="rate">3.0</field>
+            <field name="notes">F103 casillero 323 · ATS 323. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 323O · F103 casillero 3230 · ATS 323O · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_323o" model="l10n_ec.withholding.tax">
+            <field name="code">323O</field>
+            <field name="name">Intereses y demás rendimientos financieros pagados a bancos y otras entidades sometidas al control de la Superintendencia de Bancos y de la Economía Popular y Solidaria (0%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.0</field>
+        </record>
+        <record id="ret_ir_323o" model="l10n_ec.retention.code">
+            <field name="code">323O</field>
+            <field name="name">Intereses y demás rendimientos financieros pagados a bancos y otras entidades sometidas al control de la Superintendencia de Bancos y de la Economía Popular y Solidaria (0%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 3230 · ATS 323O. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 324A · F103 casillero 324 · ATS 324A · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_324a" model="l10n_ec.withholding.tax">
+            <field name="code">324A</field>
+            <field name="name">Intereses en operaciones de crédito entre instituciones del sistema financiero y entidades de economía popular y solidaria (2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">2.0</field>
+        </record>
+        <record id="ret_ir_324a" model="l10n_ec.retention.code">
+            <field name="code">324A</field>
+            <field name="name">Intereses en operaciones de crédito entre instituciones del sistema financiero y entidades de economía popular y solidaria (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 324 · ATS 324A. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 324B · F103 casillero 324 · ATS 324B · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_324b" model="l10n_ec.withholding.tax">
+            <field name="code">324B</field>
+            <field name="name">Inversiones entre instituciones del sistema financiero y entidades de economía popular y solidaria (2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">2.0</field>
+        </record>
+        <record id="ret_ir_324b" model="l10n_ec.retention.code">
+            <field name="code">324B</field>
+            <field name="name">Inversiones entre instituciones del sistema financiero y entidades de economía popular y solidaria (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 324 · ATS 324B. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 324C · F103 casillero 324 · ATS 324C · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_324c" model="l10n_ec.withholding.tax">
+            <field name="code">324C</field>
+            <field name="name">Pagos y créditos en cuenta efectuados por el BCE y los depósitos centralizados de valores, como intermediarios, a instituciones del sistema financiero por cuenta de otras instituciones del sistema financiero (2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">2.0</field>
+        </record>
+        <record id="ret_ir_324c" model="l10n_ec.retention.code">
+            <field name="code">324C</field>
+            <field name="name">Pagos y créditos en cuenta efectuados por el BCE y los depósitos centralizados de valores, como intermediarios, a instituciones del sistema financiero por cuenta de otras instituciones del sistema financiero (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 324 · ATS 324C. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 325 · F103 casillero 325 · ATS 325 · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <!-- LRTI art. 39.2.1: pago a cuenta del 25% sobre utilidades no distribuidas. -->
+        <record id="tax_ret_ir_325" model="l10n_ec.withholding.tax">
+            <field name="code">325</field>
+            <field name="name">Anticipo dividendos (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_325" model="l10n_ec.retention.code">
+            <field name="code">325</field>
+            <field name="name">Anticipo dividendos (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 325 · ATS 325. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 LRTI art. 39.2.1: pago a cuenta del 25% sobre utilidades no distribuidas.</field>
+        </record>
+        <!-- 325A · F103 casillero 325 · ATS 325A · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_325a" model="l10n_ec.withholding.tax">
+            <field name="code">325A</field>
+            <field name="name">Préstamos a accionistas, beneficiarios o partícipes residentes o establecidos en el Ecuador (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_325a" model="l10n_ec.retention.code">
+            <field name="code">325A</field>
+            <field name="name">Préstamos a accionistas, beneficiarios o partícipes residentes o establecidos en el Ecuador (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 325 · ATS 325A. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 3250 · F103 casillero 3250 · ATS 3250 · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <!-- Franja exenta 3 SBU por sociedad para personas naturales residentes (2026: 3 x 482 = 1.446,00). -->
+        <record id="tax_ret_ir_3250" model="l10n_ec.withholding.tax">
+            <field name="code">3250</field>
+            <field name="name">Dividendos exentos (por no llegar a la franja exenta de 3 SBU por sociedad o beneficio de otras leyes) (0%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.0</field>
+        </record>
+        <record id="ret_ir_3250" model="l10n_ec.retention.code">
+            <field name="code">3250</field>
+            <field name="name">Dividendos exentos (por no llegar a la franja exenta de 3 SBU por sociedad o beneficio de otras leyes) (0%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 3250 · ATS 3250. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 Franja exenta 3 SBU por sociedad para personas naturales residentes (2026: 3 x 482 = 1.446,00).</field>
+        </record>
+        <!-- 326 · F103 casillero 326 · ATS 326 · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <!-- 12%; 14% cuando corresponda conforme art. 39.2 LRTI. El agente retiene el 100% del impuesto. -->
+        <record id="tax_ret_ir_326" model="l10n_ec.withholding.tax">
+            <field name="code">326</field>
+            <field name="name">Dividendos distribuidos que correspondan al impuesto a la renta único establecido en el art. 27 de la LRTI (12%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">12.0</field>
+        </record>
+        <record id="ret_ir_326" model="l10n_ec.retention.code">
+            <field name="code">326</field>
+            <field name="name">Dividendos distribuidos que correspondan al impuesto a la renta único establecido en el art. 27 de la LRTI (12%)</field>
+            <field name="type">ir</field>
+            <field name="rate">12.0</field>
+            <field name="notes">F103 casillero 326 · ATS 326. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 12%; 14% cuando corresponda conforme art. 39.2 LRTI. El agente retiene el 100% del impuesto.</field>
+        </record>
+        <!-- 327 · F103 casillero 327 · ATS 327 · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <!-- 12%; 14% cuando corresponda conforme art. 39.2 LRTI. El agente retiene el 100% del impuesto. -->
+        <record id="tax_ret_ir_327" model="l10n_ec.withholding.tax">
+            <field name="code">327</field>
+            <field name="name">Dividendos distribuidos a personas naturales residentes (12%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">12.0</field>
+        </record>
+        <record id="ret_ir_327" model="l10n_ec.retention.code">
+            <field name="code">327</field>
+            <field name="name">Dividendos distribuidos a personas naturales residentes (12%)</field>
+            <field name="type">ir</field>
+            <field name="rate">12.0</field>
+            <field name="notes">F103 casillero 327 · ATS 327. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 12%; 14% cuando corresponda conforme art. 39.2 LRTI. El agente retiene el 100% del impuesto.</field>
+        </record>
+        <!-- 328 · F103 casillero 328 · ATS 328 · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <record id="tax_ret_ir_328" model="l10n_ec.withholding.tax">
+            <field name="code">328</field>
+            <field name="name">Dividendos distribuidos a sociedades residentes (0%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.0</field>
+        </record>
+        <record id="ret_ir_328" model="l10n_ec.retention.code">
+            <field name="code">328</field>
+            <field name="name">Dividendos distribuidos a sociedades residentes (0%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 328 · ATS 328. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013</field>
+        </record>
+        <!-- 329 · F103 casillero 329 · ATS 329 · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <record id="tax_ret_ir_329" model="l10n_ec.withholding.tax">
+            <field name="code">329</field>
+            <field name="name">Dividendos distribuidos a fideicomisos residentes (0%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.0</field>
+        </record>
+        <record id="ret_ir_329" model="l10n_ec.retention.code">
+            <field name="code">329</field>
+            <field name="name">Dividendos distribuidos a fideicomisos residentes (0%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 329 · ATS 329. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013</field>
+        </record>
+        <!-- 331 · F103 casillero 331 · ATS 331 · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <record id="tax_ret_ir_331" model="l10n_ec.withholding.tax">
+            <field name="code">331</field>
+            <field name="name">Dividendos en acciones (capitalización de utilidades) (0%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.0</field>
+        </record>
+        <record id="ret_ir_331" model="l10n_ec.retention.code">
+            <field name="code">331</field>
+            <field name="name">Dividendos en acciones (capitalización de utilidades) (0%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 331 · ATS 331. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013</field>
+        </record>
+        <!-- 332 · F103 casillero 332 · ATS 332 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 / LRTI art. 97.1 a 97.10 y Res. NAC-DGERCGC21-00000060 (RIMPE) -->
+        <record id="tax_ret_ir_332" model="l10n_ec.withholding.tax">
+            <field name="code">332</field>
+            <field name="name">Otras compras de bienes y servicios no sujetas a retención (incluye régimen RIMPE - Negocios Populares; aplica con cualquier forma de pago inclusive tarjetas de crédito/débito) (0%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.0</field>
+        </record>
+        <record id="ret_ir_332" model="l10n_ec.retention.code">
+            <field name="code">332</field>
+            <field name="name">Otras compras de bienes y servicios no sujetas a retención (incluye régimen RIMPE - Negocios Populares; aplica con cualquier forma de pago inclusive tarjetas de crédito/débito) (0%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 332 · ATS 332. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 / LRTI art. 97.1 a 97.10 y Res. NAC-DGERCGC21-00000060 (RIMPE)</field>
+        </record>
+        <!-- 332B · F103 casillero 332 · ATS 332B · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_332b" model="l10n_ec.withholding.tax">
+            <field name="code">332B</field>
+            <field name="name">Compra de bienes inmuebles (0%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.0</field>
+        </record>
+        <record id="ret_ir_332b" model="l10n_ec.retention.code">
+            <field name="code">332B</field>
+            <field name="name">Compra de bienes inmuebles (0%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 332 · ATS 332B. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 333 · F103 casillero 333 · ATS 333 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_333" model="l10n_ec.withholding.tax">
+            <field name="code">333</field>
+            <field name="name">Ganancia en la enajenación de derechos representativos de capital u otros derechos de sociedades que se coticen en bolsa de valores del Ecuador (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_333" model="l10n_ec.retention.code">
+            <field name="code">333</field>
+            <field name="name">Ganancia en la enajenación de derechos representativos de capital u otros derechos de sociedades que se coticen en bolsa de valores del Ecuador (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 333 · ATS 333. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 334 · F103 casillero 334 · ATS 334 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_334" model="l10n_ec.withholding.tax">
+            <field name="code">334</field>
+            <field name="name">Contraprestación producida por la enajenación de derechos representativos de capital u otros derechos de sociedades no cotizados en bolsa de valores del Ecuador (2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">2.0</field>
+        </record>
+        <record id="ret_ir_334" model="l10n_ec.retention.code">
+            <field name="code">334</field>
+            <field name="name">Contraprestación producida por la enajenación de derechos representativos de capital u otros derechos de sociedades no cotizados en bolsa de valores del Ecuador (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 334 · ATS 334. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 335 · F103 casillero 335 · ATS 335 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_335" model="l10n_ec.withholding.tax">
+            <field name="code">335</field>
+            <field name="name">Loterías, rifas, pronósticos deportivos, apuestas y similares (15%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">15.0</field>
+        </record>
+        <record id="ret_ir_335" model="l10n_ec.retention.code">
+            <field name="code">335</field>
+            <field name="name">Loterías, rifas, pronósticos deportivos, apuestas y similares (15%)</field>
+            <field name="type">ir</field>
+            <field name="rate">15.0</field>
+            <field name="notes">F103 casillero 335 · ATS 335. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 336 · F103 casillero 336 · ATS 336 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_336" model="l10n_ec.withholding.tax">
+            <field name="code">336</field>
+            <field name="name">Venta de combustibles a comercializadoras (2 por mil) (0,2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.2</field>
+        </record>
+        <record id="ret_ir_336" model="l10n_ec.retention.code">
+            <field name="code">336</field>
+            <field name="name">Venta de combustibles a comercializadoras (2 por mil) (0,2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.2</field>
+            <field name="notes">F103 casillero 336 · ATS 336. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 337 · F103 casillero 337 · ATS 337 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_337" model="l10n_ec.withholding.tax">
+            <field name="code">337</field>
+            <field name="name">Venta de combustibles a distribuidores (3 por mil) (0,3%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.3</field>
+        </record>
+        <record id="ret_ir_337" model="l10n_ec.retention.code">
+            <field name="code">337</field>
+            <field name="name">Venta de combustibles a distribuidores (3 por mil) (0,3%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.3</field>
+            <field name="notes">F103 casillero 337 · ATS 337. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 340 · F103 casillero 3400 · ATS 340 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_340" model="l10n_ec.withholding.tax">
             <field name="code">340</field>
             <field name="name">Impuesto único a la exportación de banano (3%)</field>
             <field name="type">renta</field>
             <field name="percentage">3.0</field>
         </record>
-        <!-- Nota: el código oficial del anticipo de utilidades es 325
-             (Tabla 19, 25%); el record id se conserva por compatibilidad. -->
-        <record id="tax_ret_ir_344" model="l10n_ec.withholding.tax">
-            <field name="code">325</field>
-            <field name="name">Anticipo de utilidades/dividendos (25%)</field>
-            <field name="type">renta</field>
-            <field name="percentage">25.0</field>
+        <record id="ret_ir_340" model="l10n_ec.retention.code">
+            <field name="code">340</field>
+            <field name="name">Impuesto único a la exportación de banano (3%)</field>
+            <field name="type">ir</field>
+            <field name="rate">3.0</field>
+            <field name="notes">F103 casillero 3400 · ATS 340. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
         </record>
-        <record id="tax_ret_ir_500" model="l10n_ec.withholding.tax">
-            <field name="code">500</field>
-            <field name="name">Rentas pagadas a no residentes - rentas inmobiliarias (25% ó 37%)</field>
-            <field name="type">renta</field>
-            <field name="percentage">25.0</field>
-        </record>
-
-        <!-- RIMPE -->
-        <!-- Nota: en Tabla 19 el código 332 (0%) incluye RIMPE Negocios
-             Populares; 332B corresponde a energía eléctrica (0%). -->
-        <record id="tax_ret_ir_332b" model="l10n_ec.withholding.tax">
-            <field name="code">332</field>
-            <field name="name">RIMPE Negocio Popular (0%)</field>
-            <field name="type">renta</field>
-            <field name="percentage">0.0</field>
-        </record>
-        <!-- Nota: en Tabla 19 el código 343 (1%) es RIMPE Emprendedores;
-             343A corresponde a energía eléctrica (2%). -->
-        <record id="tax_ret_ir_343a" model="l10n_ec.withholding.tax">
+        <!-- 343 · F103 casillero 343 · ATS 343 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 / LRTI art. 97.1 a 97.10 y Res. NAC-DGERCGC21-00000060 (RIMPE) -->
+        <record id="tax_ret_ir_343" model="l10n_ec.withholding.tax">
             <field name="code">343</field>
-            <field name="name">RIMPE Emprendedor (1%)</field>
+            <field name="name">Otras retenciones aplicables el 1% (incluye régimen RIMPE - Emprendedores; aplica con cualquier forma de pago inclusive tarjetas de crédito/débito) (1%)</field>
             <field name="type">renta</field>
             <field name="percentage">1.0</field>
         </record>
+        <record id="ret_ir_343" model="l10n_ec.retention.code">
+            <field name="code">343</field>
+            <field name="name">Otras retenciones aplicables el 1% (incluye régimen RIMPE - Emprendedores; aplica con cualquier forma de pago inclusive tarjetas de crédito/débito) (1%)</field>
+            <field name="type">ir</field>
+            <field name="rate">1.0</field>
+            <field name="notes">F103 casillero 343 · ATS 343. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 / LRTI art. 97.1 a 97.10 y Res. NAC-DGERCGC21-00000060 (RIMPE)</field>
+        </record>
+        <!-- 343A · F103 casillero 343 · ATS 343A · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_343a" model="l10n_ec.withholding.tax">
+            <field name="code">343A</field>
+            <field name="name">Energía eléctrica (2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">2.0</field>
+        </record>
+        <record id="ret_ir_343a" model="l10n_ec.retention.code">
+            <field name="code">343A</field>
+            <field name="name">Energía eléctrica (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 343 · ATS 343A. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 343B · F103 casillero 3430 · ATS 343B · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_343b" model="l10n_ec.withholding.tax">
+            <field name="code">343B</field>
+            <field name="name">Actividades de construcción de obra material inmueble, urbanización, lotización o actividades similares (2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">2.0</field>
+        </record>
+        <record id="ret_ir_343b" model="l10n_ec.retention.code">
+            <field name="code">343B</field>
+            <field name="name">Actividades de construcción de obra material inmueble, urbanización, lotización o actividades similares (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 3430 · ATS 343B. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 343C · F103 casillero 344 · ATS 343C · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_343c" model="l10n_ec.withholding.tax">
+            <field name="code">343C</field>
+            <field name="name">Recepción de botellas plásticas no retornables de PET (2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">2.0</field>
+        </record>
+        <record id="ret_ir_343c" model="l10n_ec.retention.code">
+            <field name="code">343C</field>
+            <field name="name">Recepción de botellas plásticas no retornables de PET (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 344 · ATS 343C. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 3440 · F103 casillero 3440 · ATS 3440 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_3440" model="l10n_ec.withholding.tax">
+            <field name="code">3440</field>
+            <field name="name">Otras retenciones aplicables el 3% (3%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">3.0</field>
+        </record>
+        <record id="ret_ir_3440" model="l10n_ec.retention.code">
+            <field name="code">3440</field>
+            <field name="name">Otras retenciones aplicables el 3% (3%)</field>
+            <field name="type">ir</field>
+            <field name="rate">3.0</field>
+            <field name="notes">F103 casillero 3440 · ATS 3440. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 344A · F103 casillero 344 · ATS 344A · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_344a" model="l10n_ec.withholding.tax">
+            <field name="code">344A</field>
+            <field name="name">Pago local con tarjeta de crédito/débito reportada por la emisora de la tarjeta o entidades del sistema financiero/sistemas auxiliares de pago (2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">2.0</field>
+        </record>
+        <record id="ret_ir_344a" model="l10n_ec.retention.code">
+            <field name="code">344A</field>
+            <field name="name">Pago local con tarjeta de crédito/débito reportada por la emisora de la tarjeta o entidades del sistema financiero/sistemas auxiliares de pago (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 344 · ATS 344A. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 344B · F103 casillero 344 · ATS 344B · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_344b" model="l10n_ec.withholding.tax">
+            <field name="code">344B</field>
+            <field name="name">Adquisición de sustancias minerales dentro del territorio nacional (2%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">2.0</field>
+        </record>
+        <record id="ret_ir_344b" model="l10n_ec.retention.code">
+            <field name="code">344B</field>
+            <field name="name">Adquisición de sustancias minerales dentro del territorio nacional (2%)</field>
+            <field name="type">ir</field>
+            <field name="rate">2.0</field>
+            <field name="notes">F103 casillero 344 · ATS 344B. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 3482 · F103 casillero 3140 · ATS 3482 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_3482" model="l10n_ec.withholding.tax">
+            <field name="code">3482</field>
+            <field name="name">Comisiones a sociedades, nacionales o extranjeras residentes y establecimientos permanentes domiciliados en el país (5%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">5.0</field>
+        </record>
+        <record id="ret_ir_3482" model="l10n_ec.retention.code">
+            <field name="code">3482</field>
+            <field name="name">Comisiones a sociedades, nacionales o extranjeras residentes y establecimientos permanentes domiciliados en el país (5%)</field>
+            <field name="type">ir</field>
+            <field name="rate">5.0</field>
+            <field name="notes">F103 casillero 3140 · ATS 3482. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 500 · F103 casillero 411,422,432 · ATS 500 · LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 -->
+        <!-- 25% general; 37% si el beneficiario reside/está establecido en paraíso fiscal o régimen de menor imposición; CDI 3/5/8/10/15%. -->
+        <record id="tax_ret_ir_500" model="l10n_ec.withholding.tax">
+            <field name="code">500</field>
+            <field name="name">Pago a no residentes - Rentas inmobiliarias (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_500" model="l10n_ec.retention.code">
+            <field name="code">500</field>
+            <field name="name">Pago a no residentes - Rentas inmobiliarias (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 411,422,432 · ATS 500. LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 25% general; 37% si el beneficiario reside/está establecido en paraíso fiscal o régimen de menor imposición; CDI 3/5/8/10/15%.</field>
+        </record>
+        <!-- 501 · F103 casillero 411,422,432 · ATS 501 · LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 -->
+        <!-- 25% general; 37% paraíso fiscal; CDI 3/5/8/10/15%. -->
+        <record id="tax_ret_ir_501" model="l10n_ec.withholding.tax">
+            <field name="code">501</field>
+            <field name="name">Pago a no residentes - Beneficios/servicios empresariales (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_501" model="l10n_ec.retention.code">
+            <field name="code">501</field>
+            <field name="name">Pago a no residentes - Beneficios/servicios empresariales (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 411,422,432 · ATS 501. LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 25% general; 37% paraíso fiscal; CDI 3/5/8/10/15%.</field>
+        </record>
+        <!-- 501A · F103 casillero 410,421,431 · ATS 501A · LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 -->
+        <!-- 25% general; 37% paraíso fiscal; CDI 3/5/8/10/15% (3 y 8 solo regalías bajo CDI con China). -->
+        <record id="tax_ret_ir_501a" model="l10n_ec.withholding.tax">
+            <field name="code">501A</field>
+            <field name="name">Pago a no residentes - Servicios técnicos, administrativos o de consultoría y regalías (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_501a" model="l10n_ec.retention.code">
+            <field name="code">501A</field>
+            <field name="name">Pago a no residentes - Servicios técnicos, administrativos o de consultoría y regalías (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 410,421,431 · ATS 501A. LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 25% general; 37% paraíso fiscal; CDI 3/5/8/10/15% (3 y 8 solo regalías bajo CDI con China).</field>
+        </record>
+        <!-- 503 · F103 casillero 411,422,432 · ATS 503 · LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 -->
+        <!-- 0% o 25% general; 37% paraíso fiscal. -->
+        <record id="tax_ret_ir_503" model="l10n_ec.withholding.tax">
+            <field name="code">503</field>
+            <field name="name">Pago a no residentes - Navegación marítima y/o aérea (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_503" model="l10n_ec.retention.code">
+            <field name="code">503</field>
+            <field name="name">Pago a no residentes - Navegación marítima y/o aérea (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 411,422,432 · ATS 503. LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 0% o 25% general; 37% paraíso fiscal.</field>
+        </record>
+        <!-- 504 · F103 casillero 4050,4160,4260 · ATS 504 · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <!-- 10% conforme art. 39.2 LRTI; CDI 3/5/8/10%. -->
+        <record id="tax_ret_ir_504" model="l10n_ec.withholding.tax">
+            <field name="code">504</field>
+            <field name="name">Pago a no residentes - Dividendos distribuidos a personas naturales (domiciliados o no en paraíso fiscal) o a sociedades sin beneficiario efectivo persona natural residente en Ecuador (10%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">10.0</field>
+        </record>
+        <record id="ret_ir_504" model="l10n_ec.retention.code">
+            <field name="code">504</field>
+            <field name="name">Pago a no residentes - Dividendos distribuidos a personas naturales (domiciliados o no en paraíso fiscal) o a sociedades sin beneficiario efectivo persona natural residente en Ecuador (10%)</field>
+            <field name="type">ir</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F103 casillero 4050,4160,4260 · ATS 504. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 10% conforme art. 39.2 LRTI; CDI 3/5/8/10%.</field>
+        </record>
+        <!-- 504A · F103 casillero 4060,4170 · ATS 504A · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <!-- 12% conforme art. 39.2 LRTI; CDI 3/5/8/10%. -->
+        <record id="tax_ret_ir_504a" model="l10n_ec.withholding.tax">
+            <field name="code">504A</field>
+            <field name="name">Dividendos a sociedades con beneficiario efectivo persona natural residente en el Ecuador (12%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">12.0</field>
+        </record>
+        <record id="ret_ir_504a" model="l10n_ec.retention.code">
+            <field name="code">504A</field>
+            <field name="name">Dividendos a sociedades con beneficiario efectivo persona natural residente en el Ecuador (12%)</field>
+            <field name="type">ir</field>
+            <field name="rate">12.0</field>
+            <field name="notes">F103 casillero 4060,4170 · ATS 504A. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 12% conforme art. 39.2 LRTI; CDI 3/5/8/10%.</field>
+        </record>
+        <!-- 504B · F103 casillero 4070,4180,4280 · ATS 504B · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <!-- 14% conforme art. 39.2 LRTI. -->
+        <record id="tax_ret_ir_504b" model="l10n_ec.withholding.tax">
+            <field name="code">504B</field>
+            <field name="name">Dividendos a no residentes incumpliendo el deber de informar la composición societaria (14%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">14.0</field>
+        </record>
+        <record id="ret_ir_504b" model="l10n_ec.retention.code">
+            <field name="code">504B</field>
+            <field name="name">Dividendos a no residentes incumpliendo el deber de informar la composición societaria (14%)</field>
+            <field name="type">ir</field>
+            <field name="rate">14.0</field>
+            <field name="notes">F103 casillero 4070,4180,4280 · ATS 504B. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 14% conforme art. 39.2 LRTI.</field>
+        </record>
+        <!-- 504C · F103 casillero 4270 · ATS 504C · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <!-- 14% conforme art. 39.2 LRTI. -->
+        <record id="tax_ret_ir_504c" model="l10n_ec.withholding.tax">
+            <field name="code">504C</field>
+            <field name="name">Dividendos a residentes o establecidos en paraísos fiscales o regímenes de menor imposición (con beneficiario persona natural residente en Ecuador) (14%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">14.0</field>
+        </record>
+        <record id="ret_ir_504c" model="l10n_ec.retention.code">
+            <field name="code">504C</field>
+            <field name="name">Dividendos a residentes o establecidos en paraísos fiscales o regímenes de menor imposición (con beneficiario persona natural residente en Ecuador) (14%)</field>
+            <field name="type">ir</field>
+            <field name="rate">14.0</field>
+            <field name="notes">F103 casillero 4270 · ATS 504C. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 14% conforme art. 39.2 LRTI.</field>
+        </record>
+        <!-- 504D · F103 casillero 4270 · ATS 504D · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <!-- 14% conforme art. 39.2 LRTI. -->
+        <record id="tax_ret_ir_504d" model="l10n_ec.withholding.tax">
+            <field name="code">504D</field>
+            <field name="name">Dividendos a fideicomisos en paraísos fiscales o regímenes de menor imposición (con beneficiario persona natural residente en Ecuador) (14%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">14.0</field>
+        </record>
+        <record id="ret_ir_504d" model="l10n_ec.retention.code">
+            <field name="code">504D</field>
+            <field name="name">Dividendos a fideicomisos en paraísos fiscales o regímenes de menor imposición (con beneficiario persona natural residente en Ecuador) (14%)</field>
+            <field name="type">ir</field>
+            <field name="rate">14.0</field>
+            <field name="notes">F103 casillero 4270 · ATS 504D. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 14% conforme art. 39.2 LRTI.</field>
+        </record>
+        <!-- 504E · F103 casillero 404,415 · ATS 504E · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <record id="tax_ret_ir_504e" model="l10n_ec.withholding.tax">
+            <field name="code">504E</field>
+            <field name="name">Pago a no residentes - Anticipo dividendos (no domiciliada en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_504e" model="l10n_ec.retention.code">
+            <field name="code">504E</field>
+            <field name="name">Pago a no residentes - Anticipo dividendos (no domiciliada en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 404,415 · ATS 504E. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013</field>
+        </record>
+        <!-- 504F · F103 casillero 425 · ATS 504F · LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013 -->
+        <record id="tax_ret_ir_504f" model="l10n_ec.withholding.tax">
+            <field name="code">504F</field>
+            <field name="name">Pago a no residentes - Anticipo dividendos (domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_504f" model="l10n_ec.retention.code">
+            <field name="code">504F</field>
+            <field name="name">Pago a no residentes - Anticipo dividendos (domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 425 · ATS 504F. LRTI art. 39.2 (Ley Orgánica de Transparencia Social, RO Supl. 112, 28-08-2025) y Res. NAC-DGERCGC20-00000013</field>
+        </record>
+        <!-- 504G · F103 casillero 404,415 · ATS 504G · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_504g" model="l10n_ec.withholding.tax">
+            <field name="code">504G</field>
+            <field name="name">Pago a no residentes - Préstamos a accionistas, beneficiarios o partícipes (no domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_504g" model="l10n_ec.retention.code">
+            <field name="code">504G</field>
+            <field name="name">Pago a no residentes - Préstamos a accionistas, beneficiarios o partícipes (no domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 404,415 · ATS 504G. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 504H · F103 casillero 425 · ATS 504H · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_504h" model="l10n_ec.withholding.tax">
+            <field name="code">504H</field>
+            <field name="name">Pago a no residentes - Préstamos a accionistas, beneficiarios o partícipes (domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_504h" model="l10n_ec.retention.code">
+            <field name="code">504H</field>
+            <field name="name">Pago a no residentes - Préstamos a accionistas, beneficiarios o partícipes (domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 425 · ATS 504H. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 504I · F103 casillero 404,415 · ATS 504I · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_504i" model="l10n_ec.withholding.tax">
+            <field name="code">504I</field>
+            <field name="name">Pago a no residentes - Préstamos no comerciales a partes relacionadas (no domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_504i" model="l10n_ec.retention.code">
+            <field name="code">504I</field>
+            <field name="name">Pago a no residentes - Préstamos no comerciales a partes relacionadas (no domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 404,415 · ATS 504I. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 504J · F103 casillero 425 · ATS 504J · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
+        <record id="tax_ret_ir_504j" model="l10n_ec.withholding.tax">
+            <field name="code">504J</field>
+            <field name="name">Pago a no residentes - Préstamos no comerciales a partes relacionadas (domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_504j" model="l10n_ec.retention.code">
+            <field name="code">504J</field>
+            <field name="name">Pago a no residentes - Préstamos no comerciales a partes relacionadas (domiciliadas en paraísos fiscales o regímenes de menor imposición) (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 425 · ATS 504J. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+        </record>
+        <!-- 505 · F103 casillero 411,422,432 · ATS 505 · LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 -->
+        <!-- CDI 3/5/8/10/15%; sin tarifa de paraíso fiscal (37%) para este concepto. -->
+        <record id="tax_ret_ir_505" model="l10n_ec.withholding.tax">
+            <field name="code">505</field>
+            <field name="name">Pago a no residentes - Rendimientos financieros (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_505" model="l10n_ec.retention.code">
+            <field name="code">505</field>
+            <field name="name">Pago a no residentes - Rendimientos financieros (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 411,422,432 · ATS 505. LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 CDI 3/5/8/10/15%; sin tarifa de paraíso fiscal (37%) para este concepto.</field>
+        </record>
+        <!-- 509 · F103 casillero 411,422,432 · ATS 509 · LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 -->
+        <!-- 25% general; 37% paraíso fiscal; CDI 3/5/8/10/15%. -->
+        <record id="tax_ret_ir_509" model="l10n_ec.withholding.tax">
+            <field name="code">509</field>
+            <field name="name">Pago a no residentes - Cánones, derechos de autor, marcas, patentes y similares (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_509" model="l10n_ec.retention.code">
+            <field name="code">509</field>
+            <field name="name">Pago a no residentes - Cánones, derechos de autor, marcas, patentes y similares (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 411,422,432 · ATS 509. LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 25% general; 37% paraíso fiscal; CDI 3/5/8/10/15%.</field>
+        </record>
+        <!-- 510 · F103 casillero 411,422,432 · ATS 510 · LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 -->
+        <!-- 0% o 25% general; 37% paraíso fiscal. -->
+        <record id="tax_ret_ir_510" model="l10n_ec.withholding.tax">
+            <field name="code">510</field>
+            <field name="name">Pago a no residentes - Otras ganancias de capital distintas de enajenación de derechos representativos de capital (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_510" model="l10n_ec.retention.code">
+            <field name="code">510</field>
+            <field name="name">Pago a no residentes - Otras ganancias de capital distintas de enajenación de derechos representativos de capital (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 411,422,432 · ATS 510. LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 0% o 25% general; 37% paraíso fiscal.</field>
+        </record>
+        <!-- 511 · F103 casillero 411,422,432 · ATS 511 · LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 -->
+        <!-- 0% o 25% general; 37% paraíso fiscal. -->
+        <record id="tax_ret_ir_511" model="l10n_ec.withholding.tax">
+            <field name="code">511</field>
+            <field name="name">Pago a no residentes - Servicios profesionales independientes (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_511" model="l10n_ec.retention.code">
+            <field name="code">511</field>
+            <field name="name">Pago a no residentes - Servicios profesionales independientes (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 411,422,432 · ATS 511. LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 0% o 25% general; 37% paraíso fiscal.</field>
+        </record>
+        <!-- 512 · F103 casillero 411,422,432 · ATS 512 · LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 -->
+        <!-- 0% o 25% general; 37% paraíso fiscal. -->
+        <record id="tax_ret_ir_512" model="l10n_ec.withholding.tax">
+            <field name="code">512</field>
+            <field name="name">Pago a no residentes - Servicios profesionales dependientes (25%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">25.0</field>
+        </record>
+        <record id="ret_ir_512" model="l10n_ec.retention.code">
+            <field name="code">512</field>
+            <field name="name">Pago a no residentes - Servicios profesionales dependientes (25%)</field>
+            <field name="type">ir</field>
+            <field name="rate">25.0</field>
+            <field name="notes">F103 casillero 411,422,432 · ATS 512. LRTI art. 48 y art. 39; tarifa general 25%, 37% para paraísos fiscales; CDI reducen a 3/5/8/10/15%; Res. NAC-DGERCGC26-00000009 art. 4 0% o 25% general; 37% paraíso fiscal.</field>
+        </record>
 
-        <!-- ========================================================= -->
-        <!-- =========================================================
-             TABLA 21: RETENCIONES IVA — CASILLEROS FORMULARIO 104
-             =========================================================
-             Base: Resolución NAC-DGERCGC20-00000061 (RO 473,
-             29-sep-2020) y SUS REFORMAS (NAC-DGERCGC21-00000037,
-             NAC-DGERCGC23-00000026). VIGENTE en 2026: los porcentajes
-             de IVA NO cambiaron en la reforma de marzo-2026 (solo
-             cambió Impuesto a la Renta vía NAC-DGERCGC26-00000009).
-
-             Los casilleros del 104 son BÚSQUEDAS DE PORCENTAJE, no de
-             materia. Cada casillero fija un % del IVA causado retenido:
-                 721 = 10%   723 = 20%   725 = 30%
-                 727 = 50%   729 = 70%   731 = 100%
-             (Fuente: Guía SRI del Formulario 104 — "721, 723: retención
-             10% y 20%; 725, 727, 729 y 731: 30%, 50%, 70% y 100%").
-
-             ESCALA DOBLE: el % depende de la relación entre el AGENTE
-             de retención y el retenido (Res. 61 Arts. 3-5):
-               • CONTRIBUTUYENTE ESPECIAL → otro contribuyente especial:
-                   10% bienes (721), 20% servicios/consultoría (723),
-                   30% construcción (725).
-               • ESCALA GENERAL (demás casos):
-                   30% bienes y construcción (725),
-                   70% servicios/consultoría y arrendamiento a obligados
-                     a llevar contabilidad (729),
-                   100% servicios profesionales de personas naturales
-                     (excepto consultoría), arrendamiento a personas
-                     naturales NO obligadas, liquidación de compra,
-                     importación de servicios, combustibles (731).
-             • EXPORTADORES HABITUALES (agentes/especiales): retienen
-               100% en TODAS las adquisiciones (Art. 11) → siempre 731.
-             El motor (l10n_ec_withholding / mcp_server/rules.py
-             iva_retention_bucket) selecciona el casillero según estos
-             criterios; estas filas solo fijan % por casillero.
-        ========================================================== -->
-        <!-- 10% — bienes a contribuyentes especiales (Art. 5.a) -->
+        <!-- ==================== IVA (Tabla 21 / F104) ==================== -->
+        <!-- 721 · F104 casillero 721 · Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) -->
+        <!-- Agente contribuyente especial que adquiere a otro contribuyente especial: 10% sobre bienes. -->
         <record id="tax_ret_iva_721" model="l10n_ec.withholding.tax">
             <field name="code">721</field>
-            <field name="name">Retención IVA 10% — bienes (contribuyente especial a contribuyente especial)</field>
+            <field name="name">Retención del IVA entre contribuyentes especiales - bienes (10%)</field>
             <field name="type">iva</field>
             <field name="percentage">10.0</field>
         </record>
-        <!-- 20% — servicios a contribuyentes especiales (Art. 5.b) -->
+        <record id="ret_iva_721" model="l10n_ec.retention.code">
+            <field name="code">721</field>
+            <field name="name">Retención del IVA entre contribuyentes especiales - bienes (10%)</field>
+            <field name="type">iva</field>
+            <field name="rate">10.0</field>
+            <field name="notes">F104 casillero 721. Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) Agente contribuyente especial que adquiere a otro contribuyente especial: 10% sobre bienes.</field>
+        </record>
+        <!-- 723 · F104 casillero 723 · Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) -->
+        <!-- Agente contribuyente especial que adquiere a otro contribuyente especial: 20% sobre servicios y consultoría. -->
         <record id="tax_ret_iva_723" model="l10n_ec.withholding.tax">
             <field name="code">723</field>
-            <field name="name">Retención IVA 20% — servicios y consultoría (a contribuyente especial)</field>
+            <field name="name">Retención del IVA entre contribuyentes especiales - servicios y consultoría (20%)</field>
             <field name="type">iva</field>
             <field name="percentage">20.0</field>
         </record>
-        <!-- 30% — bienes (general) y TODA construcción (Arts. 3.a y 5.c) -->
+        <record id="ret_iva_723" model="l10n_ec.retention.code">
+            <field name="code">723</field>
+            <field name="name">Retención del IVA entre contribuyentes especiales - servicios y consultoría (20%)</field>
+            <field name="type">iva</field>
+            <field name="rate">20.0</field>
+            <field name="notes">F104 casillero 723. Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) Agente contribuyente especial que adquiere a otro contribuyente especial: 20% sobre servicios y consultoría.</field>
+        </record>
+        <!-- 725 · F104 casillero 725 · Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) -->
+        <!-- 30% sobre transferencia de bienes muebles de naturaleza corporal; contratos de construcción: 30%. -->
         <record id="tax_ret_iva_725" model="l10n_ec.withholding.tax">
             <field name="code">725</field>
-            <field name="name">Retención IVA 30% — bienes (escala general) y contratos de construcción</field>
+            <field name="name">Retención del IVA - bienes (escala general) (30%)</field>
             <field name="type">iva</field>
             <field name="percentage">30.0</field>
         </record>
-        <!-- 50% — casillero previsto por la Res. 61 (casos específicos) -->
+        <record id="ret_iva_725" model="l10n_ec.retention.code">
+            <field name="code">725</field>
+            <field name="name">Retención del IVA - bienes (escala general) (30%)</field>
+            <field name="type">iva</field>
+            <field name="rate">30.0</field>
+            <field name="notes">F104 casillero 725. Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) 30% sobre transferencia de bienes muebles de naturaleza corporal; contratos de construcción: 30%.</field>
+        </record>
+        <!-- 727 · F104 casillero 727 · Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) -->
+        <!-- Casillero 727 del Formulario 104: 50% del IVA causado, para los casos expresamente previstos en la norma. -->
         <record id="tax_ret_iva_727" model="l10n_ec.withholding.tax">
             <field name="code">727</field>
-            <field name="name">Retención IVA 50% (casillero Res. 61)</field>
+            <field name="name">Retención del 50% del IVA (50%)</field>
             <field name="type">iva</field>
             <field name="percentage">50.0</field>
         </record>
-        <!-- 70% — servicios (general) y arrendamiento a obligados (Art. 3.b) -->
+        <record id="ret_iva_727" model="l10n_ec.retention.code">
+            <field name="code">727</field>
+            <field name="name">Retención del 50% del IVA (50%)</field>
+            <field name="type">iva</field>
+            <field name="rate">50.0</field>
+            <field name="notes">F104 casillero 727. Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) Casillero 727 del Formulario 104: 50% del IVA causado, para los casos expresamente previstos en la norma.</field>
+        </record>
+        <!-- 729 · F104 casillero 729 · Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) -->
+        <!-- 70% sobre servicios, consultoría y arrendamiento a personas obligadas a llevar contabilidad. -->
         <record id="tax_ret_iva_729" model="l10n_ec.withholding.tax">
             <field name="code">729</field>
-            <field name="name">Retención IVA 70% — servicios, consultoría y arrendamiento (escala general)</field>
+            <field name="name">Retención del IVA - servicios y consultoría (escala general) (70%)</field>
             <field name="type">iva</field>
             <field name="percentage">70.0</field>
         </record>
-        <!-- 100% — honorarios, arrendamiento a no obligados, liquidación
-             de compra, importación de servicios, combustibles, y TODAS
-             las adquisiciones de exportadores habituales (Art. 11) -->
+        <record id="ret_iva_729" model="l10n_ec.retention.code">
+            <field name="code">729</field>
+            <field name="name">Retención del IVA - servicios y consultoría (escala general) (70%)</field>
+            <field name="type">iva</field>
+            <field name="rate">70.0</field>
+            <field name="notes">F104 casillero 729. Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) 70% sobre servicios, consultoría y arrendamiento a personas obligadas a llevar contabilidad.</field>
+        </record>
+        <!-- 731 · F104 casillero 731 · Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) -->
+        <!-- Retención absoluta: honorarios profesionales, liquidación de compra, importación de servicios, combustibles, arrendamiento a no obligados a llevar contabilidad, exportador habitual y sector público. -->
         <record id="tax_ret_iva_731" model="l10n_ec.withholding.tax">
             <field name="code">731</field>
-            <field name="name">Retención IVA 100% — servicios profesionales personas naturales, arrendamiento a no obligados, liquidación de compra, importación de servicios y exportadores</field>
+            <field name="name">Retención del 100% del IVA (100%)</field>
             <field name="type">iva</field>
             <field name="percentage">100.0</field>
         </record>
+        <record id="ret_iva_731" model="l10n_ec.retention.code">
+            <field name="code">731</field>
+            <field name="name">Retención del 100% del IVA (100%)</field>
+            <field name="type">iva</field>
+            <field name="rate">100.0</field>
+            <field name="notes">F104 casillero 731. Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) Retención absoluta: honorarios profesionales, liquidación de compra, importación de servicios, combustibles, arrendamiento a no obligados a llevar contabilidad, exportador habitual y sector público.</field>
+        </record>
 
+        <!-- ==================== ISD ==================== -->
+        <!-- l10n_ec.retention.code solo admite tipos ir/iva; el ISD se
+             consume vía l10n_ec.withholding.tax (type=isd). -->
+        <!-- isd_5 · Ley Reformatoria para la Equidad Tributaria arts. 155-162 (tarifa 5%: art. 162) y Reglamento ISD (D.E. 1064, R.O. 771-S, 08-VI-2016 y reformas); tarifas diferenciadas 2026: Acuerdo MPCEI-MPCEI-2026-0003-A; exenciones: art. 159 LRETE -->
+        <!-- Art. 162 LRETE: tarifa del 5%. -->
+        <record id="tax_ret_isd_5" model="l10n_ec.withholding.tax">
+            <field name="code">isd_5</field>
+            <field name="name">ISD - tarifa general sobre transferencias, envíos y traslados de divisas al exterior (5%)</field>
+            <field name="type">isd</field>
+            <field name="percentage">5.0</field>
+        </record>
+        <!-- isd_2_5 · Ley Reformatoria para la Equidad Tributaria arts. 155-162 (tarifa 5%: art. 162) y Reglamento ISD (D.E. 1064, R.O. 771-S, 08-VI-2016 y reformas); tarifas diferenciadas 2026: Acuerdo MPCEI-MPCEI-2026-0003-A; exenciones: art. 159 LRETE -->
+        <!-- Acuerdo MPCEI-MPCEI-2026-0003-A: 2,5% sobre subpartidas arancelarias de sectores productivos (2026). -->
+        <record id="tax_ret_isd_2_5" model="l10n_ec.withholding.tax">
+            <field name="code">isd_2_5</field>
+            <field name="name">ISD - tarifa diferenciada para importaciones de sectores productivos (2,5%)</field>
+            <field name="type">isd</field>
+            <field name="percentage">2.5</field>
+        </record>
+        <!-- isd_0 · Ley Reformatoria para la Equidad Tributaria arts. 155-162 (tarifa 5%: art. 162) y Reglamento ISD (D.E. 1064, R.O. 771-S, 08-VI-2016 y reformas); tarifas diferenciadas 2026: Acuerdo MPCEI-MPCEI-2026-0003-A; exenciones: art. 159 LRETE -->
+        <!-- 0%: importación de combustibles, sector farmacéutico y maquinaria/equipos para energía (2026); exenciones art. 159 LRETE (efectivo 3 SBU, transferencias 3 SBU/quincena, financiamiento externo >= 180 días, misiones diplomáticas, organismos internacionales, proyectos APP). -->
+        <record id="tax_ret_isd_0" model="l10n_ec.withholding.tax">
+            <field name="code">isd_0</field>
+            <field name="name">ISD - operaciones exentas o tarifa 0% (0%)</field>
+            <field name="type">isd</field>
+            <field name="percentage">0.0</field>
+        </record>
     </data>
 </odoo>

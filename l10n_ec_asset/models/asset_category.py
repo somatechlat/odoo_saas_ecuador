@@ -23,11 +23,13 @@ class AssetCategory(models.Model):
     depreciation_method = fields.Selection(
         [
             ("linear", "Línea Recta"),
-            ("degressive", "Saldos Decrecientes"),
         ],
         string="Método Depreciación",
         default="linear",
         required=True,
+        help="Unico metodo implementado (LORTI Art. 28): linea recta. Los "
+             "valores heredados de metodos no implementados se migran a "
+             "'Línea Recta' automaticamente al actualizar el modulo.",
     )
 
     annual_rate = fields.Float(

@@ -53,6 +53,44 @@ class L10nEcFormWizard(models.TransientModel):
              "periodo seleccionado.",
     )
 
+    # --- Form 101 / 102 conciliation inputs (Art. 46 RALRTI) ----------
+    # The trial income already CONTAINS the exempt / non-taxable income,
+    # so those two fields are carved out of book income before the base is
+    # computed (they are shown in 6999 and subtracted in the conciliation:
+    # net effect = they are never taxed).
+    ingresos_no_gravados = fields.Float(
+        "Ingresos exentos / no gravados",
+        help="Rentas exentas incluidas en los ingresos contables del "
+             "periodo (se excluyen de la base imponible).",
+    )
+    ingresos_no_sujetos = fields.Float(
+        "Ingresos no sujetos (no objeto)",
+        help="Ingresos no objeto de la renta incluidos en los ingresos "
+             "contables del periodo (se excluyen de la base imponible).",
+    )
+    otros_ingresos = fields.Float("Otros ingresos")
+    otros_gastos = fields.Float("Otros gastos")
+    participacion_trabajadores = fields.Float(
+        "Participacion a trabajadores",
+        help="Casillero 803 (F101) / 804 (F102): se resta de la renta.",
+    )
+    dividendos_exentos = fields.Float(
+        "Dividendos / participaciones exentas",
+        help="Casillero 804 (F101): se resta de la renta.",
+    )
+    gastos_no_deducibles = fields.Float(
+        "Gastos no deducibles (locales)",
+        help="Casillero 807 (F101) / 806 (F102): se suman a la renta.",
+    )
+    gastos_no_deducibles_exterior = fields.Float(
+        "Gastos no deducibles (exterior)",
+        help="Casillero 808 (F101) / 807 (F102): se suman a la renta.",
+    )
+    gastos_ingresos_exentos = fields.Float(
+        "Gastos para generar ingresos exentos",
+        help="Casillero 809 (F101): se suman a la renta.",
+    )
+
     # --- Form 107 income inputs ----------------------------------------
     ingreso_trabajo = fields.Float("Ingresos trabajo (relacion dependencia)")
     ingreso_tercera = fields.Float("Ingresos tercera categoria")
@@ -100,6 +138,38 @@ class L10nEcFormWizard(models.TransientModel):
         normalized = [lib.invoice_report_row(r) for r in rows]
         return round(sum(r["ret_ir"] for r in normalized), 2)
 
+    def _renta_data(self, er):
+        """P4 input dict for Forms 101/102 from the Estado de Resultados
+        plus the manual Art. 46 RALRTI conciliation inputs.
+
+        ``er['total_ingresos']`` is the book income of the period and it
+        ALREADY contains the exempt / non-taxable income entered below, so
+        those two are carved out of ``ingresos_gravados``: the shared
+        formula then shows them in TOTAL INGRESOS (6999) and subtracts
+        them in the conciliation - i.e. they are never taxed (P4
+        invariant "los exentos no gravan").
+        """
+        nog = self.ingresos_no_gravados
+        nosuj = self.ingresos_no_sujetos
+        return {
+            "ingresos_gravados": er["total_ingresos"] - nog - nosuj,
+            "ingresos_no_gravados": nog,
+            "ingresos_no_sujetos": nosuj,
+            "otros_ingresos": self.otros_ingresos,
+            "costos_ventas": er["total_costos"],
+            "gastos_operacionales": er["total_gastos"],
+            "otros_gastos": self.otros_gastos,
+            "aportes_iess": self.aportes_iess,
+            "participacion_trabajadores": self.participacion_trabajadores,
+            "dividendos_exentos": self.dividendos_exentos,
+            "gastos_no_deducibles": self.gastos_no_deducibles,
+            "gastos_no_deducibles_exterior": self.gastos_no_deducibles_exterior,
+            "gastos_ingresos_exentos": self.gastos_ingresos_exentos,
+            "retenciones": self.retenciones_fuente
+            or self._retenciones_on_sales(),
+            "pagos_previos": self.pagos_previos,
+        }
+
     def _build_data(self):
         self.ensure_one()
         date_from, date_to, company = self.date_from, self.date_to, self.company_id
@@ -117,15 +187,8 @@ class L10nEcFormWizard(models.TransientModel):
                 self._trial(company, date_from, date_to)["rows"],
                 tax_rate=self._get_corporate_rate(),
             )
-            retenciones = self.retenciones_fuente or self._retenciones_on_sales()
             result = lib.form101_calculate(
-                {
-                    "ingresos_gravados": er["total_ingresos"],
-                    "costos_ventas": er["total_costos"],
-                    "gastos_operacionales": er["total_gastos"],
-                    "retenciones": retenciones,
-                    "pagos_previos": self.pagos_previos,
-                },
+                self._renta_data(er),
                 corporate_rate=self._get_corporate_rate(),
             )
         elif self.form == "102":
@@ -133,16 +196,8 @@ class L10nEcFormWizard(models.TransientModel):
                 self._trial(company, date_from, date_to)["rows"],
                 tax_rate=self._get_corporate_rate(),
             )
-            retenciones = self.retenciones_fuente or self._retenciones_on_sales()
             result = lib.form102_calculate(
-                {
-                    "ingresos_gravados": er["total_ingresos"],
-                    "costos_ventas": er["total_costos"],
-                    "gastos_operacionales": er["total_gastos"],
-                    "aportes_iess": self.aportes_iess,
-                    "retenciones": retenciones,
-                    "pagos_previos": self.pagos_previos,
-                },
+                self._renta_data(er),
                 brackets=self._get_tax_brackets(year),
             )
         elif self.form == "103":
@@ -209,7 +264,7 @@ class L10nEcFormWizard(models.TransientModel):
             result["columns"] = [
                 ("label", "Categoria"),
                 ("spent", "Gasto proyectado"),
-                ("cap_smmlv", "Tope (SMMLV)"),
+                ("cap_sbu", "Tope (veces SBU)"),
                 ("cap_usd", "Tope USD"),
                 ("deducible", "Deducible"),
             ]

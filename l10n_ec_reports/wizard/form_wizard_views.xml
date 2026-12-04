@@ -42,6 +42,24 @@
                         </group>
                     </group>
 
+                    <!-- Art. 46 RALRTI conciliation (Forms 101 / 102) -->
+                    <group string="Conciliacion de la renta (101 / 102)"
+                           invisible="form not in ('101', '102')">
+                        <group>
+                            <field name="ingresos_no_gravados"/>
+                            <field name="ingresos_no_sujetos"/>
+                            <field name="otros_ingresos"/>
+                            <field name="otros_gastos"/>
+                        </group>
+                        <group>
+                            <field name="participacion_trabajadores"/>
+                            <field name="dividendos_exentos"/>
+                            <field name="gastos_no_deducibles"/>
+                            <field name="gastos_no_deducibles_exterior"/>
+                            <field name="gastos_ingresos_exentos"/>
+                        </group>
+                    </group>
+
                     <group string="Gastos personales (107 / GP)"
                            invisible="form not in ('gp', '107')">
                         <group>

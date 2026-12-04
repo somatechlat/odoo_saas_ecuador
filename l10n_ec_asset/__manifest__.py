@@ -6,7 +6,7 @@
 
 {
     "name": "Ecuador - Activos Fijos",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.1.0",
     "category": "Accounting/Localizations/Assets",
     "summary": "Gestión de activos fijos para Ecuador - LORTI Art. 28",
     "description": """
@@ -28,8 +28,6 @@ Features:
 - Asset registration and tracking
 - Ecuador-compliant depreciation calculation
 - Automatic journal entries
-- Asset revaluation
-- Asset disposal
     """,
     "author": "Somatech.dev",
     "website": "https://github.com/somatechlat/odoo_saas_ecuador",

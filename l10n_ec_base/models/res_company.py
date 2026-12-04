@@ -13,7 +13,8 @@ del servidor — incorrecto en bases multiempresa. Esos valores ahora viven aqu�
 electrónica). El hook post_init_hook de este módulo migra los parámetros
 legados a la primera empresa al instalar.
 """
-from odoo import api, fields, models
+from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
 
 
 class ResCompany(models.Model):
@@ -127,3 +128,97 @@ class ResCompany(models.Model):
         """
         self.ensure_one()
         return self.l10n_ec_accounting_method or "accrual"
+
+    # =========================================================================
+    # FACTURACIÓN ELECTRÓNICA — establecimiento / punto de emisión (asistente)
+    # =========================================================================
+    # Contrato de nombres compartido con l10n_ec_edi (que también los define
+    # sobre res.company con la misma semántica): idénticos aquí para que el
+    # asistente pueda persistirlos incluso sin l10n_ec_edi instalado.
+    l10n_ec_establishment = fields.Char(
+        string="Establecimiento SRI",
+        size=3,
+        default="001",
+        help="Código de establecimiento SRI (3 dígitos, ej. 001). Se usa en "
+             "la clave de acceso y en el bloque <estab> del comprobante.",
+    )
+    l10n_ec_emission_point = fields.Char(
+        string="Punto de Emisión SRI",
+        size=3,
+        default="001",
+        help="Punto de emisión SRI (3 dígitos, ej. 001). Se usa en el bloque "
+             "<ptoEmi> del comprobante.",
+    )
+    l10n_ec_document_sequence_start = fields.Integer(
+        string="Secuencia Inicial de Documentos",
+        default=1,
+        help="Primer número de secuencia de los comprobantes emitidos desde "
+             "este establecimiento/punto de emisión.",
+    )
+
+    @api.constrains("l10n_ec_establishment", "l10n_ec_emission_point")
+    def _check_l10n_ec_sri_point(self):
+        for company in self:
+            for fname, label in (
+                ("l10n_ec_establishment", "establecimiento"),
+                ("l10n_ec_emission_point", "punto de emisión"),
+            ):
+                value = company[fname] or ""
+                if not (value.isdigit() and len(value) == 3):
+                    raise ValidationError(
+                        _(
+                            "El %(label)s SRI de %(company)s debe tener "
+                            "exactamente 3 dígitos (valor: %(value)r)."
+                        )
+                        % {
+                            "label": label,
+                            "company": company.name,
+                            "value": value,
+                        }
+                    )
+
+    # =========================================================================
+    # NÓMINA / IESS — configuración POR EMPRESA (asistente de configuración)
+    # =========================================================================
+    l10n_ec_payroll_region = fields.Selection(
+        [
+            ("sierra", "Sierra / Oriente"),
+            ("costa", "Costa / Galápagos"),
+        ],
+        string="Región Laboral (EC)",
+        default="sierra",
+        help="Define la fecha del Décimo Cuarto: Sierra=Agosto, Costa=Marzo. "
+             "Se replica al parámetro global "
+             "l10n_ec.decimo_cuarto_region_default porque "
+             "l10n_ec_hr_payroll lee ese parámetro como valor por defecto de "
+             "los empleados sin región declarada.",
+    )
+    l10n_ec_payroll_period = fields.Selection(
+        [
+            ("monthly", "Mensual"),
+            ("biweekly", "Quincenal"),
+        ],
+        string="Período de Pago (EC)",
+        default="monthly",
+    )
+    l10n_ec_fondos_reserva_mode = fields.Selection(
+        [
+            ("monthly", "Pago Mensual (vía IESS)"),
+            ("accumulated", "Acumulado (pago directo)"),
+        ],
+        string="Fondos de Reserva (EC)",
+        default="monthly",
+        help="Forma de pago de fondos de reserva después del primer año. "
+             "Semántica idéntica a hr.contract.l10n_ec_accumulate_reserve "
+             "(l10n_ec_hr_payroll): monthly → False (depósito mensual vía "
+             "IESS); accumulated → True (el empleador retiene el 8.33% y lo "
+             "paga en la liquidación).",
+    )
+    l10n_ec_needs_inventory = fields.Boolean(
+        string="Necesita Control de Inventario (EC)",
+        help="Elección registrada por el asistente de configuración.",
+    )
+    l10n_ec_needs_purchases = fields.Boolean(
+        string="Compra a Proveedores con Factura (EC)",
+        help="Elección registrada por el asistente de configuración.",
+    )

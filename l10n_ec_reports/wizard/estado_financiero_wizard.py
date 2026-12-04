@@ -13,6 +13,8 @@ Source: l10n_ec_sri/docs/11_regulatory_knowledge_base/KB_SUPERCIAS.md 3.2.
 All math is in report_lib (pure python).
 """
 
+from datetime import timedelta
+
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
@@ -71,7 +73,13 @@ class L10nEcFinancialsWizard(models.TransientModel):
 
         # Cumulative balances (as of a date) for the balance sheet
         close_trial = self._trial(company, date_to=self.date_to)
-        open_trial = self._trial(company, date_to=self.date_from)
+        # opening balances: everything posted UP TO the day before date_from
+        # (the trial is cumulative and date_to is inclusive) - otherwise the
+        # first day of the period is counted both in the opening balance and
+        # in the period movements
+        open_trial = self._trial(
+            company, date_to=self.date_from - timedelta(days=1)
+        )
         period_er = self._net_income_period()
 
         if self.statement == "balance":

@@ -1,103 +1,162 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, api
 
+# ============================================================================
+# SRI IVA RETENTION BUCKETS (Res. NAC-DGERCGC20-00000061, RO 473, 29-sep-2020;
+# reformas NAC-DGERCGC21-00000037 y NAC-DGERCGC23-00000026)
+# ----------------------------------------------------------------------------
+# La retención del IVA se determina por la CLASE DE AGENTE DE RETENCIÓN y la
+# naturaleza de la operación (tipo de documento / objeto), NO por ningún
+# dígito del RUC. La tabla de códigos (retention_codes_2026.xml) es la fuente
+# única de porcentajes:
+#
+#   * Retención absoluta del 100% (F104 casillero 731):
+#     - Honorarios profesionales y servicios donde predomina el intelecto
+#       relacionados con título profesional (liquidación de compra de estos).
+#     - Liquidaciones de compra (nivel cultural o rusticidad).
+#     - Importación de servicios.
+#     - Combustibles.
+#     - Arrendamiento cuando el prestador NO está obligado a llevar
+#       contabilidad.
+#     - Exportador habitual de bienes (100% a su favor, se usa el casillero
+#       731 por convención del sistema).
+#   * Entre contribuyentes especiales (agente C.E. que compra a un proveedor
+#     C.E.): 10% bienes (casillero 721) / 20% servicios y consultoría
+#     (casillero 723).
+#   * Contratos de construcción: 30% (casillero 725).
+#   * Escala general: 30% bienes (725) / 70% servicios y consultoría (729);
+#     50% (727) solo para los casos expresamente previstos por norma.
+#
+# Documentación de referencia: Formulario 104 casilleros 721/723/725/727/729/731.
+# ============================================================================
+
+IVA_BUCKET_100_KEYS = {
+    "honorarios",
+    "liquidacion_compra",
+    "importacion_servicios",
+    "combustibles",
+}
+IVA_CASILLERO = {10: "721", 20: "723", 30: "725", 50: "727", 70: "729", 100: "731"}
+
+
+def iva_retention_bucket(partner, invoice, doc_type, seller):
+    """
+    Pure function mirroring mcp_server/rules.py:iva_retention_bucket
+    (single source of legal truth; the MCP server keeps its own copy and
+    both MUST produce identical percentages).
+
+    Returns (percent, casillero). NO RUC-digit rules.
+    """
+    # Exportador habitual de bienes: Art. 11 de la norma de retención del IVA
+    # (100% a favor del exportador).
+    if getattr(partner, "l10n_ec_taxpayer_type", None) == "exporter":
+        return 100, IVA_CASILLERO[100]
+    # Retención absoluta (100%) por tipo de operación.
+    if doc_type in IVA_BUCKET_100_KEYS:
+        return 100, IVA_CASILLERO[100]
+    # Arrendamiento: 100% si el arrendador no está obligado a llevar
+    # contabilidad; 70% si lo está (servicios).
+    if doc_type == "arrendamiento":
+        obligated = getattr(invoice, "l10n_ec_seller_obligated_accounting", None)
+        if obligated is None and seller is not None:
+            obligated = getattr(seller, "l10n_ec_obligated_accounting", False)
+        return (70, IVA_CASILLERO[70]) if obligated else (100, IVA_CASILLERO[100])
+    # Contribuyente especial (agente) comprando a contribuyente especial.
+    if (
+        getattr(partner, "l10n_ec_taxpayer_type", None) == "special"
+        and getattr(seller, "l10n_ec_taxpayer_type", None) == "special"
+    ):
+        return (10, IVA_CASILLERO[10]) if doc_type == "bienes" else (
+            20,
+            IVA_CASILLERO[20],
+        )
+    # Construcción: 30% siempre.
+    if doc_type == "construccion":
+        return 30, IVA_CASILLERO[30]
+    # Escala general: 30% bienes / 70% servicios.
+    return (30, IVA_CASILLERO[30]) if doc_type == "bienes" else (
+        70,
+        IVA_CASILLERO[70],
+    )
+
 
 class L10nEcRetentionTariff(models.Model):
-    """
-    SRI Withholding Tariff Table.
-
-    Maps (tax type, RUC 4th digit, product/activity nature) to the SRI
-    withholding code + rate that must be applied automatically when a
-    purchase invoice is confirmed (agents of retention: Código Tributario
-    art. 29; withholding obligations: LRTI art. 50 - agents of retention
-    must withhold on purchases of goods/services).
-
-    Lookup order for a given (tax_type, activity):
-      1. Row whose ``ruc_digit`` matches the 4th digit of the partner RUC.
-      2. Row with ``ruc_digit = 'any'`` (default table shipped as data).
-
-    The table is data-driven (legal constants), not hardcoded in Python.
-    """
-
     _name = "l10n_ec.retention.tariff"
-    _description = "SRI Withholding Tariff (RUC 4th digit / activity)"
+    _description = "SRI Withholding Tariff (per document type / agent class)"
     _order = "sequence, id"
 
-    tax_type = fields.Selection(
-        [
-            ("renta", "Impuesto a la Renta (Table 19)"),
-            ("iva", "IVA (Table 21)"),
-            ("isd", "ISD"),
-        ],
-        string="Tax Type",
-        required=True,
-        index=True,
-    )
-    ruc_digit = fields.Selection(
-        [("any", "All (default)")]
-        + [(str(d), str(d)) for d in range(10)],
-        string="RUC 4th Digit",
-        required=True,
-        default="any",
-        help="4th digit of the withholding subject's RUC. Rows with a "
-             "specific digit take precedence over the 'any' row.",
-    )
-    activity = fields.Selection(
-        [
-            ("goods", "Bienes (goods)"),
-            ("services", "Servicios (services)"),
-            ("professional", "Honorarios profesionales"),
-            ("transport", "Transporte"),
-            ("liquidacion", "Liquidación de compra"),
-        ],
-        string="Activity / Nature",
-        required=True,
-        default="goods",
-    )
     sequence = fields.Integer(default=10)
-    withholding_tax_id = fields.Many2one(
-        "l10n_ec.withholding.tax",
-        string="Withholding Code",
+    doc_type = fields.Selection(
+        [
+            ("bienes", "Bienes (transferencia de bienes muebles)"),
+            ("servicios", "Servicios / consultoría"),
+            ("honorarios", "Honorarios profesionales"),
+            ("arrendamiento", "Arrendamiento de bienes inmuebles"),
+            ("liquidacion_compra", "Liquidación de compra"),
+            ("importacion_servicios", "Importación de servicios"),
+            ("construccion", "Contratos de construcción"),
+            ("combustibles", "Combustibles"),
+            ("financieros", "Rendimientos financieros"),
+            ("seguros", "Seguros y reaseguros"),
+            ("transporte", "Transporte"),
+            ("dividendos", "Dividendos (LRTI art. 39.2)"),
+            ("no_residente", "Pagos al exterior (no residentes)"),
+            ("isd", "Salida de divisas (ISD)"),
+        ],
         required=True,
-        ondelete="restrict",
     )
-    rate = fields.Float(
-        related="withholding_tax_id.percentage",
-        string="Rate %",
-        store=True,
+    # Campo informativo: el agente de retención es el SUJETO OBLIGADO a retener
+    # (Res. NAC-DGERCGC20-00000013, art. 4). La retención aplica cuando el
+    # agente paga/emite el comprobante; el proveedor es el sujeto pasivo.
+    # NO se usa ningún dígito del RUC para determinar la retención: el SRI
+    # clasifica a los contribuyentes por condición registral (RIMPE,
+    # contribuyente especial, exportador habitual, régimen general, RISE),
+    # no por el cuarto dígito del RUC.
+    partner_class = fields.Selection(
+        [
+            ("general", "Régimen general / RIMPE Emprendedor"),
+            ("special", "Contribuyente especial"),
+            ("exporter", "Exportador habitual de bienes"),
+            ("nonprofit", "Entidades sin fines de lucro / sector público"),
+            ("small", "RIMPE Negocio Popular (exento, código 332)"),
+        ],
+        default="general",
+        required=True,
     )
 
-    _sql_constraints = [
-        (
-            "tariff_uniq",
-            "unique(tax_type, ruc_digit, activity)",
-            "A tariff row already exists for this tax type / RUC digit / activity!",
-        ),
-    ]
-
-    @api.model
-    def get_ruc_4th_digit(self, partner):
-        """Return the 4th digit of the partner RUC, or False."""
-        vat = (partner and partner.vat or "").strip()
-        if len(vat) >= 4 and vat[3].isdigit():
-            return vat[3]
-        return False
-
-    @api.model
-    def resolve(self, tax_type, activity, partner):
+    # ------------------------------------------------------------------
+    # Determinación de la retención (art. 4, Res. NAC-DGERCGC20-00000013
+    # para renta; Res. NAC-DGERCGC20-00000061 para IVA)
+    # ------------------------------------------------------------------
+    def _get_iva_retention_pct(self, doc_type, taxpayer_type, obligated):
         """
-        Resolve the withholding code for a purchase line.
-
-        :param tax_type: 'renta' or 'iva'
-        :param activity: 'goods', 'services', 'professional', ...
-        :param partner: vendor being withheld
-        :return: l10n_ec.withholding.tax recordset (empty if no tariff)
+        Devuelve (porcentaje, casillero F104) de retención de IVA según la
+        clase de agente/documento. Idéntico a mcp_server/rules.py:
+        iva_retention_bucket (espejo verificado por tests).
         """
-        base_domain = [("tax_type", "=", tax_type), ("activity", "=", activity)]
-        digit = self.get_ruc_4th_digit(partner)
-        row = self.browse()
-        if digit:
-            row = self.search(base_domain + [("ruc_digit", "=", digit)], limit=1)
-        if not row:
-            row = self.search(base_domain + [("ruc_digit", "=", "any")], limit=1)
-        return row.withholding_tax_id
+        if taxpayer_type == "exporter":
+            return 100, IVA_CASILLERO[100]
+        if doc_type in IVA_BUCKET_100_KEYS:
+            return 100, IVA_CASILLERO[100]
+        if doc_type == "arrendamiento":
+            return (70, IVA_CASILLERO[70]) if obligated else (100, IVA_CASILLERO[100])
+        if taxpayer_type == "special":
+            # Agente contribuyente especial: 10% bienes / 20% servicios
+            # (casilleros 721/723).
+            return (10, IVA_CASILLERO[10]) if doc_type == "bienes" else (
+                20,
+                IVA_CASILLERO[20],
+            )
+        if doc_type == "construccion":
+            return 30, IVA_CASILLERO[30]
+        return (30, IVA_CASILLERO[30]) if doc_type == "bienes" else (
+            70,
+            IVA_CASILLERO[70],
+        )
+
+    def get_ruc_4th_digit(self):
+        """DEPRECADO: el SRI no usa el cuarto dígito del RUC para la retención."""
+        return None
+
+    def get_iva_retention_pct(self, doc_type, taxpayer_type, obligated):
+        return self._get_iva_retention_pct(doc_type, taxpayer_type, obligated)

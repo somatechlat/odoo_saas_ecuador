@@ -35,6 +35,7 @@
          Section-based body: 101 / 102 / 104 / 107
          ================================================================== -->
     <template id="report_form_sections_body">
+        <t t-set="data" t-value="o.get_form_data()"/>
         <div class="page">
             <t t-call="l10n_ec_reports.report_form_header"/>
 
@@ -143,8 +144,8 @@
             <div t-if="data.get('unconfigured')" class="alert alert-warning">
                 <strong>Caps no configurados:</strong>
                 <span t-esc="', '.join(data['unconfigured'])"/>. Configure los parmetros
-                <code>l10n_ec.gastos_personales.cap.&lt;categoria&gt;_smmlv</code>
-                para limitar la deduccion de estas categorias (SBU:
+                <code>l10n_ec.gastos_personales.cap.&lt;categoria&gt;_sbu</code>
+                (veces SBU) para limitar la deduccion de estas categorias (SBU:
                 <span t-esc="o.fmt_cell(data.get('sbu'))"/>).
             </div>
 

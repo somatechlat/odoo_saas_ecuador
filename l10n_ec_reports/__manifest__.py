@@ -55,6 +55,7 @@ SUPERCIAS SCVS-INC-DNCDN-2019-0010
         "report/form_templates.xml",
         "report/libro_templates.xml",
         "report/estados_financieros_templates.xml",
+        "report/socios_actas_templates.xml",
         "report/reports.xml",
         "wizard/l10n_ec_ats_wizard_views.xml",
         "wizard/libro_wizard_views.xml",

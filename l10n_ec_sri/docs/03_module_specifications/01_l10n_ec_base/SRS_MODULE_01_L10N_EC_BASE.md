@@ -104,31 +104,98 @@ None (this module has no external API calls).
 
 #### 4.1.1 Chart of Accounts Template (F-BASE-001)
 **REQ-F-001.1**: The system SHALL define an `account.chart.template` record with:
-- `name` = "Ecuador - Plan de Cuentas NEC"
-- `code_digits` = 9
+- `name` = "Ecuador - NEC 2026"
+- `code_digits` = 6
 - `currency_id` = USD
 
-**REQ-F-001.2**: The system SHALL provide `account.account.template` records for ALL accounts defined in the Superintendencia de Compañías standard chart. Minimum 300 accounts.
+> **Note (audited 2026-12-04):** `code_digits` is a zero-**padding** width for
+> codes shorter than it (`chart_template._load` normalizes
+> `f"{code:0<{code_digits}}"`) and the width used when generating utility
+> accounts from prefixes (suspense, outstanding receipts/payments, transfer).
+> Every dotted NEC code in the plan is ≥ 7 characters, so no code is altered
+> by the normalization; the value only sizes the generated utility accounts.
+> The previously specified value (9) never matched the implementation.
 
-**REQ-F-001.3**: The system SHALL auto-assign `account_type` based on account code prefix:
-| Prefix | Account Type |
+**REQ-F-001.2**: The system SHALL provide `account.account` records for the
+implemented NEC chart in `l10n_ec_base/models/template_ec.py`: **104
+accounts across classes 1–6** (Activo 35, Pasivo 19, Patrimonio 7, Ingresos
+10, Gastos 31, Costos 2), plus the Odoo utility accounts generated at load
+time.
+
+> **Note (audited 2026-12-04 — former "Minimum 300 accounts" claim):** the
+> Superintendencia de Compañías does publish a standard chart (catálogo) whose
+> class structure was verified against SUPERCIAS/NEC sources (see §4.1.1.1),
+> but no authoritative machine-readable account-level catalog (300+ codes) is
+> available to this project. Transcribing 200+ accounts without an
+> authoritative source would be fabricated data, so the requirement is restated
+> to describe exactly what is implemented. Expanding classes 5–6 to the full
+> SUPERCIAS catalog is tracked as external-dependent work (obtain the official
+> catalog annex) and is explicitly **not** claimed here.
+
+##### 4.1.1.1 NEC class convention — verification & decision (audited 2026-12-04)
+
+Verified convention of the NEC / SUPERCIAS standard chart (SUPERCIAS
+"Catálogo de Cuentas" class structure, corroborated by public NEC guides):
+
+| Class | SUPERCIAS / NEC convention |
 |:---|:---|
-| 101 | `asset_current` |
-| 102 | `asset_non_current` |
-| 201 | `liability_current` |
-| 202 | `liability_non_current` |
-| 3 | `equity` |
-| 4 | `income` |
-| 5 | `expense` |
+| 1 | Activo |
+| 2 | Pasivo |
+| 3 | Patrimonio neto (incl. 306 Resultados acumulados, 307 Resultados del ejercicio) |
+| 4 | Ingresos |
+| 5 | Costos y gastos (5.01 Costo de ventas y producción, 5.02 Gastos) |
+| 6 y 7 | Subtotales del resultado (60 Ganancia antes de participación e impuestos, 63 Impuesto a la renta, 79 Ganancia neta) |
+
+This module's implemented convention (pinned by the acceptance suite
+`tests/unit/test_nec_chart_static.py`, which is read-only for this work):
+
+| Class | Implemented |
+|:---|:---|
+| 5 | Gastos (administración, personal, ventas, financieros) |
+| 6 | Costos de ventas y producción (6.01.01.01 Costo de Ventas, 6.01.01.02 Costo de Producción) |
+
+**Decision (documented deviation):** the implemented 5/6 split (gastos vs
+costos de venta) does **not** match the SUPERCIAS grouping (class 5 = costos
+y gastos; classes 6–7 = result subtotals). The implementation is kept as-is
+because the read-only acceptance test requires account `6.01.01.01`
+"Costo de Ventas" and reserves the class-6 codes; renumbering would break the
+frozen suite. Consequences and follow-ups:
+
+- `l10n_ec_reports/report_lib.py` groups accounts by first digit
+  (`GROUP_LABELS` has no `"6"` entry): class-6 accounts fall back to
+  `account_type` and are reported inside the "COSTOS Y GASTOS" bucket. The
+  reports owner should add a `"6"` group label ("COSTOS DE VENTAS Y
+  PRODUCCIÓN") so the trial balance separates them (change request — out of
+  scope for this module's owner).
+- Results accumulated / of the exercise live in class 3 (3.01.03.01
+  "Utilidad de Ejercicios Anteriores" — the single `equity_unaffected`
+  account — and 3.01.04.x), consistent with SUPERCIAS classes 306/307.
+
+**REQ-F-001.3**: The system SHALL assign `account_type` **explicitly per
+account** in `template_ec._get_ec_account_account` (the NEC code prefix is
+not mechanically mapped to `account_type`; e.g. 1.01.01.01 Caja →
+`asset_cash`, 5.01.01.14 Depreciación → `expense_depreciation`,
+3.01.03.01 → `equity_unaffected`). The historical prefix table
+(101 → `asset_current`, …) described the removed CSV-based loader and no
+longer applies.
 
 #### 4.1.2 Tax Template Provisioning (F-BASE-002)
-**REQ-F-002.1**: The system SHALL define `account.tax.group` records:
-| ID | Name | Sequence |
+**REQ-F-002.1**: The system SHALL define `account.tax.group` records **inside
+the chart template** (`template_ec._get_ec_account_tax_group`; groups defined
+in XML data are wiped when the chart loads — audited 2026-12-04, the former
+`l10n_ec_sri/data/account.tax.group.csv` rows were duplicates and are now
+removed):
+| Key (template) | Name | Sequence |
 |:---|:---|:---|
-| `tax_group_iva` | IVA | 10 |
-| `tax_group_ice` | ICE | 20 |
-| `tax_group_ret_renta` | Ret. Renta | 30 |
-| `tax_group_ret_iva` | Ret. IVA | 40 |
+| `tax_group_iva` | IVA 15% | 10 |
+| `tax_group_iva_0` | IVA 0% | 11 |
+| `tax_group_iva_exempt` | Exento de IVA | 12 |
+| `tax_group_iva_5` | IVA 5% (Construcción) | 13 |
+| `tax_group_no_iva` | No Objeto de IVA | 14 |
+| `tax_group_ret_ir` | Retención Fuente IR | 20 |
+| `tax_group_ret_iva` | Retención IVA | 21 |
+| `tax_group_ice` | ICE | 30 |
+| `tax_group_isd` | ISD | 40 |
 
 **REQ-F-002.2**: The system SHALL define `account.tax.template` records for:
 - IVA 15% (Sale/Purchase)

@@ -1,3 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_l10n_ec_payslip,l10n_ec.payslip,model_l10n_ec_payslip,base.group_user,1,1,1,1
 access_l10n_ec_liquidacion_wizard,l10n_ec.termination.wizard,model_l10n_ec_termination_wizard,base.group_user,1,1,1,1
+access_l10n_ec_holiday_read,l10n_ec.holiday,model_l10n_ec_holiday,base.group_user,1,0,0,0
+access_l10n_ec_holiday_manager,l10n_ec.holiday,model_l10n_ec_holiday,hr.group_hr_user,1,1,1,1

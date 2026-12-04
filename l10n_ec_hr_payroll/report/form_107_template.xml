@@ -1,76 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
+        <!--
+            M2(b): Form 107 / RDEP — annual employer-side summary per
+            employee, aggregated from the REAL payslips of the fiscal year
+            (l10n_ec.payslip.get_rdep_data). The official SRI Form 107 is
+            produced by the l10n_ec_reports wizard (report_lib.form107_calculate,
+            action l10n_ec_reports.action_report_form_107); this report does
+            not duplicate that calculation.
+        -->
         <template id="report_form_107">
             <t t-call="web.html_container">
                 <t t-call="web.external_layout">
-                    <div class="page">
-                        <h2>FORMULARIO 107 - RDEP (Draft)</h2>
-                        <p><strong>Employee:</strong> <span t-esc="o.employee_id.name"/></p>
-                        <p><strong>Year:</strong> <span t-esc="year"/></p>
+                    <t t-foreach="docs.get_rdep_data()" t-as="row">
+                        <div class="page">
+                            <h2>FORMULARIO 107 / RDEP — Resumen anual por empleado</h2>
+                            <p>
+                                <strong>Empleado:</strong>
+                                <span t-esc="row['employee'].name"/>
+                                <t t-if="row['employee'].identification_id">
+                                    — CI <span t-esc="row['employee'].identification_id"/>
+                                </t>
+                            </p>
+                            <p>
+                                <strong>Ejercicio fiscal:</strong>
+                                <span t-esc="row['year']"/>
+                                — planillas consideradas:
+                                <span t-esc="row['payslips']"/>
+                            </p>
 
-                        <table class="table table-sm table-bordered">
-                            <thead>
-                                <tr>
-                                    <th>Concept</th>
-                                    <th>Casillero</th>
-                                    <th class="text-right">Amount</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>Sueldos y Salarios</td>
-                                    <td>301</td>
-                                    <td class="text-right"><span t-esc="o.wage * 12" t-options='{"widget": "monetary", "display_currency": o.env.company.currency_id}'/></td>
-                                </tr>
-                                <tr>
-                                    <td>Horas Extras y Suplementarias</td>
-                                    <td>303</td>
-                                    <td class="text-right"><span t-esc="(o.overtime_hours + o.supplementary_hours) * 12" t-options='{"widget": "monetary", "display_currency": o.env.company.currency_id}'/></td>
-                                </tr>
-                                <tr>
-                                    <td>Décimo Tercero</td>
-                                    <td>311</td>
-                                    <td class="text-right"><span t-esc="o.thirteenth * 12" t-options='{"widget": "monetary", "display_currency": o.env.company.currency_id}'/></td>
-                                </tr>
-                                <tr>
-                                    <td>Décimo Cuarto</td>
-                                    <td>313</td>
-                                    <td class="text-right"><span t-esc="o.fourteenth * 12" t-options='{"widget": "monetary", "display_currency": o.env.company.currency_id}'/></td>
-                                </tr>
-                                <tr>
-                                    <td>Fondos Reserva</td>
-                                    <td>315</td>
-                                    <td class="text-right"><span t-esc="o.reserve_funds * 12" t-options='{"widget": "monetary", "display_currency": o.env.company.currency_id}'/></td>
-                                </tr>
-                                <tr>
-                                    <td><strong>Total Ingresos</strong></td>
-                                    <td>349</td>
-                                    <td class="text-right"><strong><span t-esc="o.total_income * 12" t-options='{"widget": "monetary", "display_currency": o.env.company.currency_id}'/></strong></td>
-                                </tr>
-                                <tr>
-                                    <td>Aporte Personal IESS</td>
-                                    <td>351</td>
-                                    <td class="text-right"><span t-esc="o.iess_personal * 12" t-options='{"widget": "monetary", "display_currency": o.env.company.currency_id}'/></td>
-                                </tr>
-                                 <tr>
-                                    <td>Impuesto Renta Asumido</td>
-                                    <td>381</td>
-                                    <td class="text-right"><span t-esc="o.income_tax * 12" t-options='{"widget": "monetary", "display_currency": o.env.company.currency_id}'/></td>
-                                </tr>
-                            </tbody>
-                        </table>
+                            <table class="table table-sm table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Concepto</th>
+                                        <th>Casillero</th>
+                                        <th class="text-end">Valor (USD)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Sueldos y salarios</td>
+                                        <td>301</td>
+                                        <td class="text-end"><span t-esc="row['casillero_301']" t-options='{"widget": "monetary", "display_currency": docs.env.company.currency_id}'/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Horas suplementarias, extraordinarias y nocturnas</td>
+                                        <td>303</td>
+                                        <td class="text-end"><span t-esc="row['casillero_303']" t-options='{"widget": "monetary", "display_currency": docs.env.company.currency_id}'/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Décimo tercero</td>
+                                        <td>311</td>
+                                        <td class="text-end"><span t-esc="row['casillero_311']" t-options='{"widget": "monetary", "display_currency": docs.env.company.currency_id}'/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Décimo cuarto</td>
+                                        <td>313</td>
+                                        <td class="text-end"><span t-esc="row['casillero_313']" t-options='{"widget": "monetary", "display_currency": docs.env.company.currency_id}'/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Fondos de reserva</td>
+                                        <td>315</td>
+                                        <td class="text-end"><span t-esc="row['casillero_315']" t-options='{"widget": "monetary", "display_currency": docs.env.company.currency_id}'/></td>
+                                    </tr>
+                                    <tr class="fw-bold">
+                                        <td>Total ingresos percibidos</td>
+                                        <td>349</td>
+                                        <td class="text-end"><strong><span t-esc="row['casillero_349']" t-options='{"widget": "monetary", "display_currency": docs.env.company.currency_id}'/></strong></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Aporte personal IESS</td>
+                                        <td>351</td>
+                                        <td class="text-end"><span t-esc="row['casillero_351']" t-options='{"widget": "monetary", "display_currency": docs.env.company.currency_id}'/></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Impuesto a la renta retenido en la fuente</td>
+                                        <td>381</td>
+                                        <td class="text-end"><span t-esc="row['casillero_381']" t-options='{"widget": "monetary", "display_currency": docs.env.company.currency_id}'/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
 
-                        <p class="text-muted">
-                            <em>Note: This draft assumes annualized figures based on current payslip. Final F107 must aggregate actual historical payslips.</em>
-                        </p>
-                    </div>
+                            <p class="text-muted" style="font-size: 10px;">
+                                Valores agregados de las planillas reales del
+                                ejercicio (sin proyecciones ×12). El
+                                formulario 107 oficial del SRI se genera desde
+                                el asistente de l10n_ec_reports (Form 107
+                                wizard); este documento es el resumen del
+                                empleador.
+                            </p>
+                        </div>
+                    </t>
                 </t>
             </t>
         </template>
 
         <record id="action_report_form_107" model="ir.actions.report">
-            <field name="name">Form 107 (Draft)</field>
+            <field name="name">Formulario 107 / RDEP (resumen anual)</field>
             <field name="model">l10n_ec.payslip</field>
             <field name="report_type">qweb-pdf</field>
             <field name="report_name">l10n_ec_hr_payroll.report_form_107</field>

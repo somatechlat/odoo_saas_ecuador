@@ -10,22 +10,30 @@
     "category": "Manufacturing/Quality",
     "summary": "Control de calidad para Ecuador - Ley Calidad Art. 31-40, ARCSA Res. 067",
     "description": """
-Ecuador Quality Control Module (Community Alternative)
-=======================================================
+Ecuador Quality Control Module
+==============================
 
-Provides quality control functionality required by Ecuador law:
+Control de calidad conforme a la normativa ecuatoriana:
 
 * Ley del Sistema Ecuatoriano de Calidad Art. 31-40
 * ARCSA Resolución 067 - BPM obligatorio
-* NTE INEN ISO 9001 compliance tracking
-* NTE INEN ISO 22000 food safety
+* NTE INEN ISO 9001 / ISO 22000
 
-Features:
-- Quality control points on manufacturing
-- Quality alerts and notifications
-- Quality check templates
-- BPM compliance tracking
-- Certificate management
+Funcionalidad incluida:
+
+* **Puntos de control de calidad** (l10n_ec.quality.point): definen los
+  productos/categorías y tipos de operación sobre los que aplican, el tipo
+  de control (visual, medición, muestra, BPM, certificado) y los rangos
+  mínimo/máximo de medición. El campo "Disparador" (recepción, entrega,
+  inicio/fin de producción) es **declarativo**: documenta dónde debe
+  ejecutarse el control. Este módulo no crea controles automáticos al
+  confirmar transferencias u órdenes de producción; los controles se
+  registran manualmente.
+* **Controles de calidad** (l10n_ec.quality.check): referencia automática
+  por secuencia (IC/&lt;año&gt;/…), estados aprobado/rechazado con motivo de
+  rechazo obligatorio, auto-rechazo cuando la medición queda fuera del
+  rango mínimo/máximo del punto de control, verificación BPM y norma INEN
+  aplicable, y trazabilidad mediante chatter.
     """,
     "author": "Somatech.dev",
     "website": "https://github.com/somatechlat/odoo_saas_ecuador",
@@ -33,6 +41,7 @@ Features:
     "depends": ["mrp", "stock", "mail"],
     "data": [
         "security/ir.model.access.csv",
+        "data/quality_sequence.xml",
         "views/quality_views.xml",
     ],
     "installable": True,

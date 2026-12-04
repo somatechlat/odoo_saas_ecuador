@@ -1,1 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_l10n_ec_payslip_portal,l10n_ec.payslip portal,l10n_ec_hr_payroll.model_l10n_ec_payslip,base.group_portal,1,0,0,0
+access_l10n_ec_loan_portal,l10n_ec.loan portal,l10n_ec_loans.model_l10n_ec_loan,base.group_portal,1,0,0,0
+access_l10n_ec_loan_line_portal,l10n_ec.loan.line portal,l10n_ec_loans.model_l10n_ec_loan_line,base.group_portal,1,0,0,0

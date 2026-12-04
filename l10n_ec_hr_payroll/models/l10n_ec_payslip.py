@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import logging
 import re
+from datetime import date
 
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError, UserError
@@ -35,6 +36,20 @@ class L10nEcPayslip(models.Model):
     overtime_hours = fields.Float("Suplementary (50%) Hours")
     supplementary_hours = fields.Float("Extraordinary (100%) Hours")
     night_hours = fields.Float("Night (25%) Hours")
+    overtime_from_attendance = fields.Boolean(
+        "Overtime from Attendance",
+        default=True,
+        help="Compute the overtime hour fields automatically from "
+        "hr.attendance records (period create and the explicit action). "
+        "Uncheck for fully manual overtime entry.",
+    )
+    overtime_manual = fields.Boolean(
+        "Manual Overtime Override",
+        readonly=True,
+        copy=False,
+        help="Set automatically when the overtime hour fields are edited "
+        "manually; the attendance engine never overwrites them afterwards.",
+    )
     commission = fields.Float("Commissions")
     bonus = fields.Float("Bonuses")
 
@@ -45,7 +60,15 @@ class L10nEcPayslip(models.Model):
     iess_personal = fields.Float(
         "IESS Personal (9.45%)", compute="_compute_iess", store=True
     )
-    income_tax = fields.Float("Impuesto Renta", default=0.0)
+    income_tax = fields.Float(
+        "Impuesto Renta",
+        compute="_compute_income_tax",
+        store=True,
+        readonly=False,
+        help="Cumulative YTD-based withholding (Res. NAC-DGERCGC25-00000043): "
+        "the annual projection is rebuilt from what has been perceived "
+        "year-to-date, not a flat monthly×12 every month.",
+    )
     advances = fields.Float("Salary Advances")
     pension_alimenticia = fields.Float(
         "Pensión Alimenticia",
@@ -56,11 +79,13 @@ class L10nEcPayslip(models.Model):
 
     # Employer Costs / IESS breakdown
     iess_contribution_base = fields.Float(
-        "IESS Contribution Base (techo 25×SBU)",
+        "IESS Contribution Base",
         compute="_compute_iess",
         store=True,
-        help="min(Total Income, 25 × SBU). The ceiling caps the contribution "
-        "base, never the salary itself.",
+        help="Full remuneration of the period (LSS art. 11: the materia de "
+        "aportación is the worker's total remuneration — Ecuadorian law has "
+        "NO contribution ceiling; the former 25×SBU cap was a fabricated "
+        "parameter removed in the 2026-12 legal convergence review).",
     )
     iess_employer = fields.Float(
         "IESS Patronal (11.15%)", compute="_compute_iess", store=True
@@ -82,7 +107,7 @@ class L10nEcPayslip(models.Model):
         "Reserve Funds (IESS)", compute="_compute_benefits", store=True
     )
 
-    net_wage = fields.Float("Net Wage", compute="_compute_totals", store=True)
+    net_wage = fields.Float("Net Wage", compute="_compute_net_wage", store=True)
     total_benefits_cash = fields.Float(
         "Benefits (Cash)", compute="_compute_benefits", store=True
     )
@@ -134,7 +159,12 @@ class L10nEcPayslip(models.Model):
             rec.wage = rec.contract_id.wage if rec.contract_id else 0.0
 
     # ------------------------------------------------------------------
-    # TOTALS / NET
+    # TOTALS / NET / INCOME TAX
+    #
+    # Compute methods are PURE (B1): they only write to their own fields.
+    # The attendance overtime engine, the income tax and the net wage each
+    # live in their own compute — never write to another field inside a
+    # compute (forbidden in Odoo 18 and it breaks batching).
     # ------------------------------------------------------------------
     @api.depends(
         "wage",
@@ -146,11 +176,8 @@ class L10nEcPayslip(models.Model):
     )
     def _compute_totals(self):
         for rec in self:
-            # Superiority Feature: Auto-calculate Overtime from Attendance
-            rec._compute_overtime_from_attendance()
-
             # Recargos from parameters (50 / 100 / 25) applied to the
-            # ordinary hour rate = wage / 240 (KB_MINISTERIO_TRABAJO §6).
+            # ordinary hour rate = wage / 240 (CT art. 55).
             recargos = rec._get_required_param(
                 "l10n_ec.horas_suplementarias_recargo",
                 "l10n_ec.horas_extraordinarias_recargo",
@@ -177,15 +204,20 @@ class L10nEcPayslip(models.Model):
                 + rec.commission
                 + rec.bonus
             )
-            # Income Tax Calculation (SRI 2026 Progressive)
-            rec.income_tax = rec._compute_income_tax_2026(
-                rec.total_income, rec.iess_personal
-            )
 
+    @api.depends(
+        "total_income",
+        "total_benefits_cash",
+        "iess_personal",
+        "income_tax",
+        "pension_alimenticia",
+        "advances",
+    )
+    def _compute_net_wage(self):
+        for rec in self:
             # Mandatory deductions contributed by other modules
             # (l10n_ec_loans adds loan_deduction through getattr).
             optional_deductions = float(getattr(rec, "loan_deduction", 0.0) or 0.0)
-
             rec.net_wage = (
                 (rec.total_income + rec.total_benefits_cash)
                 - rec.iess_personal
@@ -195,132 +227,243 @@ class L10nEcPayslip(models.Model):
                 - optional_deductions
             )
 
-    def _compute_overtime_from_attendance(self):
-        """
-        PacERP Killer: Auto-calculate overtime from Biometric/Kiosk data.
-        Logic:
-        1. Fetch Attendance records within Payslip Period.
-        2. Sum hours worked.
-        3. Compare vs Contract Hours (e.g. 8h/day).
-        4. Split Excess:
-           - Weekdays > 8h -> +50% (Suplementaria)   -> overtime_hours
-           - Weekends       -> +100% (Extraordinaria) -> supplementary_hours
-        """
+    @api.depends(
+        "total_income",
+        "iess_personal",
+        "employee_id",
+        "date_start",
+        "date_end",
+        "contract_id.l10n_ec_projected_expenses",
+    )
+    def _compute_income_tax(self):
+        """Impuesto a la renta — cumulative YTD re-projection (M8)."""
         for rec in self:
-            try:
-                attendances = self.env["hr.attendance"].search(
-                    [
-                        ("employee_id", "=", rec.employee_id.id),
-                        ("check_in", ">=", rec.date_start),
-                        ("check_out", "<=", rec.date_end),
-                    ]
-                )
-            except (KeyError, Exception):
-                continue
+            rec.income_tax = rec._income_tax_withholding()
 
-            total_supp_50 = 0.0
-            total_extra_100 = 0.0
+    def _income_tax_withholding(self):
+        """Cumulative withholding per Res. NAC-DGERCGC25-00000043 (M8).
 
-            for att in attendances:
-                if not att.check_out:
-                    continue
-
-                # Calculate Duration
-                delta = att.check_out - att.check_in
-                hours = delta.total_seconds() / 3600.0
-
-                # Check Day of Week (0=Mon, 6=Sun)
-                # Odoo Datetime is UTC, need conversion to local typically?
-                # For MVP we assume server time matches or is handled.
-                weekday = att.check_in.weekday()
-
-                if weekday >= 5:
-                    # Weekend / holiday -> Extraordinaria (+100%)
-                    total_extra_100 += hours
-                elif hours > 8.0:
-                    # Weekday excess -> Suplementaria (+50%)
-                    total_supp_50 += hours - 8.0
-
-            # Write to fields (recalculated on every totals recompute)
-            rec.overtime_hours = total_supp_50  # +50% suplementaria
-            rec.supplementary_hours = total_extra_100  # +100% extraordinaria
-
-    def _compute_income_tax_2026(self, monthly_income, monthly_iess):
+        The annual projection is rebuilt from what has actually been
+        perceived year-to-date (not a flat monthly×12 every month) and the
+        tax already withheld is discounted — see
+        ``calc.income_tax_withholding_ytd`` for the pure algorithm.
         """
-        Implementation of Resolution NAC-DGERCGC25-00000043.
-        1. Project Annual Income (Income * 12).
-        2. Deduct IESS Personal (Income * 0.0945 * 12).
-        3. Determine Tax Base.
-        4. Calculate Impuesto Causado (Progressive Table).
-        5. Calculate Rebaja Tributaria (Family Loads).
-        6. Result: Annual Tax / 12.
-        """
-        # A. Projection
-        # Note: Decimals and Reserve Funds are EXEMPT from Income Tax.
-        annual_gross = monthly_income * 12.0
-        annual_deductible_iess = monthly_iess * 12.0
-
-        taxable_base = max(0.0, annual_gross - annual_deductible_iess)
-
-        # B. Impuesto Causado
-        # Get tax from l10n_ec.tax.table
-        tax_table = self.env["l10n_ec.tax.table"]
-        annual_caused_tax = tax_table.get_tax_for_base(taxable_base, year=2026)
-
-        # If no tax caused, return 0 early
-        if annual_caused_tax <= 0:
+        self.ensure_one()
+        if not (self.employee_id and self.date_start):
             return 0.0
+        year = self.date_start.year
+        months_elapsed = max(1, min(12, (self.date_end or self.date_start).month))
 
-        # C. Rebaja Tributaria (Tax Credit)
-        # Needs Employee Family Loads and Contract Projected Expenses
+        prior = self.env["l10n_ec.payslip"].sudo().search(
+            [
+                ("employee_id", "=", self.employee_id.id),
+                ("date_start", ">=", date(year, 1, 1)),
+                ("date_start", "<=", date(year, 12, 31)),
+                ("state", "!=", "cancel"),
+                ("id", "not in", self.ids),
+            ]
+        )
+        ytd_gross = sum(p.total_income for p in prior)
+        ytd_iess = sum(p.iess_personal for p in prior)
+        ytd_tax = sum(p.income_tax for p in prior)
+
+        # Rebaja tributaria (LORTI art. 10 / family loads).
         basket_model = self.env["l10n_ec.family.basket"]
-
-        # Get Projected Expenses from Contract
         projected_expenses = 0.0
         if self.contract_id:
             projected_expenses = self.contract_id.l10n_ec_projected_expenses
-
-        # Get Family Loads from Employee
-        loads = 0
-        catastrophic_disease = False
-        if self.employee_id:
-            loads = self.employee_id.l10n_ec_family_loads
-            catastrophic_disease = self.employee_id.l10n_ec_catastrophic_disease
-
+        loads = self.employee_id.l10n_ec_family_loads or 0
+        catastrophic_disease = self.employee_id.l10n_ec_catastrophic_disease
         rebate = basket_model.calculate_rebate(
-            projected_expenses, loads, catastrophic_disease, year=2026
+            projected_expenses, loads, catastrophic_disease, year=year
         )
 
-        # D. Final Tax
-        final_annual_tax = max(0.0, annual_caused_tax - rebate)
-
-        return final_annual_tax / 12.0
+        tax_table = self.env["l10n_ec.tax.table"]
+        return calc.income_tax_withholding_ytd(
+            self.total_income,
+            self.iess_personal,
+            ytd_gross,
+            ytd_iess,
+            ytd_tax,
+            months_elapsed,
+            lambda base: tax_table.get_tax_for_base(base, year=year),
+            rebate,
+        )
 
     # ------------------------------------------------------------------
-    # IESS — KB_IESS_2026 §1-2 / CUMPLIMIENTO §5.3
+    # OVERTIME FROM ATTENDANCE (M7) — runs on create and from the explicit
+    # action, NEVER inside a compute. Manual overrides are preserved and
+    # CT art. 55 caps are enforced at assignment.
+    # ------------------------------------------------------------------
+    def _compute_overtime_from_attendance(self):
+        """Assign overtime hour fields from attendance.
+
+        Classification (CT art. 55):
+        * Sunday or Ecuadorian holiday: every hour is extraordinaria
+          (+100%);
+        * Monday–Saturday: hours beyond the contract's daily schedule are
+          suplementarias (+50%) — ordinary Saturday hours are NOT +100%.
+
+        Skips records with a manual override or with the engine disabled.
+        """
+        for rec in self:
+            if rec.overtime_manual or not rec.overtime_from_attendance:
+                continue
+            by_day = rec._attendance_overtime_by_day()
+            supp = sum(supp for supp, _extra in by_day.values())
+            extra = sum(extra for _supp, extra in by_day.values())
+            error = rec._overtime_buckets_error(by_day)
+            if error:
+                raise ValidationError(error)
+            rec.with_context(l10n_ec_auto_overtime=True).write(
+                {
+                    "overtime_hours": supp,
+                    "supplementary_hours": extra,
+                }
+            )
+
+    def action_compute_overtime_from_attendance(self):
+        """Explicit (re)compute from attendance, overriding manual values."""
+        for rec in self:
+            rec.with_context(l10n_ec_auto_overtime=True).write(
+                {"overtime_manual": False}
+            )
+        self._compute_overtime_from_attendance()
+        return True
+
+    def _attendance_overtime_by_day(self):
+        """Local-date → (suplementarias +50%, extraordinarias +100%).
+
+        Daily schedule hours come from the contract's resource calendar
+        (fallback 8 h/day). The weekday/holiday test uses the attendance
+        converted to the user's timezone (Odoo stores UTC), so a 00:30 UTC
+        check-in is classified with the correct Ecuadorian calendar day.
+        """
+        self.ensure_one()
+        by_day = {}
+        if not (self.employee_id and self.date_start and self.date_end):
+            return by_day
+        schedule_hours = 8.0
+        calendar = getattr(self.contract_id, "resource_calendar_id", None)
+        if calendar and calendar.hours_per_day:
+            schedule_hours = calendar.hours_per_day
+        holidays = self._ec_holiday_dates(self.date_start, self.date_end)
+
+        attendances = self.env["hr.attendance"].search(
+            [
+                ("employee_id", "=", self.employee_id.id),
+                ("check_in", ">=", self.date_start),
+                ("check_out", "<=", self.date_end),
+            ]
+        )
+        # Aggregate total hours per LOCAL calendar day first (split shifts
+        # must not dodge the daily schedule), then classify the day.
+        day_hours = {}
+        day_is_extraordinary = {}
+        for att in attendances:
+            if not att.check_in or not att.check_out:
+                continue
+            local_in = fields.Datetime.context_timestamp(att, att.check_in)
+            day = local_in.date()
+            hours = (att.check_out - att.check_in).total_seconds() / 3600.0
+            if hours <= 0:
+                continue
+            day_hours[day] = day_hours.get(day, 0.0) + hours
+            day_is_extraordinary[day] = (
+                day.weekday() == 6 or day in holidays
+            )
+
+        by_day = {}
+        for day, hours in day_hours.items():
+            if day_is_extraordinary[day]:
+                by_day[day] = (0.0, hours)
+            else:
+                by_day[day] = (max(0.0, hours - schedule_hours), 0.0)
+        return by_day
+
+    def _ec_holiday_dates(self, date_from, date_to):
+        """Ecuadorian national holidays within [date_from, date_to].
+
+        Source of truth: ``l10n_ec.holiday`` records
+        (data/l10n_ec_holiday_data.xml — official national calendar).
+        Years without records fall back to the pure Easter-based
+        computation in ``calc.ec_holidays``.
+        """
+        self.ensure_one()
+        Holiday = self.env["l10n_ec.holiday"]
+        holidays = set()
+        for year in range(date_from.year, date_to.year + 1):
+            year_records = Holiday.search(
+                [
+                    ("date", ">=", date(year, 1, 1)),
+                    ("date", "<=", date(year, 12, 31)),
+                ]
+            )
+            if year_records:
+                holidays.update(rec.date for rec in year_records)
+            else:
+                holidays.update(calc.ec_holidays(year))
+        return {d for d in holidays if date_from <= d <= date_to}
+
+    def _overtime_buckets_error(self, by_day):
+        """CT art. 55 caps over the per-day split: 4 h/24h day, 12 h/week."""
+        self.ensure_one()
+        params = self._get_required_param(
+            "l10n_ec.horas_max_dia", "l10n_ec.horas_max_semana"
+        )
+        max_day = params["l10n_ec.horas_max_dia"]
+        max_week = params["l10n_ec.horas_max_semana"]
+
+        weekly = {}
+        violations = []
+        for day, (supp, extra) in sorted(by_day.items()):
+            total = supp + extra
+            if total <= 0:
+                continue
+            day_error = calc.check_daily_overtime(
+                total, max_day, day.strftime("%d/%m/%Y")
+            )
+            if day_error:
+                violations.append(day_error)
+            iso = day.isocalendar()
+            weekly[(iso[0], iso[1])] = weekly.get((iso[0], iso[1]), 0.0) + total
+        for (iso_year, iso_week), total in sorted(weekly.items()):
+            week_error = calc.check_weekly_overtime(
+                total, max_week, "Semana ISO %d/%02d" % (iso_year, iso_week)
+            )
+            if week_error:
+                violations.append(week_error)
+        if not violations:
+            return None
+        return (
+            "LÍMITE LEGAL DE HORAS EXTRAS EXCEDIDO "
+            "(art. 55 Código del Trabajo)\n\n" + "\n\n".join(violations)
+        )
+
+    # ------------------------------------------------------------------
+    # IESS — LSS art. 11 / CUMPLIMIENTO §5.3
     #   personal 9.45% | patronal 11.15% + SECAP 0.5% + IECE 0.5% = 12.15%
-    #   techo = 25 × SBU ($12,050 for SBU $482) applied to the BASE
+    #   base = FULL remuneration (no ceiling exists in Ecuadorian law — the
+    #   former 25×SBU cap was fabricated and removed in the 2026-12 legal
+    #   convergence review)
     # ------------------------------------------------------------------
     @api.depends("total_income")
     def _compute_iess(self):
-        """Compute every IESS contribution on the capped contribution base."""
+        """Compute every IESS contribution on the full remuneration.
+
+        All rates (9.45/11.15/0.5/0.5) are read from ir.config_parameter —
+        nothing is hardcoded.
+        """
         params = self._get_required_param(
             "l10n_ec.iess_aporte_personal",
             "l10n_ec.iess_aporte_patronal",
             "l10n_ec.iess_secap",
             "l10n_ec.iess_iece",
-            "l10n_ec.sbu",
-            "l10n_ec.iess_ceiling_sbu_multiplicador",
-        )
-        ceiling = calc.iess_ceiling(
-            params["l10n_ec.sbu"],
-            int(params["l10n_ec.iess_ceiling_sbu_multiplicador"]),
         )
 
         for rec in self:
             contrib = calc.iess_contributions(
                 rec.total_income,
-                ceiling,
                 params["l10n_ec.iess_aporte_personal"],
                 params["l10n_ec.iess_aporte_patronal"],
                 params["l10n_ec.iess_secap"],
@@ -353,12 +496,8 @@ class L10nEcPayslip(models.Model):
             "l10n_ec.decimo_tercero_divisor",
             "l10n_ec.fondos_reserva",
             "l10n_ec.fondos_reserva_meses",
-            "l10n_ec.iess_ceiling_sbu_multiplicador",
         )
         sbu = params["l10n_ec.sbu"]
-        ceiling = calc.iess_ceiling(
-            sbu, int(params["l10n_ec.iess_ceiling_sbu_multiplicador"])
-        )
         divisor = params["l10n_ec.decimo_tercero_divisor"]
         fondos_rate = params["l10n_ec.fondos_reserva"]
         fondos_months = int(params["l10n_ec.fondos_reserva_meses"])
@@ -374,8 +513,8 @@ class L10nEcPayslip(models.Model):
                 sbu, rec.days_worked
             )
 
-            # Fondos de Reserva: 8.33% from month 13 onwards, on the same
-            # base as the IESS contributions (KB_LABOR_FONDOS_RESERVA §2-3).
+            # Fondos de Reserva: 8.33% from month 13 onwards, on the full
+            # remuneration (CT arts. 196/197; LSS art. 11 — no ceiling).
             months = 0
             contract = rec.contract_id
             if contract and contract.date_start:
@@ -387,7 +526,6 @@ class L10nEcPayslip(models.Model):
                 fondos_rate,
                 months,
                 fondos_months,
-                ceiling,
             )
 
             # Cash payout (Mensualizado) for décimos only.
@@ -496,33 +634,20 @@ class L10nEcPayslip(models.Model):
     def _attendance_overtime_buckets(self):
         """Overtime hours aggregated per day and per ISO week.
 
-        Weekday hours above 8 count as suplementarias; weekend hours count
-        as extraordinarias. Only suplementarias+extraordinarias are subject
-        to the art. 55 caps (the nocturna +25% surcharge applies to regular
-        night shift hours, not to overtime).
+        Uses the same corrected classification as the assignment engine
+        (M7): Sunday/holiday hours are extraordinarias, weekday/Saturday
+        hours beyond the contract schedule are suplementarias. Only
+        suplementarias+extraordinarias are subject to the art. 55 caps (the
+        nocturna +25% surcharge applies to regular night shift hours, not
+        to overtime).
         """
         self.ensure_one()
         daily = {}
         weekly = {}
-        if not (self.employee_id and self.date_start and self.date_end):
-            return daily, weekly
-
-        attendances = self.env["hr.attendance"].search(
-            [
-                ("employee_id", "=", self.employee_id.id),
-                ("check_in", ">=", self.date_start),
-                ("check_out", "<=", self.date_end),
-            ]
-        )
-        for att in attendances:
-            if not att.check_out:
-                continue
-            hours = (att.check_out - att.check_in).total_seconds() / 3600.0
-            weekday = att.check_in.weekday()
-            overtime = hours if weekday >= 5 else max(0.0, hours - 8.0)
+        for day, (supp, extra) in self._attendance_overtime_by_day().items():
+            overtime = supp + extra
             if overtime <= 0:
                 continue
-            day = att.check_in.date()
             iso = day.isocalendar()
             week_key = (iso[0], iso[1])
             daily[day] = daily.get(day, 0.0) + overtime
@@ -581,13 +706,99 @@ class L10nEcPayslip(models.Model):
         if not violations:
             return None
         return (
-            "LÍMITE LEGAL DE DESCUENTOS EXCEDIDO (Código del Trabajo / "
-            "Decreto — topes 40% y 33.33% del salario líquido)\n\n"
+            "LÍMITE DE DESCUENTOS EXCEDIDO (CT art. 91: la remuneración es "
+            "inembargable salvo pensiones alimenticias; topes "
+            "administrativos configurables del salario líquido)\n\n"
             + "\n\n".join(violations)
             + "\n\nLas pensiones alimenticias tienen derecho preferente: se "
             "descuentan primero y no consumen el tope. Reduzca los préstamos/"
             "anticipos o programe su descuento en otro periodo."
         )
+
+    # ------------------------------------------------------------------
+    # FORM 107 / RDEP — annual casilleros aggregated from ACTUAL payslips
+    # (M2b). No ×12 projections: every figure is summed over the real payslips
+    # of the fiscal year. The official SRI Form 107 is produced by the
+    # l10n_ec_reports wizard (report_lib.form107_calculate); this report is
+    # the employer-side annual summary per employee.
+    # ------------------------------------------------------------------
+    def _overtime_pay_split(self):
+        """(suplementarias, extraordinarias, nocturnas) pay of the period."""
+        self.ensure_one()
+        recargos = self._get_required_param(
+            "l10n_ec.horas_suplementarias_recargo",
+            "l10n_ec.horas_extraordinarias_recargo",
+            "l10n_ec.trabajo_nocturno_recargo",
+        )
+        return (
+            calc.overtime_amount(
+                self.overtime_hours, self.wage,
+                recargos["l10n_ec.horas_suplementarias_recargo"],
+            ),
+            calc.overtime_amount(
+                self.supplementary_hours, self.wage,
+                recargos["l10n_ec.horas_extraordinarias_recargo"],
+            ),
+            calc.overtime_amount(
+                self.night_hours, self.wage,
+                recargos["l10n_ec.trabajo_nocturno_recargo"],
+            ),
+        )
+
+    def get_rdep_data(self, year=None):
+        """RDEP/Form 107 casilleros per employee and fiscal year.
+
+        Aggregates the real payslips of the year (state ≠ cancel) — never a
+        monthly × 12 projection. Returns one dict per employee/year:
+
+        * ``301`` sueldos y salarios (wage + commissions + bonuses)
+        * ``303`` horas suplementarias/extraordinarias/nocturnas (recargos)
+        * ``311`` décimo tercero, ``313`` décimo cuarto, ``315`` fondos de
+          reserva (provisiones del ejercicio)
+        * ``349`` total ingresos percibidos (301+303+311+313+315)
+        * ``351`` aporte personal IESS, ``381`` impuesto a la renta retenido
+        """
+        rows = []
+        for rec in self:
+            fiscal_year = int(year or rec.date_start.year)
+            if any(
+                row["employee"] == rec.employee_id
+                and row["year"] == fiscal_year
+                for row in rows
+            ):
+                continue
+            slips = self.sudo().search(
+                [
+                    ("employee_id", "=", rec.employee_id.id),
+                    ("date_start", ">=", date(fiscal_year, 1, 1)),
+                    ("date_start", "<=", date(fiscal_year, 12, 31)),
+                    ("state", "!=", "cancel"),
+                ]
+            )
+            c301 = sum(s.wage + s.commission + s.bonus for s in slips)
+            c303 = 0.0
+            for s in slips:
+                sup, extra, night = s._overtime_pay_split()
+                c303 += sup + extra + night
+            c311 = sum(s.thirteenth for s in slips)
+            c313 = sum(s.fourteenth for s in slips)
+            c315 = sum(s.reserve_funds for s in slips)
+            rows.append(
+                {
+                    "employee": rec.employee_id,
+                    "year": fiscal_year,
+                    "casillero_301": c301,
+                    "casillero_303": c303,
+                    "casillero_311": c311,
+                    "casillero_313": c313,
+                    "casillero_315": c315,
+                    "casillero_349": c301 + c303 + c311 + c313 + c315,
+                    "casillero_351": sum(s.iess_personal for s in slips),
+                    "casillero_381": sum(s.income_tax for s in slips),
+                    "payslips": len(slips),
+                }
+            )
+        return rows
 
     # ------------------------------------------------------------------
     # POSTING — journal entry on confirmation.
@@ -848,8 +1059,30 @@ class L10nEcPayslip(models.Model):
             rec._create_account_move()
         self.write({"state": "done"})
 
-    @api.model
-    def create(self, vals):
-        res = super(L10nEcPayslip, self).create(vals)
-        res.name = f"{res.employee_id.name} - {res.date_start}"
-        return res
+    # ------------------------------------------------------------------
+    # ORM overrides — batched create (Odoo 18 requires @api.model_create_multi)
+    # and manual-overtime bookkeeping.
+    # ------------------------------------------------------------------
+    @api.model_create_multi
+    def create(self, vals_list):
+        hour_fields = ("overtime_hours", "supplementary_hours", "night_hours")
+        for vals in vals_list:
+            if any(field in vals for field in hour_fields) and "overtime_manual" not in vals:
+                # Hours given explicitly on creation = manual override.
+                vals["overtime_manual"] = True
+        records = super().create(vals_list)
+        for res in records:
+            if not res.name:
+                res.name = f"{res.employee_id.name} - {res.date_start}"
+        # Attendance overtime engine runs on creation (never in a compute).
+        records._compute_overtime_from_attendance()
+        return records
+
+    def write(self, vals):
+        hour_fields = {"overtime_hours", "supplementary_hours", "night_hours"}
+        if hour_fields & set(vals) and not self.env.context.get(
+            "l10n_ec_auto_overtime"
+        ):
+            # Manual edit: the attendance engine must not overwrite it.
+            vals = dict(vals, overtime_manual=True)
+        return super().write(vals)

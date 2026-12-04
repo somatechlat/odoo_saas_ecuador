@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        M2(a): real "Rol de Pagos" QWeb report. The portal template
+        (l10n_ec_portal) links to
+        /report/pdf/l10n_ec_hr_payroll.report_payslip/<payslip_id>
+        which resolves through the report_name registered below.
+    -->
+    <!-- Self-contained A4 paper format (Odoo 18 core defines no
+         "web.paperformat_a4" — only base.paperformat_euro/us/
+         batch_deposit; this module keeps its own explicit A4 record so the
+         report is installable on a fresh DB without cross-module ids). -->
+    <record id="paperformat_a4" model="report.paperformat">
+        <field name="name">A4 - Rol de Pagos</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">40</field>
+        <field name="margin_bottom">40</field>
+        <field name="margin_left">7</field>
+        <field name="margin_right">7</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">35</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <!-- NOTE: the action id is `action_report_payslip` (audit spec M2(a))
+         and the QWeb template id is `report_payslip` (must equal the
+         report_name suffix). Both CANNOT share one xmlid:
+         ir_model_data has a UNIQUE(module, name) index — an external id
+         names exactly one record. Sharing the id aborts a fresh install
+         with "For external id l10n_ec_hr_payroll.report_payslip ... found
+         record of different model ir.actions.report". -->
+    <record id="action_report_payslip" model="ir.actions.report">
+        <field name="name">Rol de Pagos</field>
+        <field name="model">l10n_ec.payslip</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">l10n_ec_hr_payroll.report_payslip</field>
+        <field name="report_file">l10n_ec_hr_payroll.report_payslip</field>
+        <field name="binding_model_id" ref="model_l10n_ec_payslip"/>
+        <field name="binding_type">report</field>
+        <field name="paperformat_id" ref="paperformat_a4"/>
+    </record>
+
+    <template id="report_payslip_document">
+            <t t-foreach="docs" t-as="payslip">
+                <t t-set="o" t-value="payslip"/>
+                <!-- Per-law deduction breakdown -->
+                <t t-set="loan_deduction"
+                   t-value="float(getattr(o, 'loan_deduction', 0.0) or 0.0)"/>
+                <t t-set="loan_iess"
+                   t-value="float(getattr(o, 'loan_deduction_iess', 0.0) or 0.0) if 'loan_deduction_iess' in o._fields else 0.0"/>
+                <t t-set="loan_company" t-value="loan_deduction - loan_iess"/>
+                <t t-set="ot_pay"
+                   t-value="o.overtime_hours * o.wage / 240.0 * 1.5 if o.wage else 0.0"/>
+                <div class="page">
+                    <h2 class="text-center">Rol de Pagos</h2>
+                    <table class="table table-sm table-bordered mt-3">
+                        <tr>
+                            <td><strong>Empleado</strong></td>
+                            <td>
+                                <span t-esc="o.employee_id.name"/>
+                                <t t-if="o.employee_id.identification_id">
+                                    — CI <span t-esc="o.employee_id.identification_id"/>
+                                </t>
+                            </td>
+                            <td><strong>Período</strong></td>
+                            <td>
+                                <span t-esc="o.date_start"
+                                      t-options='{"widget": "date"}'/>
+                                a
+                                <span t-esc="o.date_end"
+                                      t-options='{"widget": "date"}'/>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>Cargo / Contrato</strong></td>
+                            <td><span t-esc="o.contract_id.name"/></td>
+                            <td><strong>Días laborados</strong></td>
+                            <td><span t-esc="o.days_worked"/></td>
+                        </tr>
+                    </table>
+
+                    <!-- INGRESOS -->
+                    <h5 class="mt-3">Ingresos</h5>
+                    <table class="table table-sm table-bordered">
+                        <tr><td>Sueldo</td><td class="text-end"><span t-esc="o.wage" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>Horas suplementarias (+50%)</td><td class="text-end"><span t-esc="o.overtime_hours" t-options='{"widget": "float", "decimal_precision": "Product Unit of Measure"}'/> h → <span t-esc="o.overtime_hours * o.wage / 240.0 * 1.5" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>Horas extraordinarias (+100%)</td><td class="text-end"><span t-esc="o.supplementary_hours" t-options='{"widget": "float", "decimal_precision": "Product Unit of Measure"}'/> h → <span t-esc="o.supplementary_hours * o.wage / 240.0 * 2.0" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>Trabajo nocturno (+25%)</td><td class="text-end"><span t-esc="o.night_hours" t-options='{"widget": "float", "decimal_precision": "Product Unit of Measure"}'/> h → <span t-esc="o.night_hours * o.wage / 240.0 * 1.25" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>Comisiones</td><td class="text-end"><span t-esc="o.commission" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>Bonificaciones</td><td class="text-end"><span t-esc="o.bonus" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr class="fw-bold"><td>Total ingresos</td><td class="text-end"><span t-esc="o.total_income" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                    </table>
+
+                    <!-- EGRESOS -->
+                    <h5 class="mt-3">Egresos</h5>
+                    <table class="table table-sm table-bordered">
+                        <tr><td>Aporte personal IESS (9.45%)</td><td class="text-end"><span t-esc="o.iess_personal" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>Impuesto a la renta (retención acumulada)</td><td class="text-end"><span t-esc="o.income_tax" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr t-if="o.pension_alimenticia"><td>Pensión alimenticia (derecho preferente)</td><td class="text-end"><span t-esc="o.pension_alimenticia" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr t-if="o.advances"><td>Anticipos</td><td class="text-end"><span t-esc="o.advances" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr t-if="loan_deduction"><td>Préstamos (IESS/cartera propia)</td><td class="text-end"><span t-esc="loan_deduction" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr class="fw-bold"><td>Líquido a recibir</td><td class="text-end"><span t-esc="o.net_wage" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                    </table>
+
+                    <!-- PROVISIONES / APORTES PATRONALES -->
+                    <h5 class="mt-3">Provisiones y aportes del empleador</h5>
+                    <table class="table table-sm table-bordered">
+                        <tr><td>Aporte patronal IESS (11.15%)</td><td class="text-end"><span t-esc="o.iess_employer" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>SECAP (0.5%)</td><td class="text-end"><span t-esc="o.iess_secap" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>IECE (0.5%)</td><td class="text-end"><span t-esc="o.iess_iece" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr class="fw-bold"><td>Total aporte patronal (12.15%)</td><td class="text-end"><span t-esc="o.iess_employer_total" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>Provisión décimo tercero (ingresos ÷ 12)</td><td class="text-end"><span t-esc="o.thirteenth" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>Provisión décimo cuarto (SBU ÷ 360 × días)</td><td class="text-end"><span t-esc="o.fourteenth" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                        <tr><td>Fondos de reserva (8.33%, CT arts. 196/197)</td><td class="text-end"><span t-esc="o.reserve_funds" t-options='{"widget": "monetary", "display_currency": o.contract_id.company_id.currency_id}'/></td></tr>
+                    </table>
+
+                    <p class="mt-3 text-muted" style="font-size: 10px;">
+                        Documento generado por la localización ecuatoriana de
+                        Odoo. Tasas conforme al Código del Trabajo, Ley de
+                        Seguridad Social y Res. NAC-DGERCGC25-00000043 (SRI).
+                    </p>
+                </div>
+            </t>
+    </template>
+
+    <template id="report_payslip">
+        <t t-call="web.html_container">
+            <t t-call="l10n_ec_hr_payroll.report_payslip_document"/>
+        </t>
+    </template>
+</odoo>

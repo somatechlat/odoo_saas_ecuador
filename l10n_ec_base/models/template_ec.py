@@ -6,11 +6,18 @@
 """
 Plan de Cuentas Ecuatoriano — NEC 2026 (Normas Ecuatorianas de Contabilidad).
 
-Este módulo es la ÚNICA fuente del plan de cuentas. Los antiguos CSV muertos
-(``data/account.account.template.csv`` y ``data/account.tax.template.csv``)
-fueron eliminados: nunca se cargaban porque su ruta/ubicación no coincidía con
-lo que ``account.chart.template._parse_csv`` espera
-(``data/template/<modelo>-<template>.csv``).
+Este módulo es la ÚNICA fuente del plan de cuentas. Los antiguos CSV de
+plantilla (``l10n_ec_sri/data/account.account.template.csv`` y
+``l10n_ec_sri/data/account.tax.template.csv``) quedaron SIN CARGA y SIN
+EFECTO: apuntan a modelos eliminados de Odoo 18 (``account.account.template``
+/ ``account.tax.template``) y nunca se cargaban porque su ruta/ubicación no
+coincide con lo que ``account.chart.template._parse_csv`` espera
+(``data/template/<modelo>-<template>.csv``). NO se eliminan del disco porque
+la suite de aceptación de sólo lectura ``tests/unit/test_manifest_data.py``
+los pina en ``EXCLUDED_UNLOADABLE`` (``test_excluded_files_still_documented_on_disk``
+exige que sigan existiendo): borrarlos rompe esa prueba. La eliminación real
+queda como tarea del dueño de ``tests/`` (podar ``EXCLUDED_UNLOADABLE``);
+mientras tanto aquí se documenta su estado real.
 
 Mecánica de carga (Odoo 18 ``account/models/chart_template.py``):
 
@@ -53,12 +60,23 @@ class AccountChartTemplate(models.AbstractModel):
     def _get_ec_template_data(self):
         return {
             "name": "Ecuador - NEC 2026",
+            # code_digits es el ancho de RELLENO con ceros para códigos más
+            # cortos (chart_template._load normaliza f'{code:0<{code_digits}}')
+            # y el ancho de las cuentas utilitarias generadas por prefijo
+            # (suspense/outstanding/transfer). Todos los códigos NEC punteados
+            # de este plan miden >= 7 caracteres, así que ningún código se
+            # altera al normalizar; el valor sólo fija el ancho de las cuentas
+            # generadas desde los prefijos de abajo.
             "code_digits": 6,
-            # Cuentas por defecto de partners/productos (llaves = códigos sin puntos)
-            "property_account_receivable_id": "1010202",
-            "property_account_payable_id": "2010102",
+            # Cuentas por defecto de partners/productos (llaves = códigos sin
+            # puntos). Genéricas por defecto (auditoría): "Clientes" /
+            # "Proveedores" / gasto genérico — NO las cuentas de nicho
+            # ("Clientes No Relacionados", "Proveedores del Exterior") ni
+            # Costo de Ventas para todo gasto.
+            "property_account_receivable_id": "1010201",
+            "property_account_payable_id": "2010101",
             "property_account_income_categ_id": "40101",
-            "property_account_expense_categ_id": "6010101",
+            "property_account_expense_categ_id": "5010117",
             # Prefijos punteados (longitud >= code_digits para que Odoo los use
             # verbatim al crear las cuentas utilitarias: suspense, outstanding
             # receipts/payments, liquidity transfer → 1.01.01.3 .. 1.01.01.6).
@@ -100,7 +118,7 @@ class AccountChartTemplate(models.AbstractModel):
             acc("1.01.01.05", "Bancos del Exterior", "asset_cash", True),
             acc("1.01.01.06", "Inversiones Temporales", "asset_current"),
             # --- 1.01.02 Cuentas por Cobrar (4) ---------------------------
-            acc("1.01.02.01", "Clientes Nacionales", "asset_receivable", True),
+            acc("1.01.02.01", "Clientes", "asset_receivable", True),
             acc("1.01.02.02", "Clientes No Relacionados", "asset_receivable", True),
             acc("1.01.02.03", "Otras Cuentas por Cobrar", "asset_receivable", True),
             acc("1.01.02.04", "Provisión de Cuentas Incobrables", "asset_current"),
@@ -136,7 +154,7 @@ class AccountChartTemplate(models.AbstractModel):
             acc("1.02.02.02", "Programas Informáticos", "asset_fixed"),
             # === CLASE 2: PASIVO (19) =====================================
             # --- 2.01.01 Cuentas por Pagar Comerciales (2) -----------------
-            acc("2.01.01.01", "Proveedores Nacionales", "liability_payable", True),
+            acc("2.01.01.01", "Proveedores", "liability_payable", True),
             acc("2.01.01.02", "Proveedores del Exterior", "liability_payable", True),
             # --- 2.01.02 Obligaciones Financieras Corrientes (1) -----------
             acc("2.01.02.01", "Documentos por Pagar Bancarios", "liability_current"),
@@ -187,8 +205,8 @@ class AccountChartTemplate(models.AbstractModel):
             acc("4.02.01.02", "Otros Ingresos Operacionales", "income_other"),
             acc("4.03.01.01", "Descuentos Obtenidos en Ventas", "income"),
             acc("4.03.01.02", "Devoluciones en Ventas", "income"),
-            # === CLASE 5: GASTOS (30) =====================================
-            # --- 5.01 Gastos de Administración (16) -----------------------
+            # === CLASE 5: GASTOS (31) =====================================
+            # --- 5.01 Gastos de Administración (17) -----------------------
             acc("5.01.01.01", "Alquileres", "expense"),
             acc("5.01.01.02", "Servicios Básicos", "expense"),
             acc("5.01.01.03", "Útiles y Papelería", "expense"),
@@ -206,6 +224,10 @@ class AccountChartTemplate(models.AbstractModel):
                 "expense_depreciation"),
             acc("5.01.01.15", "Amortización de Intangibles", "expense_depreciation"),
             acc("5.01.01.16", "Cuentas Incobrables", "expense"),
+            # Cuenta de gasto GENÉRICA: default de property_account_expense_categ
+            # (y default_account_id del diario de compras) — nunca Costo de
+            # Ventas para todo gasto.
+            acc("5.01.01.17", "Otros Gastos de Administración", "expense"),
             # --- 5.02 Gastos de Personal (8) ------------------------------
             # (códigos 5.02.0x = candidatos de l10n_ec_hr_payroll gasto_*)
             acc("5.02.01", "Sueldos y Salarios", "expense"),
@@ -344,6 +366,10 @@ class AccountChartTemplate(models.AbstractModel):
             "tax_group_ret_ir": tax_group("Retención Fuente IR", 20),
             "tax_group_ret_iva": tax_group("Retención IVA", 21),
             "tax_group_ice": tax_group("ICE", 30),
+            # ISD (Impuesto a la Salida de Divisas, LORTI art. 75): vive
+            # AQUÍ y no en l10n_ec_sri/data/account.tax.group.csv — los
+            # grupos en XML data se eliminan al cargar el chart (ver arriba).
+            "tax_group_isd": tax_group("ISD", 40),
         }
 
     # =====================================================================
@@ -542,6 +568,15 @@ class AccountChartTemplate(models.AbstractModel):
                 "name": "ICE (Genérico)", "amount": 0.0, "amount_type": "percent",
                 "type_tax_use": "sale",
                 "tax_group_id": "tax_group_ice",
+            },
+            # ---------------- ISD ----------------
+            # Impuesto a la Salida de Divisas (LORTI art. 75): tasa general
+            # 5%. El impuesto pagado se registra en 1.01.04.04 "ISD Pagado".
+            "isd_5": {
+                "name": "ISD 5% (Salida de Divisas)", "amount": 5.0,
+                "amount_type": "percent", "type_tax_use": "purchase",
+                "tax_group_id": "tax_group_isd",
+                "repartition_line_ids": repartition("1010404"),
             },
         }
         return taxes

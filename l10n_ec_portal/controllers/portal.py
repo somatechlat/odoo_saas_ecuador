@@ -1,7 +1,12 @@
 # -*- coding: utf-8 -*-
+import logging
+
 from odoo import http
+from odoo.exceptions import AccessError
 from odoo.http import request
 from odoo.addons.portal.controllers.portal import CustomerPortal, pager as portal_pager
+
+_logger = logging.getLogger(__name__)
 
 
 class L10nEcPortal(CustomerPortal):
@@ -76,10 +81,15 @@ class L10nEcPortal(CustomerPortal):
     )
     def portal_my_payslip_detail(self, payslip_id, **kw):
         try:
-            payslip = request.env["l10n_ec.payslip"].browse(payslip_id)
-            if payslip.employee_id != request.env.user.employee_id:
+            payslip = request.env["l10n_ec.payslip"].browse(payslip_id).exists()
+            if not payslip or payslip.employee_id != request.env.user.employee_id:
                 return request.redirect("/my")
-        except:
+        except AccessError:
+            _logger.warning(
+                "Portal: el usuario %s no tiene acceso al rol de pagos %s",
+                request.env.user.login,
+                payslip_id,
+            )
             return request.redirect("/my")
 
         values = {
@@ -121,3 +131,23 @@ class L10nEcPortal(CustomerPortal):
             }
         )
         return request.render("l10n_ec_portal.portal_my_loans", values)
+
+    @http.route(["/my/loans/<int:loan_id>"], type="http", auth="user", website=True)
+    def portal_my_loan_detail(self, loan_id, **kw):
+        try:
+            loan = request.env["l10n_ec.loan"].browse(loan_id).exists()
+            if not loan or loan.employee_id != request.env.user.employee_id:
+                return request.redirect("/my")
+        except AccessError:
+            _logger.warning(
+                "Portal: el usuario %s no tiene acceso al préstamo %s",
+                request.env.user.login,
+                loan_id,
+            )
+            return request.redirect("/my")
+
+        values = {
+            "loan": loan,
+            "page_name": "loan",
+        }
+        return request.render("l10n_ec_portal.portal_my_loan_detail", values)

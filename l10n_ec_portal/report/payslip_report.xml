@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Rol de Pagos (PDF) — l10n_ec_portal.report_payslip -->
+        <template id="report_payslip">
+            <t t-call="web.html_container">
+                <t t-foreach="docs" t-as="o">
+                    <t t-set="lines" t-value="o._payslip_report_data()"/>
+                    <t t-call="web.external_layout">
+                        <div class="page">
+                            <h2 class="text-center">ROL DE PAGOS</h2>
+
+                            <div class="row mt-3">
+                                <div class="col-6">
+                                    <p><strong>Empleado:</strong> <span t-esc="o.employee_id.name"/></p>
+                                    <p t-if="o.employee_id.identification_id"><strong>Identificación:</strong> <span t-esc="o.employee_id.identification_id"/></p>
+                                    <p><strong>Contrato:</strong> <span t-esc="o.contract_id.name"/></p>
+                                </div>
+                                <div class="col-6">
+                                    <p><strong>Periodo:</strong> <span t-field="o.date_start"/> - <span t-field="o.date_end"/></p>
+                                    <p><strong>Días laborados:</strong> <span t-esc="o.days_worked"/></p>
+                                    <p><strong>Estado:</strong> <span t-field="o.state"/></p>
+                                </div>
+                            </div>
+
+                            <h5 class="mt-3">Ingresos</h5>
+                            <table class="table table-sm table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Concepto</th>
+                                        <th class="text-right">Valor</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="lines['earnings']" t-as="line">
+                                        <td><span t-esc="line['name']"/></td>
+                                        <td class="text-right"><span t-esc="line['amount']" t-options='{"widget": "monetary", "display_currency": o.employee_id.company_id.currency_id or o.env.company.currency_id}'/></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Total ingresos</strong></td>
+                                        <td class="text-right"><strong><span t-esc="lines['total_earnings']" t-options='{"widget": "monetary", "display_currency": o.employee_id.company_id.currency_id or o.env.company.currency_id}'/></strong></td>
+                                    </tr>
+                                    <tr t-foreach="lines['benefits']" t-as="line">
+                                        <td><em><span t-esc="line['name']"/></em></td>
+                                        <td class="text-right"><em><span t-esc="line['amount']" t-options='{"widget": "monetary", "display_currency": o.employee_id.company_id.currency_id or o.env.company.currency_id}'/></em></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <h5 class="mt-3">Descuentos</h5>
+                            <table class="table table-sm table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Concepto</th>
+                                        <th class="text-right">Valor</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="lines['deductions']" t-as="line">
+                                        <td><span t-esc="line['name']"/></td>
+                                        <td class="text-right"><span t-esc="line['amount']" t-options='{"widget": "monetary", "display_currency": o.employee_id.company_id.currency_id or o.env.company.currency_id}'/></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Total descuentos</strong></td>
+                                        <td class="text-right"><strong><span t-esc="lines['total_deductions']" t-options='{"widget": "monetary", "display_currency": o.employee_id.company_id.currency_id or o.env.company.currency_id}'/></strong></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <h4 class="text-right mt-3">
+                                Líquido a recibir:
+                                <span t-esc="lines['net_wage']" t-options='{"widget": "monetary", "display_currency": o.employee_id.company_id.currency_id or o.env.company.currency_id}'/>
+                            </h4>
+
+                            <h5 class="mt-4">Aportes del empleador (informativo)</h5>
+                            <table class="table table-sm table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Concepto</th>
+                                        <th class="text-right">Valor</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="lines['employer']" t-as="line">
+                                        <td><span t-esc="line['name']"/></td>
+                                        <td class="text-right"><span t-esc="line['amount']" t-options='{"widget": "monetary", "display_currency": o.employee_id.company_id.currency_id or o.env.company.currency_id}'/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </t>
+                </t>
+            </t>
+        </template>
+
+        <record id="action_report_payslip" model="ir.actions.report">
+            <field name="name">Rol de Pagos</field>
+            <field name="model">l10n_ec.payslip</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">l10n_ec_portal.report_payslip</field>
+            <field name="report_file">l10n_ec_portal.report_payslip</field>
+            <field name="binding_model_id" ref="l10n_ec_hr_payroll.model_l10n_ec_payslip"/>
+            <field name="binding_type">report</field>
+        </record>
+    </data>
+</odoo>

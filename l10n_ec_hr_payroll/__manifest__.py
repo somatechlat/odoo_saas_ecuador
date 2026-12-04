@@ -8,12 +8,13 @@
     "name": "Ecuador - Payroll (IESS, Décimos, Utilidades)",
     "version": "18.0.1.0.0",
     "category": "Human Resources/Payroll",
-    "summary": "Complete Ecuadorian payroll with IESS, Décimos, and Utilidades",
+    "summary": "Ecuadorian payroll: IESS, Décimos, Utilidades, overtime and "
+    "income tax (CT 2026 / SRI 2026)",
     "description": """
 Ecuadorian Payroll Localization
 ===============================
 
-Complete payroll management for Ecuador (SBU 2026: $482):
+Payroll management for Ecuador (SBU 2026: $482):
 
 * IESS Contributions
   - Personal: 9.45%
@@ -22,12 +23,16 @@ Complete payroll management for Ecuador (SBU 2026: $482):
 * Décimo Cuarto (14th Salary)
   - Costa/Galápagos: March 15
   - Sierra/Amazonía: August 15
-* Fondos de Reserva (8.33% after 13 months)
+* Fondos de Reserva (8.33%, CT arts. 196/197)
 * Utilidades (15% profit sharing - April 15)
-* Overtime calculations (50%, 100%, 25%)
-* Income Tax (Impuesto a la Renta)
+* Overtime from attendance (CT art. 55: +50% suplementaria,
+  +100% extraordinaria on Sundays/holidays, +25% nocturna;
+  caps 4h/day and 12h/week)
+* Income Tax (Impuesto a la Renta) with cumulative YTD withholding
+* Rol de pago (QWeb PDF) and Form 107 / RDEP annual report
 
-**Regulatory Compliance**: Ministerio del Trabajo 2026, IESS 2026
+**Regulatory Compliance**: Código del Trabajo 2026, Ley de Seguridad
+Social, SRI Res. NAC-DGERCGC25-00000043
     """,
     "author": "Somatech.dev, Odoo Community Association (OCA)",
     "website": "https://github.com/somatechlat/odoo_saas_ecuador",
@@ -35,11 +40,17 @@ Complete payroll management for Ecuador (SBU 2026: $482):
     # l10n_ec_base is required: it is the canonical owner of the shared
     # ir.config_parameter values this module reads (l10n_ec.sbu,
     # l10n_ec.iess_aporte_personal, l10n_ec.iess_aporte_patronal).
-    "depends": ["hr", "hr_contract", "account", "l10n_ec_base"],
+    # l10n_ec_income_tax owns l10n_ec.tax.table / l10n_ec.family.basket,
+    # used by the cumulative income-tax withholding (M8) — without it the
+    # payslip compute crashed with KeyError: 'l10n_ec.tax.table' (B1).
+    # hr_attendance feeds the overtime-from-attendance engine (M7).
+    "depends": ["hr", "hr_contract", "account", "l10n_ec_base",
+                "l10n_ec_income_tax", "hr_attendance"],
     "data": [
         "security/ir.model.access.csv",
-        "data/l10n_ec_salary_rule_data.xml",
         "data/l10n_ec_payroll_data.xml",
+        "data/l10n_ec_holiday_data.xml",
+        "report/payslip_report_templates.xml",
         "report/form_107_template.xml",
         "views/hr_contract_views.xml",
         "views/l10n_ec_payslip_views.xml",

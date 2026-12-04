@@ -39,7 +39,7 @@
                             <puntoEmision t-out="p.get('puntoEmision') or '001'"/>
                             <secuencial t-out="p.get('secuencial') or '0'"/>
                             <fechaEmision t-out="p.get('fechaEmision')"/>
-                            <autorizacion t-out="p.get('autorizacion') or '9999999999'"/>
+                            <autorizacion t-out="p.get('autorizacion')"/>
                             <baseNoGraIva t-out="format_float(p.get('baseNoGraIva'), 2)"/>
                             <baseImponible t-out="format_float(p.get('baseImponible'), 2)"/>
                             <baseImpGrav t-out="format_float(p.get('baseImpGrav'), 2)"/>
@@ -58,8 +58,8 @@
                                 <pagoLocExt t-out="(p.get('pagoExterior') or {}).get('pagoLocExt') or '01'"/>
                             </pagoExterior>
                             <formasDePago>
-                                <t t-foreach="p.get('formasDePago') or [{'formaPago': '20'}]" t-as="fp">
-                                    <formaPago t-out="fp.get('formaPago') or '20'"/>
+                                <t t-foreach="p.get('formasDePago')" t-as="fp">
+                                    <formaPago t-out="fp.get('formaPago')"/>
                                 </t>
                             </formasDePago>
 
@@ -165,7 +165,6 @@
                                 <numComprobante t-out="r.get('numComprobante')"/>
                                 <porcentajeAir t-out="format_float(r.get('porcentajeAir'), 2)"/>
                                 <valRetAir t-out="format_float(r.get('valRetAir'), 2)"/>
-                                <tipoRet t-out="r.get('tipoRet') or 'ir'"/>
                             </detalleRetenciones>
                         </t>
                     </retenciones>

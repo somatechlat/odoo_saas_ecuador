@@ -34,7 +34,7 @@ Regulatory sources used (in-repo, authoritative for this sprint):
     ``min(projected_expenses, n_baskets * basket_cost) * 18%``.
 
 Numbers NOT stated in the in-repo docs (e.g. gastos personales caps in
-SMMLV) are exposed as configurable parameters instead of being invented.
+veces SBU) are exposed as configurable parameters instead of being invented.
 """
 
 from datetime import date
@@ -283,7 +283,9 @@ def invoice_report_row(raw):
         "is_export": bool(raw.get("is_export")),
         "is_import": bool(raw.get("is_import")),
         "emision_linea": bool(raw.get("emision_linea")),
-        "forma_pago": raw.get("forma_pago") or "20",
+        # reported as-is: a missing forma de pago must stay empty so
+        # REQ-ATS-001 can flag it (no silent "20")
+        "forma_pago": raw.get("forma_pago") or "",
         # --- signed monetary values -----------------------------------------
         "base_0": sign * base_0,
         "base_5": sign * base_5,
@@ -506,10 +508,11 @@ def libro_retenciones_rows(raw_retentions):
         "base": round2(sum(r["base"] for r in rows)),
         "amount": round2(sum(r["amount"] for r in rows)),
         "count": len(rows),
-        "amount_ir": round2(
-            sum(r["amount"] for r in rows if r["tipo"] in ("IR", "ISD"))
-        ),
+        # IR and ISD are different taxes (ISD is on foreign-currency
+        # outflows): report each one in its own total.
+        "amount_ir": round2(sum(r["amount"] for r in rows if r["tipo"] == "IR")),
         "amount_iva": round2(sum(r["amount"] for r in rows if r["tipo"] == "IVA")),
+        "amount_isd": round2(sum(r["amount"] for r in rows if r["tipo"] == "ISD")),
     }
     return {"rows": rows, "totals": totals, "columns": COLS_RETENCIONES}
 
@@ -701,12 +704,17 @@ def libro_mayor_rows(raw_moves, openings=None):
 # ===========================================================================
 
 # NEC / SUPERCIAS group mapping by first code digit (KB_SUPERCIAS 3.4.2)
+# Verified NEC convention (SUPERCIAS catalogo): clase 5 = costos y gastos,
+# clase 6 = COSTOS DE VENTAS Y PRODUCCIÓN (the repo's 6.01.01.01 Costo de
+# Ventas / 6.01.01.02 Costo de Produccion accounts).  Only the LABEL of the
+# existing class is added here - the account codes are NOT renumbered.
 GROUP_LABELS = {
     "1": "ACTIVO",
     "2": "PASIVO",
     "3": "PATRIMONIO",
     "4": "INGRESOS",
     "5": "COSTOS Y GASTOS",
+    "6": "COSTOS DE VENTAS Y PRODUCCIÓN",
 }
 
 CURRENT_ASSET_TYPES = (
@@ -719,7 +727,7 @@ NON_CURRENT_LIAB_TYPES = ("liability_non_current",)
 
 
 def _code_group(code, account_type=""):
-    """Return '1'..'5' NEC group for an account (code prefix, type fallback)."""
+    """Return '1'..'6' NEC group for an account (code prefix, type fallback)."""
     first = str(code or "")[:1]
     if first in GROUP_LABELS:
         return first
@@ -1049,16 +1057,71 @@ FORM103_LABELS = {
     "731": "Retencion IVA 100% (liquidacion de compra / importacion servicios)",
 }
 
+# Form 104 casilleros for IVA withholdings, keyed by retention percentage
+# (Res. NAC-DGERCGC20-00000061).  The retention document may carry a raw
+# code that does not match the percentage (data entry errors happen); the
+# official casillero is derived from the percentage.
+FORM103_IVA_CASEILLEROS = {
+    10.0: "721",
+    20.0: "723",
+    30.0: "725",
+    50.0: "727",
+    70.0: "729",
+    100.0: "731",
+}
+
 
 def form103_calculate(withholding_lines):
     """Form 103: withholdings PRACTICADAS (as withholding agent), grouped by
     SRI code.  ``withholding_lines``: [{'code','name','kind','base',
-    'percent','amount'}] - IR and IVA lines are separated (tax_type 1/2)."""
+    'percent','amount'}].
+
+    ``rows``/``total_base``/``total_amount`` stay IR only (the Form 103
+    casilleros).  IVA withholdings are reported in Form 104 casilleros
+    721-731 and come back as ``iva_rows``/``total_iva``; ISD withholdings
+    come back as ``isd_rows``/``total_isd``.
+    """
     grouped = {}
+    iva_grouped = {}
+    isd_grouped = {}
     for line in withholding_lines:
         kind = line.get("kind") or "ir"
         if kind == "iva":
-            continue  # IVA withholdings belong to Form 104 (601/721-725)
+            # Form 104 casillero derived from the retention percentage
+            percent = _num(line.get("percent"))
+            code = FORM103_IVA_CASEILLEROS.get(percent) or str(
+                line.get("code") or "000")
+            entry = iva_grouped.setdefault(
+                code,
+                {
+                    "code": code,
+                    "name": line.get("name")
+                    or FORM103_LABELS.get(code, "Code %s" % code),
+                    "base": 0.0,
+                    "amount": 0.0,
+                    "percent": percent,
+                },
+            )
+            entry["base"] += _num(line.get("base"))
+            entry["amount"] += _num(line.get("amount"))
+            continue
+        if kind == "isd":
+            code = str(line.get("code") or "000")
+            entry = isd_grouped.setdefault(
+                code,
+                {
+                    "code": code,
+                    "name": line.get("name") or "Code %s" % code,
+                    "base": 0.0,
+                    "amount": 0.0,
+                    "percent": _num(line.get("percent")),
+                },
+            )
+            entry["base"] += _num(line.get("base"))
+            entry["amount"] += _num(line.get("amount"))
+            if not entry["percent"]:
+                entry["percent"] = _num(line.get("percent"))
+            continue
         code = str(line.get("code") or "000")
         entry = grouped.setdefault(
             code,
@@ -1075,20 +1138,31 @@ def form103_calculate(withholding_lines):
         if not entry["percent"]:
             entry["percent"] = _num(line.get("percent"))
 
-    rows = []
-    for code in sorted(grouped):
-        entry = grouped[code]
-        if not entry["percent"] and entry["base"]:
-            entry["percent"] = round(entry["amount"] / entry["base"] * 100.0, 4)
-        entry["base"] = round2(entry["base"])
-        entry["amount"] = round2(entry["amount"])
-        entry["label"] = FORM103_LABELS.get(code, entry["name"])
-        rows.append(entry)
+    def _finalize(bucket):
+        rows = []
+        for code in sorted(bucket):
+            entry = bucket[code]
+            if not entry["percent"] and entry["base"]:
+                entry["percent"] = round(
+                    entry["amount"] / entry["base"] * 100.0, 4)
+            entry["base"] = round2(entry["base"])
+            entry["amount"] = round2(entry["amount"])
+            entry["label"] = FORM103_LABELS.get(code, entry["name"])
+            rows.append(entry)
+        return rows
+
+    rows = _finalize(grouped)
+    iva_rows = _finalize(iva_grouped)
+    isd_rows = _finalize(isd_grouped)
 
     return {
         "rows": rows,
         "total_base": round2(sum(r["base"] for r in rows)),
         "total_amount": round2(sum(r["amount"] for r in rows)),
+        "iva_rows": iva_rows,
+        "total_iva": round2(sum(r["amount"] for r in iva_rows)),
+        "isd_rows": isd_rows,
+        "total_isd": round2(sum(r["amount"] for r in isd_rows)),
     }
 
 
@@ -1100,67 +1174,171 @@ def form103_calculate(withholding_lines):
 DEFAULT_CORPORATE_RATE = 0.25
 
 
+def _renta_math(data):
+    """Single determination chain shared by Forms 101 and 102 (P4).
+
+    base imponible =
+        total ingresos - costos - gastos - otros gastos - aportes IESS
+        - participacion de trabajadores - dividendos exentos
+        - ingresos exentos - ingresos no sujetos
+        + gastos no deducibles (locales y del exterior)
+        + gastos para generar ingresos exentos
+
+    i.e. exactly ``ingresos_gravados + otros_ingresos - costos_ventas -
+    gastos_operacionales - otros_gastos - aportes_iess +
+    gastos_no_deducibles`` when the optional conciliation inputs are zero.
+    Rentas exentas / no sujetas are shown as "menos" rows but never taxed.
+    """
+    grav = _num(data.get("ingresos_gravados"))
+    nog = _num(data.get("ingresos_no_gravados"))
+    nosuj = _num(data.get("ingresos_no_sujetos"))
+    otros_ingresos = _num(data.get("otros_ingresos"))
+    costos = _num(data.get("costos_ventas"))
+    gastos = _num(data.get("gastos_operacionales"))
+    otros_gastos = _num(data.get("otros_gastos"))
+    aportes = _num(data.get("aportes_iess"))
+    participacion = _num(data.get("participacion_trabajadores"))
+    dividendos = _num(data.get("dividendos_exentos"))
+    gnd = _num(data.get("gastos_no_deducibles"))
+    gnd_ext = _num(data.get("gastos_no_deducibles_exterior"))
+    gix = _num(data.get("gastos_ingresos_exentos"))
+    retenciones = _num(data.get("retenciones"))
+    pagos_previos = _num(data.get("pagos_previos"))
+
+    total_ingresos = grav + nog + nosuj + otros_ingresos
+    total_costos = costos
+    total_gastos = gastos + otros_gastos + aportes
+    total_cg = total_costos + total_gastos
+    utilidad_ejercicio = total_ingresos - total_cg
+    base_imponible = (
+        utilidad_ejercicio
+        - participacion - dividendos - nog - nosuj
+        + gnd + gnd_ext + gix
+    )
+    return {
+        "grav": grav,
+        "nog": nog,
+        "nosuj": nosuj,
+        "otros_ingresos": otros_ingresos,
+        "costos": costos,
+        "gastos": gastos,
+        "otros_gastos": otros_gastos,
+        "aportes": aportes,
+        "participacion": participacion,
+        "dividendos": dividendos,
+        "gnd": gnd,
+        "gnd_ext": gnd_ext,
+        "gix": gix,
+        "retenciones": retenciones,
+        "pagos_previos": pagos_previos,
+        "total_ingresos": total_ingresos,
+        "total_costos": total_costos,
+        "total_gastos": total_gastos,
+        "total_cg": total_cg,
+        "utilidad_ejercicio": utilidad_ejercicio,
+        "base_imponible": base_imponible,
+    }
+
+
+def _renta_line(code, label, amount, note=""):
+    return {"code": code, "label": label, "amount": round2(amount),
+            "note": note}
+
+
 def form101_calculate(data, corporate_rate=DEFAULT_CORPORATE_RATE):
     """Form 101 - Renta de sociedades (personas juridicas).
 
     ``data``: {'ingresos_gravados','ingresos_no_gravados','ingresos_no_sujetos',
                'costos_ventas','gastos_operacionales','otros_ingresos',
-               'otros_gastos','retenciones','pagos_previos'}
+               'otros_gastos','aportes_iess','participacion_trabajadores',
+               'dividendos_exentos','gastos_no_deducibles',
+               'gastos_no_deducibles_exterior','gastos_ingresos_exentos',
+               'retenciones','pagos_previos'}
+
+    Casilleros only where the official SRI sources verify them; every other
+    row is shown with its label and no casillero (no invented numbers):
+
+    * 6999 / 7991 / 7992 / 7999 / 801 / 802 / 803-806 / 807-809 / 819 / 829 /
+      849 - Instructivo Formulario 101 (Formulario Unico Sociedades) and
+      Guia del contribuyente Formulario 101.
+    * 841 anticipo determinado / 842 impuesto causado mayor al anticipo -
+      same instructive, BUT note the version drift: from the 2016/2017
+      versions on, 841-843 became the Anexo APS questions and the anticipo
+      block moved to 851-855 (851 anticipo determinado, 852/854 impuesto
+      causado mayor al anticipo, 853/855 saldo a favor).  849 is "total
+      impuesto causado" in those versions (839 in older ones, 850 in the
+      2018 guide).  The saldo a favor keeps no fixed casillero here because
+      every variant differs - it is shown with its label only.
     """
-    ingresos_grav = _num(data.get("ingresos_gravados"))
-    ingresos_nog = _num(data.get("ingresos_no_gravados"))
-    ingresos_nosuj = _num(data.get("ingresos_no_sujetos"))
-    costos = _num(data.get("costos_ventas"))
-    gastos = _num(data.get("gastos_operacionales"))
-    otros_ingresos = _num(data.get("otros_ingresos"))
-    otros_gastos = _num(data.get("otros_gastos"))
-    retenciones = _num(data.get("retenciones"))
-    pagos_previos = _num(data.get("pagos_previos"))
-
-    total_ingresos = ingresos_grav + ingresos_nog + ingresos_nosuj + otros_ingresos
-    utilidad_bruta = total_ingresos - costos
-    utilidad_operacional = utilidad_bruta - gastos
-    base_imponible = utilidad_operacional - otros_gastos
-    impuesto = max(base_imponible, 0.0) * corporate_rate
-    saldo = impuesto - retenciones - pagos_previos
+    m = _renta_math(data)
+    impuesto = max(m["base_imponible"], 0.0) * corporate_rate
+    saldo = impuesto - m["retenciones"] - m["pagos_previos"]
     saldo_tipo = "A PAGAR" if saldo >= 0 else "A FAVOR"
+    line = _renta_line
 
-    def _line(code, label, amount, note=""):
-        return {"code": code, "label": label, "amount": round2(amount),
-                "note": note}
+    sections = [
+        {"title": "INGRESOS", "lines": [
+            line("", "Ingresos gravados", m["grav"]),
+            line("", "Ingresos no gravados (rentas exentas)", m["nog"]),
+            line("", "Ingresos no sujetos (no objeto)", m["nosuj"]),
+            line("", "Otros ingresos", m["otros_ingresos"]),
+            line("6999", "TOTAL INGRESOS", m["total_ingresos"]),
+        ]},
+        {"title": "COSTOS Y GASTOS", "lines": [
+            line("", "Costos de ventas y/o produccion", m["costos"]),
+            line("7991", "TOTAL COSTOS", m["total_costos"]),
+            line("", "Gastos operacionales", m["gastos"]),
+            line("", "Otros gastos", m["otros_gastos"]),
+            line("", "Aportes personales al IESS", m["aportes"]),
+            line("7992", "TOTAL GASTOS", m["total_gastos"]),
+            line("7999", "TOTAL COSTOS Y GASTOS", m["total_cg"]),
+        ]},
+        {"title": "CONCILIACION DE LA RENTA (Art. 46 RALRTI)", "lines": [
+            line("801", "UTILIDAD DEL EJERCICIO (6999 - 7999)",
+                 max(m["utilidad_ejercicio"], 0.0)),
+            line("802", "PERDIDA DEL EJERCICIO",
+                 max(-m["utilidad_ejercicio"], 0.0)),
+            line("803", "MENOS: PARTICIPACION DE TRABAJADORES",
+                 -m["participacion"]),
+            line("804", "MENOS: DIVIDENDOS EXENTOS Y/O PARTICIPACIONES",
+                 -m["dividendos"]),
+            line("805", "MENOS: OTRAS RENTAS EXENTAS", -m["nog"]),
+            line("806", "MENOS: INGRESOS NO OBJETO (NO SUJETOS)", -m["nosuj"]),
+            line("807", "MAS: GASTOS NO DEDUCIBLES LOCALES", m["gnd"]),
+            line("808", "MAS: GASTOS NO DEDUCIBLES DEL EXTERIOR", m["gnd_ext"]),
+            line("809", "MAS: GASTOS PARA GENERAR INGRESOS EXENTOS", m["gix"]),
+            line("819", "UTILIDAD GRAVABLE", max(m["base_imponible"], 0.0)),
+            line("829", "PERDIDA SUJETA A AMORTIZACION",
+                 max(-m["base_imponible"], 0.0)),
+        ]},
+        {"title": "IMPUESTO", "lines": [
+            line("849", "TOTAL IMPUESTO CAUSADO", impuesto,
+                 "Tarifa %.2f%% (KB_TAX_RATES_WITHHOLDINGS 4.1)"
+                 % (corporate_rate * 100)),
+            line("", "Retenciones en la fuente", m["retenciones"]),
+            line("841", "ANTICIPO DETERMINADO", m["pagos_previos"],
+                 "851 en la version 2016/2017 del formulario"),
+            line("842", "IMPUESTO CAUSADO MAYOR AL ANTICIPO (A PAGAR)",
+                 max(saldo, 0.0),
+                 "852/854 segun la version del formulario"),
+            line("", "SALDO A FAVOR (CREDITO POR ANTICIPO)", max(-saldo, 0.0),
+                 "casillero varia por version: 843 / 853 / 855"),
+        ]},
+    ]
 
     return {
-        "sections": [
-            {"title": "INGRESOS", "lines": [
-                _line("01", "Ingresos gravados", ingresos_grav),
-                _line("02", "Ingresos no gravados (tarifa 0 / exentos)", ingresos_nog),
-                _line("03", "Ingresos no sujetos", ingresos_nosuj),
-                _line("04", "Otros ingresos", otros_ingresos),
-                _line("05", "TOTAL INGRESOS", total_ingresos),
-            ]},
-            {"title": "COSTOS Y GASTOS", "lines": [
-                _line("06", "Costos de ventas", costos),
-                _line("07", "Utilidad bruta", utilidad_bruta),
-                _line("08", "Gastos operacionales", gastos),
-                _line("09", "Utilidad operacional", utilidad_operacional),
-                _line("10", "Otros gastos (financieros, etc.)", otros_gastos),
-            ]},
-            {"title": "IMPUESTO", "lines": [
-                _line("11", "BASE IMPONIBLE", base_imponible),
-                _line("12", "Impuesto a la renta causado",
-                      impuesto, "Tarifa: %.2f%%" % (corporate_rate * 100)),
-                _line("13", "Retenciones en la fuente", retenciones),
-                _line("14", "Pagos previos", pagos_previos),
-                _line("15", "SALDO (%s)" % saldo_tipo, saldo),
-            ]},
-        ],
-        "ingresos": round2(total_ingresos),
-        "costos": round2(costos),
-        "gastos": round2(gastos),
-        "base_imponible": round2(base_imponible),
+        "sections": sections,
+        "ingresos": round2(m["total_ingresos"]),
+        "costos": round2(m["costos"]),
+        "gastos": round2(m["gastos"]),
+        "total_ingresos": round2(m["total_ingresos"]),
+        "total_costos_gastos": round2(m["total_cg"]),
+        "utilidad_ejercicio": round2(m["utilidad_ejercicio"]),
+        "base_imponible": round2(m["base_imponible"]),
         "tarifa": corporate_rate,
         "impuesto": round2(impuesto),
-        "retenciones": round2(retenciones),
+        "retenciones": round2(m["retenciones"]),
+        "pagos_previos": round2(m["pagos_previos"]),
         "saldo": round2(saldo),
         "saldo_tipo": saldo_tipo,
     }
@@ -1169,49 +1347,113 @@ def form101_calculate(data, corporate_rate=DEFAULT_CORPORATE_RATE):
 def form102_calculate(data, brackets=None):
     """Form 102 - Renta de personas naturales / sucesiones (annual).
 
-    Same structure as 101 but the tax is computed with the PROGRESSIVE
-    table (Res. NAC-DGERCGC25-00000043) instead of the flat corporate rate.
-    ``data``: same keys as form101 + optional 'aportes_iess'.
+    Same SINGLE base-imponible formula as Form 101 (P4), but the tax is
+    computed with the PROGRESSIVE table (Res. NAC-DGERCGC25-00000043).
+    ``data``: same keys as form101 plus optional 'rentas_trabajo_capital'
+    (casilleros 711-730 detail rows: [{'code','name','amount'}], signed -
+    deducciones negative).
+
+    Casilleros per Instructivo Formulario 102 (obligados a llevar
+    contabilidad) and Guia IR Naturales:
+
+    * 711-730 rentas gravadas de trabajo y capital (only shown when data
+      exists), 769 subtotal base gravada of that block.
+    * 7991 / 7992 / 7999 total costos / gastos / costos y gastos.
+    * Conciliacion (Art. 46 RALRTI): 804 participacion de trabajadores
+      (Guia F102 - NOTE: 804 is dividendos in Form 101; 806/807 are gastos
+      no deducibles here but mean other things in Form 101 - per-form maps),
+      805 menos ingresos exentos, 806/807 mas gastos no deducibles
+      locales/del exterior.
+    * 832 BASE IMPONIBLE GRAVADA = renta imputable a actividad empresarial
+      + casillero 769 (Instructivo F102, ejemplo 1).
+    * 839 impuesto a la renta causado (Instructivo F102).  The final saldo
+      rows keep no casillero: the a-pagar/a-favor cells differ by form
+      version and are computed after exoneraciones we do not model.
     """
     brackets = brackets or DEFAULT_TAX_BRACKETS_2026
-    aportes = _num(data.get("aportes_iess"))
+    m = _renta_math(data)
+    line = _renta_line
 
-    # reuse form101 section structure (rate 0), then replace the tax block
-    result = form101_calculate(data, corporate_rate=0.0)
-    base_imponible = max(
-        _num(data.get("ingresos_gravados")) + _num(data.get("otros_ingresos"))
-        - _num(data.get("costos_ventas")) - _num(data.get("gastos_operacionales"))
-        - _num(data.get("otros_gastos")) - aportes,
-        0.0,
-    )
-    impuesto = progressive_tax(base_imponible, brackets)
-    retenciones = _num(data.get("retenciones"))
-    pagos_previos = _num(data.get("pagos_previos"))
-    saldo = impuesto - retenciones - pagos_previos
+    tc_rows = []
+    subtotal_tc = 0.0
+    for item in data.get("rentas_trabajo_capital") or []:
+        amount = _num(item.get("amount"))
+        subtotal_tc += amount
+        tc_rows.append(line(
+            str(item.get("code") or ""),
+            item.get("name") or "Renta gravada de trabajo y capital",
+            amount,
+        ))
+    tc_rows.append(line("769", "SUBTOTAL BASE GRAVADA (trabajo y capital)",
+                        subtotal_tc))
+
+    # 832 = base imputable a actividad empresarial + trabajo y capital
+    base_imponible = m["base_imponible"] + subtotal_tc
+    impuesto = progressive_tax(max(base_imponible, 0.0), brackets)
+    saldo = impuesto - m["retenciones"] - m["pagos_previos"]
     saldo_tipo = "A PAGAR" if saldo >= 0 else "A FAVOR"
 
-    for section in result["sections"]:
-        if section["title"] == "IMPUESTO":
-            section["lines"] = [
-                {"code": "11", "label": "APORTES IESS personal",
-                 "amount": round2(aportes), "note": ""},
-                {"code": "11b", "label": "BASE IMPONIBLE",
-                 "amount": round2(base_imponible), "note": ""},
-                {"code": "12", "label": "Impuesto a la renta causado (tabla progresiva)",
-                 "amount": round2(impuesto),
-                 "note": "Res. NAC-DGERCGC25-00000043"},
-                {"code": "13", "label": "Retenciones en la fuente",
-                 "amount": round2(retenciones), "note": ""},
-                {"code": "14", "label": "Pagos previos",
-                 "amount": round2(pagos_previos), "note": ""},
-                {"code": "15", "label": "SALDO (%s)" % saldo_tipo,
-                 "amount": round2(saldo), "note": ""},
-            ]
-    result["base_imponible"] = round2(base_imponible)
-    result["impuesto"] = round2(impuesto)
-    result["saldo"] = round2(saldo)
-    result["saldo_tipo"] = saldo_tipo
-    return result
+    sections = [
+        {"title": "INGRESOS", "lines": [
+            line("", "Ingresos gravados", m["grav"]),
+            line("", "Otros ingresos", m["otros_ingresos"]),
+            line("", "Ingresos exentos", m["nog"]),
+            line("", "Ingresos no sujetos (no objeto)", m["nosuj"]),
+            line("", "TOTAL INGRESOS", m["total_ingresos"]),
+        ]},
+        {"title": "COSTOS Y GASTOS", "lines": [
+            line("", "Costos de ventas y/o produccion", m["costos"]),
+            line("7991", "TOTAL COSTOS", m["total_costos"]),
+            line("", "Gastos operacionales", m["gastos"]),
+            line("", "Otros gastos", m["otros_gastos"]),
+            line("", "Aportes personales al IESS", m["aportes"],
+                 "casillero 751 para rentas de trabajo en dependencia"),
+            line("7992", "TOTAL GASTOS", m["total_gastos"]),
+            line("7999", "TOTAL COSTOS Y GASTOS", m["total_cg"]),
+        ]},
+        {"title": "CONCILIACION TRIBUTARIA (Art. 46 RALRTI)", "lines": [
+            line("", "UTILIDAD DEL EJERCICIO (ingresos - costos y gastos)",
+                 m["utilidad_ejercicio"]),
+            line("804", "MENOS: PARTICIPACION DE TRABAJADORES",
+                 -m["participacion"], "Guia Formulario 102"),
+            line("805", "MENOS: INGRESOS EXENTOS", -m["nog"]),
+            line("", "MENOS: INGRESOS NO SUJETOS (NO OBJETO)", -m["nosuj"]),
+            line("806", "MAS: GASTOS NO DEDUCIBLES LOCALES", m["gnd"],
+                 "en el Formulario 101 el 806 es otra partida"),
+            line("807", "MAS: GASTOS NO DEDUCIBLES DEL EXTERIOR", m["gnd_ext"]),
+            line("", "MAS: GASTOS PARA GENERAR INGRESOS EXENTOS", m["gix"]),
+        ]},
+        {"title": "RENTAS GRAVADAS DE TRABAJO Y CAPITAL", "lines": tc_rows},
+        {"title": "BASE IMPONIBLE", "lines": [
+            line("832", "BASE IMPONIBLE GRAVADA", base_imponible,
+                 "actividad empresarial + casillero 769"),
+        ]},
+        {"title": "IMPUESTO", "lines": [
+            line("839", "IMPUESTO A LA RENTA CAUSADO (tabla progresiva)",
+                 impuesto, "Res. NAC-DGERCGC25-00000043"),
+            line("", "Retenciones en la fuente", m["retenciones"]),
+            line("", "Pagos previos / anticipos", m["pagos_previos"]),
+            line("", "SALDO (%s)" % saldo_tipo, saldo),
+        ]},
+    ]
+
+    return {
+        "sections": sections,
+        "ingresos": round2(m["total_ingresos"]),
+        "costos": round2(m["costos"]),
+        "gastos": round2(m["gastos"]),
+        "total_ingresos": round2(m["total_ingresos"]),
+        "total_costos_gastos": round2(m["total_cg"]),
+        "utilidad_ejercicio": round2(m["utilidad_ejercicio"]),
+        "subtotal_trabajo_capital": round2(subtotal_tc),
+        "base_imponible": round2(base_imponible),
+        "tarifa": 0.0,
+        "impuesto": round2(impuesto),
+        "retenciones": round2(m["retenciones"]),
+        "pagos_previos": round2(m["pagos_previos"]),
+        "saldo": round2(saldo),
+        "saldo_tipo": saldo_tipo,
+    }
 
 
 # ===========================================================================
@@ -1336,7 +1578,7 @@ def n_baskets_for_loads(family_loads, catastrophic=False):
     return BASKETS_BY_LOADS.get(loads, BASKETS_MAX)
 
 
-# Gastos personales caps: the in-repo docs DO NOT state the SMMLV limits
+# Gastos personales caps: the in-repo docs DO NOT state the veces-SBU limits
 # (checked docs/srs/* and l10n_ec_sri/docs/11_regulatory_knowledge_base/*),
 # therefore caps are CONFIGURABLE (ir.config_parameter) and a category with
 # no configured cap is reported without limiting (flagged in the output).
@@ -1348,14 +1590,20 @@ GASTOS_PERSONALES_CATEGORIES = [
     ("vestimenta", "Vestimenta y calzado"),
     ("turismo", "Turismo nacional"),
 ]
-GASTOS_CAP_PARAM = "l10n_ec.gastos_personales.cap.%s_smmlv"
+# Ecuadorian legal unit: the cap is "veces el SBU" of the fiscal year.
+GASTOS_CAP_PARAM = "l10n_ec.gastos_personales.cap.%s_sbu"
+# Legacy key from before the SMMLV (Colombian unit) -> SBU rename.  Still
+# honored by ``_get_gastos_caps`` so DBs configured with the old key keep
+# their caps (with a one-time warning asking to rename the parameter).
+GASTOS_CAP_PARAM_LEGACY = "l10n_ec.gastos_personales.cap.%s_smmlv"
 
 
 def gastos_personales_calculate(gastos, caps, sbu):
     """Compute deductible gastos personales per category.
 
     ``gastos``: {category: amount actually spent}
-    ``caps``:   {category: cap_in_SMMLV or None}  (None = not configured)
+    ``caps``:   {category: cap_in_sbu or None}  (None = not configured;
+                the cap is "veces el SBU" of the fiscal year)
     ``sbu``:    Salario Basico Unificado of the fiscal year.
     Returns rows with cap in USD and deducible = min(spent, cap*SBU).
     """
@@ -1370,7 +1618,7 @@ def gastos_personales_calculate(gastos, caps, sbu):
             "code": key,
             "label": label,
             "spent": round2(spent),
-            "cap_smmlv": cap if configured else None,
+            "cap_sbu": cap if configured else None,
             "cap_usd": round2(cap_usd) if configured else None,
             "deducible": round2(deducible),
             "configured": configured,
@@ -1426,9 +1674,16 @@ def balance_general(trial_rows, period_label=""):
 
     ``trial_rows``: rows from trial_balance() - balance is DEBIT POSITIVE.
     Assets shown positive; liabilities & equity as credit balances.
+
+    When the books are NOT closed the income/expense accounts (groups 4/5/6)
+    still carry the period result.  That result is folded into Patrimonio
+    as "RESULTADO DEL EJERCICIO" so the statement always balances:
+        activo = pasivo + patrimonio + resultado
+    Once the P&L is closed to equity the term is zero (no double count).
     """
     activo_c, activo_nc = [], []
     pasivo_c, pasivo_nc, patrimonio = [], [], []
+    pnl_balance = 0.0
     for row in trial_rows:
         group = row.get("group")
         if group == "1":
@@ -1437,6 +1692,11 @@ def balance_general(trial_rows, period_label=""):
             (pasivo_c if _is_current_liab(row) else pasivo_nc).append(row)
         elif group == "3":
             patrimonio.append(row)
+        elif group in ("4", "5", "6"):
+            pnl_balance += _num(row.get("balance"))
+    # trial balances are debit positive: a credit result (income) is
+    # negative here and positive (credit) in Patrimonio.
+    resultado_ejercicio = round2(-pnl_balance)
 
     def _fmt(rows, sign):
         return [
@@ -1448,6 +1708,12 @@ def balance_general(trial_rows, period_label=""):
     activo_c_rows, activo_nc_rows = _fmt(activo_c, 1.0), _fmt(activo_nc, 1.0)
     pasivo_c_rows, pasivo_nc_rows = _fmt(pasivo_c, -1.0), _fmt(pasivo_nc, -1.0)
     patrimonio_rows = _fmt(patrimonio, -1.0)
+    if abs(resultado_ejercicio) >= 0.01:
+        patrimonio_rows.append({
+            "code": "",
+            "name": "RESULTADO DEL EJERCICIO (utilidad / perdida)",
+            "amount": resultado_ejercicio,
+        })
 
     total_activo = round2(sum(r["amount"] for r in activo_c_rows + activo_nc_rows))
     total_pasivo = round2(sum(r["amount"] for r in pasivo_c_rows + pasivo_nc_rows))
@@ -1468,6 +1734,7 @@ def balance_general(trial_rows, period_label=""):
             {"title": "PATRIMONIO", "rows": patrimonio_rows,
              "total": round2(sum(r["amount"] for r in patrimonio_rows))},
         ],
+        "resultado_ejercicio": resultado_ejercicio,
         "total_activo": total_activo,
         "total_pasivo": total_pasivo,
         "total_patrimonio": total_patrimonio,
@@ -1481,11 +1748,14 @@ def estado_resultados(trial_rows, tax_rate=DEFAULT_CORPORATE_RATE,
                       period_label=""):
     """Estado de Resultados Integral. Income accounts are credit positive."""
     ingresos = [r for r in trial_rows if r.get("group") == "4"]
+    # clases 5 (costos y gastos) y 6 (costos de ventas y produccion): both
+    # feed the P&L; the costos/gastos split is by account_type (direct cost
+    # = costo), never by code class
     costos = [r for r in trial_rows
-              if r.get("group") == "5"
+              if r.get("group") in ("5", "6")
               and r.get("account_type") == "expense_direct_cost"]
     gastos = [r for r in trial_rows
-              if r.get("group") == "5"
+              if r.get("group") in ("5", "6")
               and r.get("account_type") != "expense_direct_cost"]
 
     total_ingresos = round2(sum(-r["balance"] for r in ingresos))
@@ -1720,6 +1990,48 @@ ATS_IVA_RET_FIELDS = {
 }
 
 
+def invoice_authorization(supplier_authorization="", access_key=""):
+    """'autorizacion' of a document for the ATS (detalleCompras).
+
+    Priority (P5): the supplier's authorization recorded on the vendor bill
+    (``l10n_ec_supplier_authorization``), then the supplier document's own
+    access key (``l10n_ec_sri_access_key`` - on vendor bills that key is
+    issued by the supplier), then the SRI last-resort value.  Never invents
+    an authorization when the real one exists.
+    """
+    return supplier_authorization or access_key or "9999999999"
+
+
+def forma_pago_code(value):
+    """Normalize ``l10n_ec_forma_pago`` to its plain SRI code (01-21).
+
+    The ORM field is a Many2one to ``l10n_ec.payment.method`` (catalog
+    ``l10n_ec_base/data/l10n_ec_catalogs_data.xml``, code column); accept a
+    plain string too so the pure-python pipeline stays ORM agnostic.
+    Returns '' when unknown - never a silent default.
+    """
+    if not value:
+        return ""
+    code = getattr(value, "code", None)
+    if code:
+        return str(code)
+    return str(value)
+
+
+def forma_pago_default(journal_type=""):
+    """Base-module default contract for ``l10n_ec_forma_pago``.
+
+    l10n_ec_base fills the field at ``account.move`` create time: efectivo
+    (cash journal) -> code 01 "Sin utilizacion del sistema financiero",
+    any other journal -> code 20 "Otros con utilizacion del sistema
+    financiero" (see l10n_ec_base/models/account_move.py).  Used only when
+    the field itself is empty - the documented default of the field, not a
+    fabricated value; the pure pipeline still reports a missing forma de
+    pago (ats_validate) and emits an empty ``formasDePago`` list.
+    """
+    return "01" if journal_type == "cash" else "20"
+
+
 def ats_validate(ventas, compras, cancelled=None, retentions=None):
     """REQ-ATS-001 validations. Returns a list of human readable errors."""
     errors = []
@@ -1732,6 +2044,10 @@ def ats_validate(ventas, compras, cancelled=None, retentions=None):
             errors.append(
                 "Compra %s: falta clave de acceso / autorizacion."
                 % row.get("secuencial"))
+        if not row.get("forma_pago"):
+            errors.append(
+                "Compra %s (%s): falta forma de pago (l10n_ec_forma_pago)."
+                % (row.get("secuencial"), row.get("identificacion")))
         if not row.get("identificacion"):
             errors.append(
                 "Compra %s: proveedor sin identificacion (RUC/cedula)."
@@ -1841,8 +2157,8 @@ def ats_compras(compras):
             "puntoEmision": row.get("pto") or "001",
             "secuencial": row.get("secuencial") or "0",
             "fechaEmision": row.get("fecha") or "",
-            "autorizacion": row.get("autorizacion")
-            or row.get("clave_acceso") or "9999999999",
+            "autorizacion": invoice_authorization(
+                row.get("autorizacion"), row.get("clave_acceso")),
             "baseNoGraIva": round2(row.get("base_no_objeto")),
             "baseImponible": round2(row.get("base_0")),
             "baseImpGrav": round2(row.get("base_15") + row.get("base_5")),
@@ -1855,7 +2171,12 @@ def ats_compras(compras):
             "valRetServ20": iva_ret["valRetServ20"],
             "valRetServ50": iva_ret["valRetServ50"],
             "pagoExterior": {"pagoLocExt": "01"},
-            "formasDePago": [{"formaPago": row.get("forma_pago") or "20"}],
+            # real forma de pago only (SRI codes 01-21): empty list when the
+            # invoice has none, so REQ-ATS-001 flags it instead of faking "20"
+            "formasDePago": (
+                [{"formaPago": row["forma_pago"]}] if row.get("forma_pago")
+                else []
+            ),
             "air": air,
             "estabRetencion1": estab_ret,
             "ptoEmiRetencion1": pto_ret,
@@ -2009,6 +2330,7 @@ def fmt_totals(totals, columns):
         "count": "Registros",
         "amount_ir": "Total ret. IR",
         "amount_iva": "Total ret. IVA",
+        "amount_isd": "Total ret. ISD",
         "difference": "Diferencia (debe - haber)",
         "opening": "Saldo inicial",
         "debit": "Total debito",

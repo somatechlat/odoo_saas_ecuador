@@ -18,11 +18,20 @@ per the Código del Trabajo:
 * Utilidades (parte individual, 10% de la utilidad neta por días
   trabajados — CT art. 97-100; distribución completa en el reporte SUT
   "Utilidades" de l10n_ec_sut)                       (KB_MINISTERIO_TRABAJO §5)
-* Auxilio de cesantía = % × décimo tercero total devengado (escala por
-  años de servicio cargada desde ir.config_parameter,
-  ver l10n_ec_payroll_calc.CESANTIA_SCHEDULE)
-* Indemnización (campo manual: desahucio 25%/año, despido 3 meses + 1/año,
-  máx. 25 meses — CT art. 185/188, KB_LABOR_TERMINATION §2.2-2.3)
+* Cesantía moderna: cuenta individual del IESS (LSS arts. 274 ss.) — no es
+  una prestación pagada por el empleador al liquidar.
+* Bonificación por desahucio = 25% de la última remuneración mensual por
+  cada año COMPLETO de servicio — CT art. 185 (el art. 186 fue derogado)
+* Indemnización por despido intempestivo = 3 remuneraciones hasta 3 años;
+  1 remuneración por año a partir del cuarto, máx. 25; la fracción de año
+  cuenta como año completo — CT art. 188
+* Vacaciones: base CT art. 71 = 1/24 de TODO lo percibido en el año
+  (horas ordinarias, suplementarias, extraordinarias y retribuciones
+  accesorias normales)
+
+La escala fabricada de "auxilio de cesantía" (25/50/75/100/110/120%)
+fue eliminada en la revisión legal 2026-12: NO existe en la ley
+ecuatoriana (ver docs/legal_audit_2026.md).
 
 All percentages/divisors/SBU are read from ``ir.config_parameter`` — no
 hardcoded legal values.
@@ -128,19 +137,23 @@ class L10nEcLiquidacionWizard(models.TransientModel):
         store=True,
         readonly=False,
     )
-    auxilio_cesantia_pct = fields.Float(
-        string="Auxilio de Cesantía %", compute="_compute_auxilio", store=True
-    )
-    auxilio_cesantia = fields.Float(
-        string="Auxilio de Cesantía", compute="_compute_auxilio", store=True
+    bonificacion_desahucio = fields.Float(
+        string="Bonificación por Desahucio (CT art. 185)",
+        compute="_compute_indemnizaciones",
+        store=True,
+        help="25% of the last monthly remuneration per FULL year of service "
+        "(CT art. 185) — paid on desahucio (either party), mutual agreement "
+        "and alongside the art. 188 indemnización.",
     )
     indemnizacion = fields.Float(
-        string="Indemnización (manual)",
-        default=0.0,
-        help="Enter the indemnification when applicable: desahucio = 25% of "
-        "the monthly wage per year worked (min. 25% of one month); unfair "
-        "dismissal = 3 months + 1 month per year beyond 3 years, capped at "
-        "25 months (CT art. 185 / 188 — KB_LABOR_TERMINATION §2.2-2.3).",
+        string="Indemnización (CT art. 188)",
+        compute="_compute_indemnizaciones",
+        store=True,
+        readonly=False,
+        help="Computed automatically for unfair dismissal: 3 remunerations "
+        "up to 3 years of service; 1 remuneration per year beyond that, "
+        "capped at 25; a fraction of a year counts as a full year. Editable "
+        "for agreed improvements (art. 188, 6th paragraph).",
     )
     total_a_pagar = fields.Float(
         string="TOTAL A PAGAR", compute="_compute_total", store=True
@@ -280,9 +293,33 @@ class L10nEcLiquidacionWizard(models.TransientModel):
 
     @api.depends("vacation_days", "contract_id")
     def _compute_vacation_pay(self):
+        """CT art. 71 base (m3): 1/24 of EVERYTHING perceived in the year —
+        wages plus horas suplementarias/extraordinarias and every other
+        accessory remuneration of a normal character. Aggregated from the
+        real payslips of the reference year (fallback: wage × 12)."""
         for rec in self:
             wage = rec.contract_id.wage if rec.contract_id else 0.0
-            rec.vacation_pay = calc.vacaciones_pay(wage, rec.vacation_days)
+            perceived = 0.0
+            end = rec.date_end or fields.Date.today()
+            if rec.employee_id:
+                year_start = fields.Date(end.year - 1, end.month, end.day)
+                payslips = self.env["l10n_ec.payslip"].search(
+                    [
+                        ("employee_id", "=", rec.employee_id.id),
+                        ("date_start", ">=", year_start),
+                        ("date_end", "<=", end),
+                        ("state", "!=", "cancel"),
+                    ]
+                )
+                perceived = sum(
+                    p.total_income + p.thirteenth + p.fourteenth
+                    for p in payslips
+                )
+            if perceived <= 0.0:
+                perceived = wage * 12.0
+            rec.vacation_pay = calc.vacaciones_pay(
+                wage, rec.vacation_days, perceived_year=perceived
+            )
 
     @api.depends("date_start", "date_end", "contract_id")
     def _compute_fondos_reserva(self):
@@ -290,14 +327,8 @@ class L10nEcLiquidacionWizard(models.TransientModel):
         the monthly option is deposited to the IESS and has no balance due
         at termination (KB_IESS_2026 §3.2)."""
         params = self._get_required_param(
-            "l10n_ec.sbu",
             "l10n_ec.fondos_reserva",
             "l10n_ec.fondos_reserva_meses",
-            "l10n_ec.iess_ceiling_sbu_multiplicador",
-        )
-        ceiling = calc.iess_ceiling(
-            params["l10n_ec.sbu"],
-            int(params["l10n_ec.iess_ceiling_sbu_multiplicador"]),
         )
         for rec in self:
             rec.fondos_reserva = 0.0
@@ -315,7 +346,6 @@ class L10nEcLiquidacionWizard(models.TransientModel):
                 params["l10n_ec.fondos_reserva"],
                 999,  # eligibility already checked above
                 int(params["l10n_ec.fondos_reserva_meses"]),
-                ceiling,
             )
             year_start = fields.Date(rec.date_end.year, 1, 1)
             pending_start = max(contract.date_start, year_start)
@@ -383,50 +413,49 @@ class L10nEcLiquidacionWizard(models.TransientModel):
                 (employee_days / total_days) * profit * 0.10
             )
 
-    @api.depends("date_start", "date_end", "contract_id", "years_service")
-    def _compute_auxilio(self):
-        """Auxilio de cesantía = schedule(years) × total décimo tercero
-        earned during the whole service relationship."""
-        params = self._get_required_param(
-            "l10n_ec.decimo_tercero_divisor",
-            "l10n_ec.cesantia_pct_1_5",
-            "l10n_ec.cesantia_pct_6_10",
-            "l10n_ec.cesantia_pct_11_15",
-            "l10n_ec.cesantia_pct_16_20",
-            "l10n_ec.cesantia_pct_21_24",
-            "l10n_ec.cesantia_pct_25_mas",
-        )
-        schedule = (
-            (1, 5, params["l10n_ec.cesantia_pct_1_5"]),
-            (6, 10, params["l10n_ec.cesantia_pct_6_10"]),
-            (11, 15, params["l10n_ec.cesantia_pct_11_15"]),
-            (16, 20, params["l10n_ec.cesantia_pct_16_20"]),
-            (21, 24, params["l10n_ec.cesantia_pct_21_24"]),
-            (25, None, params["l10n_ec.cesantia_pct_25_mas"]),
+    @api.depends(
+        "date_start", "date_end", "contract_id", "termination_type",
+        "years_service", "months_service", "wage",
+    )
+    def _compute_indemnizaciones(self):
+        """Real termination régime (legal review 2026-12).
+
+        Replaces the fabricated "auxilio de cesantía" age/service schedule
+        (NO_ES_LEY — it does not exist in Ecuadorian law; its
+        ir.config_parameter records were removed from
+        data/l10n_ec_payroll_data.xml):
+
+        * Bonificación por desahucio (CT art. 185): 25% of the last monthly
+          remuneration per FULL year of service — due on desahucio (either
+          party), on mutual agreement, and "sin perjuicio" alongside the
+          art. 188 indemnización.
+        * Indemnización por despido intempestivo (CT art. 188): 3 monthly
+          remunerations up to 3 years of service; 1 remuneration per year
+          beyond that, capped at 25 remunerations; a fraction of a year
+          counts as a full year (art. 188, 3rd paragraph).
+        * Cesantía: the modern régime is the worker's IESS individual
+          account (LSS arts. 274 ss., Fondo de Seguro de Desempleo) — there
+          is NO employer-paid "auxilio de cesantía" to compute here.
+        """
+        desahucio_types = (
+            "desahucio_empleador",
+            "desahucio_trabajador",
+            "mutuo_acuerdo",
+            "despido_intempestivo",
         )
         for rec in self:
-            start = rec.date_start
-            end = rec.date_end or fields.Date.today()
-            years = calc.years_of_service(start, end)
-            rec.auxilio_cesantia_pct = calc.auxilio_cesantia_pct(years, schedule)
-
-            # Base: total décimo tercero earned during the relationship.
-            payslips = self.env["l10n_ec.payslip"].search(
-                [
-                    ("employee_id", "=", rec.employee_id.id),
-                    ("date_start", ">=", start),
-                    ("date_end", "<=", end),
-                ]
-            ) if start else self.env["l10n_ec.payslip"]
-            if payslips:
-                earnings = sum(payslips.mapped("total_income"))
-            else:
-                earnings = rec.wage * calc.days_inclusive(start, end) / 30.0
-            d13_total = calc.decimo_tercero_proporcional(
-                earnings, params["l10n_ec.decimo_tercero_divisor"]
+            years_full = calc.years_of_service(rec.date_start, rec.date_end)
+            rec.bonificacion_desahucio = (
+                calc.bonificacion_desahucio(rec.wage, years_full)
+                if rec.termination_type in desahucio_types
+                else 0.0
             )
-            rec.auxilio_cesantia = calc.auxilio_cesantia_amount(
-                d13_total, years, schedule
+            rec.indemnizacion = (
+                calc.indemnizacion_despido_intempestivo(
+                    rec.wage, rec.months_service / 12.0
+                )
+                if rec.termination_type == "despido_intempestivo"
+                else 0.0
             )
 
     @api.depends(
@@ -436,7 +465,7 @@ class L10nEcLiquidacionWizard(models.TransientModel):
         "vacation_pay",
         "fondos_reserva",
         "utilidades",
-        "auxilio_cesantia",
+        "bonificacion_desahucio",
         "indemnizacion",
     )
     def _compute_total(self):
@@ -448,7 +477,7 @@ class L10nEcLiquidacionWizard(models.TransientModel):
                 + rec.vacation_pay
                 + rec.fondos_reserva
                 + rec.utilidades
-                + rec.auxilio_cesantia
+                + rec.bonificacion_desahucio
                 + rec.indemnizacion
             )
 

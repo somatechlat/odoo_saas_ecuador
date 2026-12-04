@@ -54,8 +54,21 @@ class TestEcChartTemplate(common.TransactionCase):
     def test_property_accounts_point_to_nec(self):
         receivable = self.company.partner_id.property_account_receivable_id
         payable = self.company.partner_id.property_account_payable_id
-        self.assertEqual(receivable.code, "1.01.02.02")
-        self.assertEqual(payable.code, "2.01.01.02")
+        # Defaults GENÉRICOS (auditoría): "Clientes" / "Proveedores" — no las
+        # cuentas de nicho "Clientes No Relacionados"/"Proveedores del Exterior".
+        self.assertEqual(receivable.code, "1.01.02.01")
+        self.assertEqual(payable.code, "2.01.01.01")
+
+    def test_expense_default_is_generic_not_cogs(self):
+        # property_account_expense_categ_id alimenta la categoría de producto
+        # Y el default_account_id del diario de compras al cargar el chart:
+        # debe apuntar al gasto genérico 5.01.01.17, nunca a Costo de Ventas.
+        purchase_journal = self.env["account.journal"].search(
+            [("type", "=", "purchase"), ("company_id", "=", self.company.id)],
+            limit=1,
+        )
+        self.assertTrue(purchase_journal, "No existe diario de compras")
+        self.assertEqual(purchase_journal.default_account_id.code, "5.01.01.17")
 
     def test_taxes_loaded_with_groups(self):
         tax = self.env["account.tax"].sudo().search(
@@ -69,6 +82,15 @@ class TestEcChartTemplate(common.TransactionCase):
             lambda line: line.repartition_type == "tax"
         )
         self.assertEqual(tax_line.account_id.code, "2.01.04")
+
+    def test_isd_tax_and_group_loaded(self):
+        tax = self.env["account.tax"].sudo().search(
+            [("name", "=", "ISD 5% (Salida de Divisas)"),
+             ("company_id", "=", self.company.id)],
+            limit=1,
+        )
+        self.assertTrue(tax, "Impuesto ISD 5% no creado")
+        self.assertEqual(tax.tax_group_id.name, "ISD")
 
     def test_unaffected_earnings_account(self):
         account = self.company.get_unaffected_earnings_account()

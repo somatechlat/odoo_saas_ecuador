@@ -9,9 +9,15 @@ Ecuador Employee Portal
 =======================
 
 **The PacERP Killer Feature.**
+
 Allows employees to log in (website user) and:
-1.  View and Download their **Payslips (Rol de Pagos)**.
-2.  View their **Loans** status.
+
+1. View and Download their **Payslips (Rol de Pagos)**, including the
+   PDF report (Rol de Pagos) with earnings, deductions and net pay.
+2. View their **Loans** status and installment plan in a detail page.
+
+Ownership enforced: each employee only sees their own payslips and loans
+(record rules + controller checks).
 
 Surpasses competitor "Ease of Use" by eliminating HR email requests.
     """,
@@ -22,6 +28,9 @@ Surpasses competitor "Ease of Use" by eliminating HR email requests.
         "l10n_ec_loans",
     ],
     "data": [
+        "security/ir.model.access.csv",
+        "security/portal_rules.xml",
+        "report/payslip_report.xml",
         "views/portal_templates.xml",
     ],
     "installable": True,

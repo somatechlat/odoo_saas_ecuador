@@ -46,7 +46,7 @@
                                class="oe_inline"/>
                     </group>
 
-                    <div class="alert alert-info mt-3">
+                    <div class="alert alert-info mt-3" role="status">
                         <strong>💡 Según tu selección cargaremos:</strong>
                         <ul class="mb-0">
                             <li>Productos típicos de tu negocio con precios</li>
@@ -86,21 +86,21 @@
                     <group>
                         <field name="chart_template" widget="radio"/>
                     </group>
-                    <div class="alert alert-info">
+                    <div class="alert alert-info" role="status">
                         Se instalará el plan de cuentas NEC (Ecuador) sobre la
                         empresa si aún no tiene uno configurado.
                     </div>
 
                     <!-- Size explanation -->
-                    <div class="alert alert-secondary" invisible="business_size != 'simple'">
+                    <div class="alert alert-secondary" role="status" invisible="business_size != 'simple'">
                         <strong>PEQUEÑO:</strong> Solo POS + Factura electrónica.<br/>
                         Ideal para: Tiendas de barrio, pequeños negocios familiares.
                     </div>
-                    <div class="alert alert-secondary" invisible="business_size != 'medium'">
+                    <div class="alert alert-secondary" role="status" invisible="business_size != 'medium'">
                         <strong>MEDIANO:</strong> POS + Inventario + Compras + Retenciones.<br/>
                         Ideal para: Cadenas pequeñas, negocios con stock.
                     </div>
-                    <div class="alert alert-secondary" invisible="business_size != 'enterprise'">
+                    <div class="alert alert-secondary" role="status" invisible="business_size != 'enterprise'">
                         <strong>GRANDE:</strong> ERP completo con Contabilidad, Nómina, MRP.<br/>
                         Ideal para: Empresas formales, manufactura, distribuidoras.
                     </div>
@@ -213,7 +213,7 @@
                         </group>
                     </group>
 
-                    <div class="alert alert-warning" invisible="certificate_valid">
+                    <div class="alert alert-warning" role="alert" invisible="certificate_valid">
                         <strong>⚠️ Sin certificado.</strong>
                         Puedes configurarlo después en Ajustes → Facturación Electrónica.
                     </div>
@@ -242,7 +242,7 @@
                         </group>
                     </group>
 
-                    <div class="alert alert-success">
+                    <div class="alert alert-success" role="status">
                         <strong>🎉 ¡Listo para configurar!</strong><br/>
                         Al confirmar crearemos:
                         <ul class="mb-0">
@@ -304,4 +304,23 @@
               parent="base.menu_administration"
               action="action_l10n_ec_company_setup_wizard"
               sequence="1"/>
+
+    <!-- Resultados de la búsqueda de contribuyentes por nombre (SRI).
+         El asistente materializa cada fila como l10n_ec.ruc.search.result y
+         el usuario elige con el botón "Seleccionar" (action_select). -->
+    <record id="l10n_ec_ruc_search_result_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.ruc.search.result.tree</field>
+        <field name="model">l10n_ec.ruc.search.result</field>
+        <field name="arch" type="xml">
+            <list string="Resultados SRI" create="false" edit="false"
+                  delete="false">
+                <field name="name"/>
+                <field name="ruc"/>
+                <field name="estado"/>
+                <field name="actividad"/>
+                <button name="action_select" type="object" string="Seleccionar"
+                        icon="fa-check" class="oe_highlight"/>
+            </list>
+        </field>
+    </record>
 </odoo>

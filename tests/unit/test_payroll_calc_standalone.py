@@ -13,10 +13,15 @@ or via pytest from the repo root:
     python3 -m pytest tests/unit/test_payroll_calc_standalone.py
 
 Covers every legal schedule encoded in the calc library:
-* IESS contributions (9.45% / 11.15% + 0.5% SECAP + 0.5% IECE) + 25xSBU ceiling
+* IESS contributions (9.45% / 11.15% + 0.5% SECAP + 0.5% IECE) on the FULL
+  remuneration (LSS art. 11 — NO contribution ceiling; the 25xSBU cap was
+  fabricated and removed in the 2026-12 legal convergence review)
 * Overtime hour rate and recargos (50/100/25) + art. 55 caps (4h/day, 12h/week)
 * Deduction caps (40% general / 33.33% credit, pensiones alimenticias exempt)
-* Auxilio de cesantía schedule (sprint requirement, NOT in the KB docs)
+* Termination figures CT arts. 185/188 (bonificación desahucio 25%/year;
+  indemnización 3≤3yr, 1/year >3yr, cap 25, fraction = full year). The
+  fabricated "auxilio de cesantía" schedule was deleted (2026-12 sweep);
+  CT art. 192 ("cambio de ocupación") is NOT a severance formula.
 * Décimo 13 / 14 formulas, regional period + deadline (KB §2-4)
 * Fondos de reserva 8.33% gated at 13 months
 * Vacation pay / accrued days (art. 69, cap 30 days)
@@ -41,21 +46,26 @@ SBU_2026 = 482.0
 
 
 class TestIESS(unittest.TestCase):
-    """IESS rates + 25xSBU ceiling (KB_IESS_2026 §1-2)."""
+    """IESS rates on the FULL remuneration (LSS art. 11 — no ceiling).
 
-    def test_ceiling_25x_sbu(self):
-        self.assertEqual(calc.iess_ceiling(SBU_2026), 12050.0)
+    Legal convergence 2026-12: Ecuadorian law has NO contribution ceiling;
+    the former "25xSBU" cap was fabricated (Argentine "remuneración máxima
+    aportable" concept). Contributions apply to all of the remuneration.
+    """
 
-    def test_ceiling_rejects_bad_input(self):
+    def test_no_contribution_ceiling_exists(self):
+        # The fabricated iess_ceiling() helper must not come back.
+        self.assertFalse(hasattr(calc, "iess_ceiling"))
+
+    def test_contributions_rejects_bad_input(self):
         with self.assertRaises(ValueError):
-            calc.iess_ceiling(0)
+            calc.iess_contributions(-1.0, 9.45, 11.15)
         with self.assertRaises(ValueError):
-            calc.iess_ceiling(SBU_2026, multiplier=0)
+            calc.iess_contributions(1000.0, -9.45, 11.15)
 
-    def test_contributions_below_ceiling(self):
+    def test_contributions_full_remuneration(self):
         res = calc.iess_contributions(
             gross_income=1000.0,
-            ceiling=calc.iess_ceiling(SBU_2026),
             personal_pct=9.45,
             patronal_pct=11.15,
             secap_pct=0.5,
@@ -70,22 +80,22 @@ class TestIESS(unittest.TestCase):
         self.assertEqual(res["employer_total"], 121.50)
         self.assertEqual(res["total_to_iess"], 216.00)
 
-    def test_contributions_capped_at_ceiling(self):
+    def test_high_income_not_capped(self):
+        # 20,000 gross: the FULL amount is aportable (LSS art. 11).
         res = calc.iess_contributions(
-            gross_income=20000.0,  # way above 12,050
-            ceiling=calc.iess_ceiling(SBU_2026),
+            gross_income=20000.0,
             personal_pct=9.45,
             patronal_pct=11.15,
             secap_pct=0.5,
             iece_pct=0.5,
         )
-        self.assertEqual(res["base"], 12050.0)
-        self.assertEqual(res["personal"], 1138.73)  # 12050 × 9.45%
-        self.assertEqual(res["employer_total"], 1464.08)  # 12050 × 12.15%
+        self.assertEqual(res["base"], 20000.0)
+        self.assertEqual(res["personal"], 1890.00)  # 20000 × 9.45%
+        self.assertEqual(res["employer_total"], 2430.00)  # 20000 × 12.15%
 
-    def test_contributions_rejects_bad_ceiling(self):
+    def test_contributions_rejects_negative_rates(self):
         with self.assertRaises(ValueError):
-            calc.iess_contributions(1000.0, 0, 9.45, 11.15)
+            calc.iess_contributions(1000.0, 9.45, -11.15)
 
 
 class TestOvertime(unittest.TestCase):
@@ -185,30 +195,37 @@ class TestDeductionCaps(unittest.TestCase):
         )
 
 
-class TestAuxilioCesantia(unittest.TestCase):
-    """Sprint schedule — NOT in the KB docs (reported separately)."""
+class TestTerminationFigures(unittest.TestCase):
+    """CT arts. 185 / 188 — real termination figures.
 
-    def test_zero_before_one_year(self):
-        self.assertEqual(calc.auxilio_cesantia_pct(0), 0.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(0.99), 0.0)
+    The fabricated "auxilio de cesantía" schedule (CESANTIA_SCHEDULE,
+    110%/120% by service bands) was DELETED in the 2026-12 foreign-law
+    sweep: it never existed in Ecuadorian law. CT art. 192 is "cambio de
+    ocupación", not a severance formula.
+    """
 
-    def test_schedule_boundaries(self):
-        self.assertEqual(calc.auxilio_cesantia_pct(1), 25.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(5), 25.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(6), 50.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(10), 50.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(11), 75.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(15), 75.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(16), 100.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(20), 100.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(21), 110.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(24), 110.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(25), 120.0)
-        self.assertEqual(calc.auxilio_cesantia_pct(40), 120.0)
+    def test_bonificacion_desahucio_art_185(self):
+        # 25% of the last monthly wage per COMPLETED year of service;
+        # fractions of a year do not count.
+        self.assertEqual(calc.bonificacion_desahucio(800.0, 0), 0.0)
+        self.assertEqual(calc.bonificacion_desahucio(800.0, 7), 1400.0)
+        self.assertEqual(calc.bonificacion_desahucio(800.0, 7.9), 1400.0)
+        with self.assertRaises(ValueError):
+            calc.bonificacion_desahucio(-1.0, 3)
 
-    def test_amount(self):
-        # 10 years of service, décimo 13 total = $1,000 → 50%
-        self.assertEqual(calc.auxilio_cesantia_amount(1000.0, 10), 500.0)
+    def test_indemnizacion_art_188(self):
+        # Up to 3 years → 3 remunerations; beyond 3 → 1 per year
+        # (fraction of year = full year).
+        self.assertEqual(calc.indemnizacion_despido_intempestivo(800, 0.5), 2400.0)
+        self.assertEqual(calc.indemnizacion_despido_intempestivo(800, 3), 2400.0)
+        self.assertEqual(calc.indemnizacion_despido_intempestivo(800, 4), 3200.0)
+        self.assertEqual(calc.indemnizacion_despido_intempestivo(800, 4.5), 4000.0)
+        self.assertEqual(calc.indemnizacion_despido_intempestivo(800, 0), 0.0)
+
+    def test_indemnizacion_cap_25_remuneraciones(self):
+        self.assertEqual(calc.indemnizacion_despido_intempestivo(800, 30), 20000.0)
+        with self.assertRaises(ValueError):
+            calc.indemnizacion_despido_intempestivo(-1.0, 3)
 
 
 class TestDecimos(unittest.TestCase):
@@ -276,14 +293,12 @@ class TestFondosReserva(unittest.TestCase):
             calc.fondos_reserva_amount(1000.0, 8.33, months_of_service=13), 83.30
         )
 
-    def test_ceiling_applied(self):
-        # 20,000 gross, ceiling 12,050 → 8.33% of 12,050 = 1003.77
+    def test_no_ceiling_full_remuneration(self):
+        # 20,000 gross → 8.33% of the FULL remuneration = 1666.00
+        # (LSS art. 11: no contribution ceiling exists).
         self.assertEqual(
-            calc.fondos_reserva_amount(
-                20000.0, 8.33, months_of_service=24,
-                ceiling=calc.iess_ceiling(SBU_2026),
-            ),
-            1003.77,
+            calc.fondos_reserva_amount(20000.0, 8.33, months_of_service=24),
+            1666.00,
         )
 
 

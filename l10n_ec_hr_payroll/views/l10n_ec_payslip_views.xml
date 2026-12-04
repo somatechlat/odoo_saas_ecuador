@@ -8,6 +8,7 @@
             <form string="Payslip">
                 <header>
                     <button name="action_confirm" string="Confirm" type="object" class="oe_highlight" invisible="state != 'draft'"/>
+                    <button name="action_compute_overtime_from_attendance" string="Compute Overtime from Attendance" type="object" invisible="not overtime_from_attendance"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -25,6 +26,8 @@
                         <page string="Earnings">
                             <group>
                                 <field name="wage"/>
+                                <field name="overtime_from_attendance"/>
+                                <field name="overtime_manual" invisible="not overtime_manual"/>
                                 <field name="overtime_hours"/>
                                 <field name="supplementary_hours"/>
                                 <field name="night_hours"/>

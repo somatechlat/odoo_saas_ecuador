@@ -156,5 +156,28 @@
             <field name="binding_view_types">form</field>
         </record>
 
+        <!-- ============== LIBROS MERCANTILES (SOCIOS / ACTAS) ========= -->
+        <record id="action_report_partner_share" model="ir.actions.report">
+            <field name="name">Libro de Socios</field>
+            <field name="model">l10n_ec.partner.share</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">l10n_ec_reports.report_partner_share</field>
+            <field name="report_file">l10n_ec_reports.report_partner_share</field>
+            <field name="binding_model_id" ref="model_l10n_ec_partner_share"/>
+            <field name="binding_type">report</field>
+            <field name="binding_view_types">list,form</field>
+        </record>
+
+        <record id="action_report_assembly_minute" model="ir.actions.report">
+            <field name="name">Libro de Actas</field>
+            <field name="model">l10n_ec.assembly.minute</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">l10n_ec_reports.report_assembly_minute</field>
+            <field name="report_file">l10n_ec_reports.report_assembly_minute</field>
+            <field name="binding_model_id" ref="model_l10n_ec_assembly_minute"/>
+            <field name="binding_type">report</field>
+            <field name="binding_view_types">list,form</field>
+        </record>
+
     </data>
 </odoo>

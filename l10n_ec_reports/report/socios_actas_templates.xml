@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  QWeb templates for the mercantile registers (P7):
+
+    * report_partner_share   - Libro de Socios (l10n_ec.partner.share)
+    * report_assembly_minute - Libro de Actas  (l10n_ec.assembly.minute)
+
+  Plain record reports: every value shown is a real stored/computed field
+  of the model - no invented data.
+-->
+<odoo>
+
+    <!-- ===================== LIBRO DE SOCIOS ======================== -->
+    <template id="report_partner_share">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <t t-set="layout_document_title">
+                            <span>Libro de Socios - </span>
+                            <span t-esc="o.name"/>
+                        </t>
+                        <h3 class="mt-3">
+                            Libro de Socios - Registro de Acciones / Cuotas
+                        </h3>
+                        <table class="table table-sm table-bordered mt-3">
+                            <tbody>
+                                <tr>
+                                    <th>Numero</th>
+                                    <td><span t-esc="o.name"/></td>
+                                    <th>Fecha</th>
+                                    <td>
+                                        <span t-esc="o.date"
+                                              t-options='{"widget": "date"}'/>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Socio / Accionista</th>
+                                    <td>
+                                        <span t-esc="o.partner_id.display_name"/>
+                                    </td>
+                                    <th>Compania</th>
+                                    <td>
+                                        <span t-esc="o.company_id.display_name"/>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Tipo de titulo</th>
+                                    <td>
+                                        <span t-esc="dict(o._fields['share_type'].selection).get(o.share_type)"/>
+                                    </td>
+                                    <th>Operacion</th>
+                                    <td>
+                                        <span t-esc="dict(o._fields['operation'].selection).get(o.operation)"/>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Numero de titulos</th>
+                                    <td><span t-esc="o.share_count"/></td>
+                                    <th>Valor nominal</th>
+                                    <td>
+                                        <span t-esc="o.nominal_value"
+                                              t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Valor total</th>
+                                    <td>
+                                        <span t-esc="o.total_value"
+                                              t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    </td>
+                                    <th>Estado</th>
+                                    <td>
+                                        <span t-esc="dict(o._fields['state'].selection).get(o.state)"/>
+                                    </td>
+                                </tr>
+                                <tr t-if="o.notes">
+                                    <th>Observaciones</th>
+                                    <td colspan="3">
+                                        <span t-esc="o.notes"/>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+    <!-- ====================== LIBRO DE ACTAS ======================== -->
+    <template id="report_assembly_minute">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <t t-set="layout_document_title">
+                            <span>Libro de Actas - </span>
+                            <span t-esc="o.name"/>
+                        </t>
+                        <h3 class="mt-3">Libro de Actas</h3>
+                        <table class="table table-sm table-bordered mt-3">
+                            <tbody>
+                                <tr>
+                                    <th>Acta No.</th>
+                                    <td><span t-esc="o.name"/></td>
+                                    <th>Fecha</th>
+                                    <td>
+                                        <span t-esc="o.date"
+                                              t-options='{"widget": "date"}'/>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th>Tipo</th>
+                                    <td>
+                                        <span t-esc="dict(o._fields['assembly_type'].selection).get(o.assembly_type)"/>
+                                    </td>
+                                    <th>Lugar</th>
+                                    <td><span t-esc="o.place"/></td>
+                                </tr>
+                                <tr>
+                                    <th>Presidente</th>
+                                    <td><span t-esc="o.president"/></td>
+                                    <th>Secretario</th>
+                                    <td><span t-esc="o.secretary"/></td>
+                                </tr>
+                                <tr>
+                                    <th>Estado</th>
+                                    <td>
+                                        <span t-esc="dict(o._fields['state'].selection).get(o.state)"/>
+                                    </td>
+                                    <th>Compania</th>
+                                    <td>
+                                        <span t-esc="o.company_id.display_name"/>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h5 class="mt-4">Asistentes</h5>
+                        <ul t-if="o.attendees" class="mb-3">
+                            <li t-foreach="(o.attendees or '').splitlines()"
+                                t-as="attendee">
+                                <span t-esc="attendee"/>
+                            </li>
+                        </ul>
+                        <p t-if="not o.attendees" class="text-muted">
+                            Sin asistentes registrados.
+                        </p>
+
+                        <h5 class="mt-3">Acuerdos y decisiones</h5>
+                        <p t-foreach="(o.agreements or '').splitlines()"
+                           t-as="paragraph">
+                            <span t-esc="paragraph"/>
+                        </p>
+                        <p t-if="not o.agreements" class="text-muted">
+                            Sin acuerdos registrados.
+                        </p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+</odoo>

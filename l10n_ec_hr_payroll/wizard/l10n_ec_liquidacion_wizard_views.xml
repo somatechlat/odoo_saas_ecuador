@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Liquidación de contrato de trabajo (Ministerio de Trabajo) —
+    <!-- Liquidación de contrato de trabajo (Ministerio del Trabajo) —
          all amounts computed from ir.config_parameter via
-         l10n_ec_payroll_calc; indemnización remains manual. -->
+         l10n_ec_payroll_calc; desahucio/indemnización per CT arts. 185/188. -->
     <record id="view_l10n_ec_liquidacion_wizard_form" model="ir.ui.view">
         <field name="name">l10n.ec.termination.wizard.form</field>
         <field name="model">l10n_ec.termination.wizard</field>
@@ -51,8 +51,7 @@
                         <page string="Cesantía y Final">
                             <group>
                                 <field name="utilidades"/>
-                                <field name="auxilio_cesantia_pct"/>
-                                <field name="auxilio_cesantia"/>
+                                <field name="bonificacion_desahucio"/>
                                 <field name="indemnizacion"/>
                                 <field name="total_a_pagar"/>
                             </group>

@@ -446,7 +446,7 @@ class TestGastosPersonales(unittest.TestCase):
     def test_caps_are_configurable_and_min_applied(self):
         gastos = {"vivienda": 6000.0, "salud": 1000.0, "educacion": 500.0,
                   "alimentacion": 800.0, "vestimenta": 300.0, "turismo": 0.0}
-        # caps in SMMLV -> USD = cap * SBU.  NOT from docs: injected by test.
+        # caps in veces SBU -> USD = cap * SBU.  NOT from docs: injected by test.
         caps = {"vivienda": 1.5, "salud": None, "educacion": None,
                 "alimentacion": None, "vestimenta": None, "turismo": None}
         sbu = 482.0
@@ -466,7 +466,7 @@ class TestGastosPersonales(unittest.TestCase):
         gastos = {"vivienda": 6000.0}
         caps = {"vivienda": None}
         result = lib.gastos_personales_calculate(gastos, caps, sbu=482.0)
-        self.assertIsNone(result["rows"][0]["cap_smmlv"])
+        self.assertIsNone(result["rows"][0]["cap_sbu"])
         self.assertIsNone(result["rows"][0]["cap_usd"])
         self.assertAlmostEqual(result["total_deducible"], 6000.0, places=2)
 
@@ -474,7 +474,7 @@ class TestGastosPersonales(unittest.TestCase):
         for key, _label in lib.GASTOS_PERSONALES_CATEGORIES:
             self.assertEqual(
                 lib.GASTOS_CAP_PARAM % key,
-                "l10n_ec.gastos_personales.cap.%s_smmlv" % key,
+                "l10n_ec.gastos_personales.cap.%s_sbu" % key,
             )
 
     def test_rebaja_tributaria_formula(self):

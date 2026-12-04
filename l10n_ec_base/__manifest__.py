@@ -48,6 +48,7 @@ This module provides the base localization for Ecuador:
         "data/l10n_latam.document.type.csv",
         "views/res_partner_views.xml",
         "views/res_company_views.xml",
+        "views/account_move_views.xml",
     ],
     "demo": [],  # Demo data is wizard-controlled, not auto-loaded
     "images": ["static/description/banner.png"],

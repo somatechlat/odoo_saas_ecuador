@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- CT arts. 72-73 — fraccionamiento / programación de vacaciones:
+         the vacation period must be stipulated in the written contract or
+         notified 3 months in advance. -->
+    <record id="hr_contract_view_form_inherit_l10n_ec_vacation" model="ir.ui.view">
+        <field name="name">hr.contract.view.form.inherit.l10n.ec.vacation</field>
+        <field name="model">hr.contract</field>
+        <field name="inherit_id" ref="hr_contract.hr_contract_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='l10n_ec_payroll']" position="after">
+                <group string="Ecuadorian Vacation (CT arts. 72-73)" name="l10n_ec_vacation">
+                    <field name="l10n_ec_vacation_period_stipulated"/>
+                    <field name="l10n_ec_vacation_period_start"/>
+                    <field name="l10n_ec_vacation_notice_date"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

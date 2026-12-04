@@ -1011,12 +1011,61 @@ def tool_generate_payslips(client, args):
             "count": len(created)}
 
 
+PLANILLA_EXTRACT_LABEL = (
+    "EXTRACTO INTERNO — FORMATO OFICIAL IESS PENDIENTE DE VERIFICACIÓN "
+    "(PHASE D). El layout oficial de la planilla electrónica del IESS es "
+    "una especificación externa no verificable en este repositorio; los "
+    "datos son un extracto interno (columnario propio) y NO constituyen "
+    "el formato oficial del IESS."
+)
+
+
 def tool_generate_iess_planilla(client, args):
     client = _require(client)
     date_start = str(args.get("date_start") or "")
     date_end = str(args.get("date_end") or "")
     if not date_start or not date_end:
         raise ToolError("falta date_start / date_end (YYYY-MM-DD)")
+
+    # 1) Preferred source: the Odoo-side planilla model
+    #    (l10n_ec_hr_payroll -> models/planilla_export.py, PHASE D). The
+    #    model validates every row (cédula mod-10) and REJECTS bad rows;
+    #    those rejections are surfaced here, never silently downgraded to
+    #    the raw fallback below.
+    try:
+        result = _odoo_call(
+            client, "l10n_ec.hr.payroll.planilla.wizard", "export_planilla",
+            [], {"date_start": date_start, "date_end": date_end,
+                 "company_id": args.get("company_id") or None})
+    except ToolError as exc:
+        message = str(exc)
+        if any(tag in message for tag in ("rechazada", "inválida", "invalida",
+                                          "Rango de fechas")):
+            raise
+        result = None
+    if isinstance(result, dict) and "rows" in result:
+        if not result.get("rows"):
+            return _err("no hay payslips confirmados en el periodo",
+                        hint="Ejecute generate_payslips con confirm=true "
+                             "primero.")
+        totals = result.get("totals") or {}
+        return {
+            "status": "ok",
+            "period": {"date_start": date_start, "date_end": date_end},
+            "employees": totals.get("registros", len(result.get("rows") or [])),
+            "rows": result.get("rows"),
+            "totals": totals,
+            "csv": result.get("csv"),
+            "delimiter": result.get("delimiter", ";"),
+            "encoding": result.get("encoding", "utf-8"),
+            "disclaimer": result.get("disclaimer") or PLANILLA_EXTRACT_LABEL,
+            "format_note": PLANILLA_EXTRACT_LABEL,
+            "source": "l10n_ec.hr.payroll.planilla.wizard.export_planilla",
+        }
+
+    # 2) Fallback: direct aggregation of the confirmed payslips on
+    #    instances where the planilla model is not installed. Same honesty
+    #    label — no "official format" claim in either path.
     slips = client.search_read(
         "l10n_ec.payslip",
         [("date_start", ">=", date_start), ("date_end", "<=", date_end),
@@ -1040,9 +1089,13 @@ def tool_generate_iess_planilla(client, args):
                     "iess_personal": s.get("iess_personal"),
                     "iess_patronal": s.get("iess_employer"),
                     "net_wage": s.get("net_wage")} for s in slips],
-        "note": "Agregación lista para la planilla IESS del período; el "
-                "modelo oficial de planilla electrónica aún no existe en "
-                "l10n_ec_hr_payroll (ver ODOO-SIDE HELPERS NEEDED).",
+        "disclaimer": PLANILLA_EXTRACT_LABEL,
+        "format_note": PLANILLA_EXTRACT_LABEL,
+        "source": "agregación directa de l10n_ec.payslip",
+        "note": "El modelo l10n_ec.hr.payroll.planilla.wizard "
+                "(extracto interno de planilla, PHASE D) no está "
+                "disponible en esta instancia; se agregaron los payslips "
+                "confirmados directamente.",
     }
 
 
@@ -1593,13 +1646,17 @@ TOOLS = [
     {
         "name": "generate_iess_planilla",
         "description": (
-            "Agrega los aportes IESS personal/patronal de los payslips "
-            "confirmados de un periodo, listo para la planilla IESS."),
+            "Genera la planilla IESS del periodo desde el modelo "
+            "l10n_ec.hr.payroll.planilla.wizard (filas validadas: cédula "
+            "mod-10; aportes 9.45/11.15/0.5/0.5 sobre la remuneración "
+            "total — LSS art. 11, sin techo). EXTRACTO INTERNO — FORMATO "
+            "OFICIAL IESS PENDIENTE DE VERIFICACIÓN (PHASE D)."),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "date_start": {"type": "string"},
                 "date_end": {"type": "string"},
+                "company_id": {"type": "integer"},
             },
             "required": ["date_start", "date_end"],
         },

@@ -690,11 +690,15 @@ class L10nEcPayslip(models.Model):
         )
         loans = float(getattr(self, "loan_deduction", 0.0) or 0.0)
         credit_deductions = loans + self.advances
-        total_deductions = (
-            self.iess_personal
-            + self.income_tax
-            + credit_deductions
-        )
+        # Caps target embargos / credit installments ONLY. The statutory
+        # withholdings (IESS personal, income tax) are legal obligations
+        # collected at source — they are NOT "descuentos" and never
+        # consume the caps (basis: CT art. 91 inembargabilidad salvo
+        # pensiones + BIESS credit policy "cuota máxima de haberes
+        # líquidos", which govern loan capacity). Pensiones alimenticias
+        # are priority and exempt — included in total, subtracted by the
+        # pure check as priority.
+        total_deductions = credit_deductions + self.pension_alimenticia
         violations = calc.check_deduction_caps(
             liquid,
             total_deductions,

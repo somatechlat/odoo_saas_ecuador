@@ -30,6 +30,10 @@ Payroll management for Ecuador (SBU 2026: $482):
   caps 4h/day and 12h/week)
 * Income Tax (Impuesto a la Renta) with cumulative YTD withholding
 * Rol de pago (QWeb PDF) and Form 107 / RDEP annual report
+* IESS planilla electrónica export — EXTRACTO INTERNO (PHASE D: the
+  official IESS file layout is pending verification; no official-format
+  claim): validated rows (cédula mod-10), full-remuneration basis
+  (LSS art. 11, no ceiling) and CSV totals block
 
 **Regulatory Compliance**: Código del Trabajo 2026, Ley de Seguridad
 Social, SRI Res. NAC-DGERCGC25-00000043
@@ -55,6 +59,7 @@ Social, SRI Res. NAC-DGERCGC25-00000043
         "views/hr_contract_views.xml",
         "views/l10n_ec_payslip_views.xml",
         "wizard/l10n_ec_liquidacion_wizard_views.xml",
+        "wizard/l10n_ec_planilla_wizard_views.xml",
     ],
     "images": ["static/description/banner.png"],
     "installable": True,

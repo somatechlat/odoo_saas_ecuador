@@ -256,9 +256,12 @@ def check_deduction_caps(
     """Validate the monthly deduction caps.
 
     ``liquid_salary``   salario líquido = gross − IESS personal − income tax
-    ``total_deductions`` every employee-side deduction of the period
-                        (IESS personal + income tax + préstamos + anticipos
-                        + others), *including* the priority amounts.
+    ``total_deductions`` every cap-countable deduction of the period
+                        (préstamos, anticipos and other voluntary
+                        deductions), *including* the priority amounts.
+                        Statutory withholdings at source (IESS personal,
+                        income tax) are legal obligations, NOT "descuentos"
+                        — callers must exclude them from this figure.
     ``credit_deductions``loans/advances type deductions (assets & credit
                         cases governed by the Decreto 33.33% cap).
     ``priority_deductions`` pensiones alimenticias — legally priority,
@@ -274,7 +277,7 @@ def check_deduction_caps(
     limit = float(liquid_salary) * float(cap_pct) / 100.0
     if countable > limit + MONEY_EPS:
         violations.append(
-            "Descuentos obligatorios del periodo: $%.2f — exceden el tope "
+            "Descuentos sujetos a tope del periodo: $%.2f — exceden el tope "
             "del %.2f%% del salario líquido ($%.2f = $%.2f × %.2f%%).\n"
             "  Descuentos no prioritarios: $%.2f\n"
             "  Pensiones alimenticias (exentas, derecho preferente): $%.2f"

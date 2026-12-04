@@ -34,17 +34,42 @@ class OdooConnectionError(OdooError):
     pass
 
 
+class OdooConfigError(OdooConnectionError):
+    """Configuración Odoo ausente o incompleta.
+
+    Se lanza al CONSTRUIR OdooClient (fail-fast): es preferible negar el
+    arranque a adivinar credenciales por defecto como 'admin/admin'."""
+    pass
+
+
 class OdooRPCError(OdooError):
     pass
 
 
 class OdooClient:
     def __init__(self, url=None, db=None, user=None, password=None, timeout=None):
-        self.url = (url or os.environ.get("ODOO_URL", "http://odoo:8069")).rstrip("/")
-        self.db = db or os.environ.get("ODOO_DB", "odooec")
-        self.user = user or os.environ.get("ODOO_USER", "admin")
-        self.password = password or os.environ.get("ODOO_PASSWORD", "admin")
-        self.timeout = float(timeout or os.environ.get("ODOO_TIMEOUT", "30"))
+        # Credenciales obligatorias: argumentos explícitos o variables de
+        # entorno (ODOO_URL / ODOO_USER / ODOO_PASSWORD).  Sin ellas no se
+        # construye el cliente (OdooConfigError).  ODOO_DB sigue teniendo
+        # default porque depende del despliegue, no es un secreto.
+        effective_url = url or os.environ.get("ODOO_URL") or ""
+        effective_user = user or os.environ.get("ODOO_USER") or ""
+        effective_password = password or os.environ.get("ODOO_PASSWORD") or ""
+        missing = [name for name, val in (("ODOO_URL", effective_url),
+                                          ("ODOO_USER", effective_user),
+                                          ("ODOO_PASSWORD", effective_password))
+                   if not val]
+        if missing:
+            raise OdooConfigError(
+                "configuración Odoo incompleta: falta %s" % ", ".join(missing),
+                hint="Exporte ODOO_URL, ODOO_USER y ODOO_PASSWORD (ODOO_DB "
+                     "opcional, default 'odooec'; ODOO_TIMEOUT opcional) o "
+                     "páselos al construir OdooClient. Ver mcp_server/README.md.")
+        self.url = effective_url.rstrip("/")
+        self.db = db or os.environ.get("ODOO_DB") or "odooec"
+        self.user = effective_user
+        self.password = effective_password
+        self.timeout = float(timeout or os.environ.get("ODOO_TIMEOUT") or "30")
         self.uid = None
         self.session_id = None
         self._req_id = 0

@@ -93,7 +93,8 @@ def _read_resource(uri):
             "doc_types": rules.DOC_TYPES,
             "iess": {"personal": rules.IESS_PERSONAL_RATE,
                      "patronal": rules.IESS_PATRONAL_RATE,
-                     "techo_sbu_mult": rules.IESS_BASE_MULTIPLIER_CAP},
+                     "base_de_aportacion": "total remuneración "
+                                           "(LSS art. 11; sin techo)"},
         }
     elif uri == "ec://holidays":
         year = datetime.date.today().year

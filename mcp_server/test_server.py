@@ -18,9 +18,12 @@ Cubre:
 import datetime
 import json
 import os
+import pathlib
 import random
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +32,8 @@ sys.path.insert(0, BASE)
 import rules            # noqa: E402
 import tools            # noqa: E402
 import server           # noqa: E402
+import odoo_client      # noqa: E402
+import sri_client       # noqa: E402
 
 
 # Identificadores REALES — únicos aceptados (nada inventado):
@@ -138,19 +143,19 @@ class TestCfAndAnnulment(unittest.TestCase):
         self.assertEqual(d, datetime.date(2027, 1, 7))
 
     def test_annulment_allowed_within_window(self):
-        res = rules.check_annul_allowed(datetime.date(2026, 10, 1),
-                                        today=datetime.date(2026, 10, 5))
+        res = rules.annulment_ok("invoice", datetime.date(2026, 10, 1),
+                                 today=datetime.date(2026, 10, 5))
         self.assertTrue(res["allowed"])
 
     def test_annulment_expired(self):
-        res = rules.check_annul_allowed(datetime.date(2026, 8, 1),
-                                        today=datetime.date(2026, 10, 5))
+        res = rules.annulment_ok("invoice", datetime.date(2026, 8, 1),
+                                 today=datetime.date(2026, 10, 5))
         self.assertFalse(res["allowed"])
 
     def test_cf_never_annulable(self):
-        res = rules.check_annul_allowed(datetime.date(2026, 10, 1),
-                                        today=datetime.date(2026, 10, 2),
-                                        is_cf=True)
+        res = rules.annulment_ok("consumidor_final",
+                                 datetime.date(2026, 10, 1),
+                                 today=datetime.date(2026, 10, 2))
         self.assertFalse(res["allowed"])
 
 
@@ -185,6 +190,23 @@ class TestBusinessDays(unittest.TestCase):
         self.assertTrue(res["overdue"])
         self.assertIn("fuera de plazo", res["warning"])
 
+    def test_retention_deadline_from_receipt_date(self):
+        # LRTI Art. 50: los 5 días hábiles corren desde la RECEPCIÓN del
+        # comprobante de venta (mié 2026-03-04), no desde la emisión
+        # (lun 2026-03-02).
+        res = rules.retention_deadline(datetime.date(2026, 3, 2),
+                                       today=datetime.date(2026, 3, 5),
+                                       receipt_date=datetime.date(2026, 3, 4))
+        self.assertEqual(res["due_date"], "2026-03-11")
+        self.assertFalse(res["overdue"])
+
+    def test_retention_deadline_defaults_to_invoice_date(self):
+        # Recepción desconocida -> se usa la fecha de emisión como
+        # aproximación conservadora (documentado en rules.retention_deadline).
+        res = rules.retention_deadline(datetime.date(2026, 3, 2),
+                                       today=datetime.date(2026, 3, 5))
+        self.assertEqual(res["due_date"], "2026-03-09")
+
 
 class TestWithholdingMath(unittest.TestCase):
     def test_ir_default_servicios(self):
@@ -214,6 +236,12 @@ class TestWithholdingMath(unittest.TestCase):
         self.assertEqual(res["retained"], 30.0)
         self.assertEqual(res["sri_share"], 30.0)
         self.assertEqual(res["iess_share"], 0.0)
+
+    def test_iva_amount_rejects_illegal_rate(self):
+        # 25% no es tasa legal (F104 721-731: 10/20/30/50/70/100): jamás se
+        # convierte en silencio a 30%.
+        with self.assertRaises(ValueError):
+            rules.iva_retention_amount(100.0, 25.0)
 
     def test_iva_bucket_dual_scale(self):
         # Escala doble Res. 61: especial->especial bienes = 10% (721);
@@ -246,10 +274,19 @@ class TestPayrollMath(unittest.TestCase):
         self.assertEqual(liq["fondos_reserva"], 40.17)
         self.assertEqual(liq["iess_personal"], 45.55)
 
-    def test_iess_ceiling_25_sbu(self):
-        res = rules.iess_amounts(20000.0, sbu=482.0)
-        self.assertEqual(res["base"], 482.0 * 25)
-        self.assertTrue(res["warnings"])
+    def test_iess_sin_tope_relacion_dependencia(self):
+        # LSS art. 11: la materia de aportación es el ingreso TOTAL del
+        # afiliado. Para relación de dependencia NO existe techo de
+        # aportación: el "25×SBU" no se localizó en norma ecuatoriana alguna
+        # (docs/legal_audit_2026.md §9.3: "Resolución CD 655" NO_VERIFICADO;
+        # los únicos topes en SBU son de afiliación voluntaria 300-600% SBU y
+        # umbrales de mora — ninguna base máxima de cotización).
+        res = rules.iess_amounts(20000.0)
+        self.assertEqual(res["base"], 20000.0)
+        self.assertEqual(res["personal"], 1890.0)   # 9.45%
+        self.assertEqual(res["patronal"], 2230.0)   # 11.15%
+        self.assertEqual(res["warnings"], [])
+        self.assertFalse(hasattr(rules, "IESS_BASE_MULTIPLIER_CAP"))
 
 
 class TestMissingData(unittest.TestCase):
@@ -420,6 +457,347 @@ class TestStdioHandshake(unittest.TestCase):
         self.assertTrue(any(r.get("error", {}).get("code") == -32700
                             for r in responses))
         self.assertNotIn("Traceback (most recent call last)", proc.stderr)
+
+
+# ---------------------------------------------------------------------------
+# Doble de OdooClient para tests de tools (sin red, sin Odoo real)
+# ---------------------------------------------------------------------------
+class FakeOdooRpc:
+    """Implementa la interfaz de odoo_client.OdooClient usada por tools.py
+    (search_read / create / execute) sobre registros en memoria."""
+
+    def __init__(self, records=None):
+        self.records = {m: [dict(r) for r in rows]
+                        for m, rows in (records or {}).items()}
+        self.created = []
+        self.executed = []
+
+    @staticmethod
+    def _match(row, domain):
+        for term in domain or []:
+            if not isinstance(term, (list, tuple)) or len(term) != 3:
+                continue        # operadores lógicos & | ! -> se ignoran
+            field, op, value = term
+            if op == "=" and row.get(field) != value:
+                return False
+        return True
+
+    def search_read(self, model, domain=None, fields=None, limit=None,
+                    order=None):
+        rows = [r for r in self.records.get(model, [])
+                if self._match(r, domain)]
+        if fields:
+            out = [{f: r.get(f) for f in fields} for r in rows]
+        else:
+            out = [dict(r) for r in rows]
+        return out[:limit] if limit else out
+
+    def create(self, model, vals):
+        self.created.append((model, vals))
+        rid = 500 + len(self.created)
+        self.records.setdefault(model, []).append(dict(vals, id=rid))
+        return rid
+
+    def execute(self, model, method, args=None, kwargs=None):
+        self.executed.append((model, method, args))
+        if method == "read":
+            ids = (args or [[], []])[0]
+            fields = (args or [None, None])[1]
+            rows = [r for r in self.records.get(model, [])
+                    if r.get("id") in ids]
+            return [{f: r.get(f) for f in (fields or r.keys())}
+                    for r in rows]
+        return True
+
+
+class TestIvaWithholdingTool(unittest.TestCase):
+    """Defecto 1a (auditoría 2026-12-04): la retención de IVA jamás se fija
+    a mano al 30%. Sin porcentaje explícito se deriva del casillero legal
+    (Res. NAC-DGERCGC20-00000061, escala doble) y el porcentaje explícito se
+    valida contra las tasas legales 10/20/30/50/70/100 (F.104 721-731)."""
+
+    COMPANY = {"id": 1, "name": "CANNACHAIN S.A.S.", "vat": RUC_OK,
+               "l10n_ec_withhold_agent": True,
+               "l10n_ec_special_resolution": "NAC-DGERCGC20-00000123",
+               "l10n_ec_taxpayer_type": "special"}
+
+    def _fake(self, taxpayer_type="general"):
+        return FakeOdooRpc({
+            "res.company": [dict(self.COMPANY)],
+            "res.partner": [{"id": 2, "name": "Proveedor", "vat": RUC_JURIDICA,
+                             "l10n_ec_taxpayer_type": taxpayer_type}],
+            "account.move": [{
+                "id": 7, "name": "FAC-0007", "state": "draft",
+                "move_type": "in_invoice", "partner_id": [2, "Proveedor"],
+                "invoice_date": "2026-12-01", "company_id": [1, "C"],
+                "amount_untaxed": 1000.0, "amount_tax": 100.0,
+                "amount_total": 1100.0,
+                "l10n_ec_sri_access_key": False,
+                "l10n_ec_sri_status": False,
+                "l10n_ec_sri_response": False}],
+        })
+
+    def test_no_percentage_derives_bucket_not_hardcoded_30(self):
+        res = tools.call_tool(self._fake(), "calculate_withholding",
+                              {"invoice_id": 7, "tax_type": "iva",
+                               "category": "servicios"})
+        self.assertEqual(res["status"], "ok")
+        # escala general servicios = 70% (casillero 729), no el 30% fijo
+        self.assertEqual(res["percentage"], 70.0)
+        self.assertEqual(res["amount"], 70.0)
+        self.assertTrue(any("Res. 61 Art. 3.b" in w for w in res["warnings"]))
+
+    def test_especial_scale_bienes_10(self):
+        res = tools.call_tool(self._fake("special"), "calculate_withholding",
+                              {"invoice_id": 7, "tax_type": "iva",
+                               "category": "bienes"})
+        self.assertEqual(res["percentage"], 10.0)   # 721: especial->especial
+        self.assertEqual(res["amount"], 10.0)
+        self.assertTrue(any("Res. 61 Art. 5.a" in w for w in res["warnings"]))
+
+    def test_explicit_legal_percentage_wins(self):
+        res = tools.call_tool(self._fake(), "calculate_withholding",
+                              {"invoice_id": 7, "tax_type": "iva",
+                               "percentage": 50})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["percentage"], 50.0)
+        self.assertEqual(res["amount"], 50.0)
+
+    def test_explicit_illegal_percentage_rejected_not_coerced(self):
+        res = tools.call_tool(self._fake(), "calculate_withholding",
+                              {"invoice_id": 7, "tax_type": "iva",
+                               "percentage": 25})
+        self.assertEqual(res["status"], "error")
+        self.assertIn("inválido", res["error"])
+        for legal in (10, 20, 30, 50, 70, 100):
+            self.assertIn(str(legal), res.get("hint", ""))
+
+    def test_receipt_date_drives_deadline(self):
+        res = tools.call_tool(self._fake(), "calculate_withholding",
+                              {"invoice_id": 7, "tax_type": "iva",
+                               "category": "bienes",
+                               "receipt_date": "2026-12-03"})
+        self.assertEqual(res["due_date"], "2026-12-10")
+        res2 = tools.call_tool(self._fake(), "calculate_withholding",
+                               {"invoice_id": 7, "tax_type": "iva",
+                                "category": "bienes"})
+        self.assertEqual(res2["due_date"], "2026-12-08")  # fallback: emisión
+
+    def test_receipt_date_in_schema(self):
+        for name in ("calculate_withholding", "create_withholding"):
+            schema = [t["inputSchema"] for t in tools.TOOLS
+                      if t["name"] == name][0]
+            self.assertIn("receipt_date", schema["properties"])
+
+
+class TestPostInvoiceTransmission(unittest.TestCase):
+    """Defecto 1b: Res. NAC-DGERCGC25-00000017 — la transmisión al SRI es en
+    el mismo momento de la generación. post_invoice se NIEGA a
+    confirmar/transmitir un comprobante cuya fecha de emisión ya pasó."""
+
+    def _fake(self, invoice_date, state="draft"):
+        return FakeOdooRpc({"account.move": [{
+            "id": 7, "name": "FAC-0007", "state": state,
+            "move_type": "out_invoice", "partner_id": [2, "Cliente"],
+            "invoice_date": invoice_date, "company_id": [1, "C"],
+            "l10n_ec_sri_access_key": False, "l10n_ec_sri_status": False,
+            "l10n_ec_sri_response": False}]})
+
+    def test_refuses_when_transmission_late(self):
+        late = str(datetime.date.today() - datetime.timedelta(days=3))
+        fake = self._fake(late)
+        res = tools.call_tool(fake, "post_invoice",
+                              {"invoice_id": 7, "send_to_sri": False})
+        self.assertEqual(res["status"], "error")
+        self.assertEqual(res.get("rule"), "transmission_late")
+        self.assertIn("NAC-DGERCGC25-00000017", res["error"])
+        self.assertEqual(fake.executed, [])   # no confirmó ni transmitió
+
+    def test_allows_when_dated_today(self):
+        fake = self._fake(str(datetime.date.today()))
+        res = tools.call_tool(fake, "post_invoice",
+                              {"invoice_id": 7, "send_to_sri": False})
+        self.assertEqual(res["status"], "ok")
+        self.assertTrue(res["posted"])
+        self.assertIn(("account.move", "action_post", [[7]]), fake.executed)
+
+
+class TestCreditNoteAnnulment(unittest.TestCase):
+    """Defecto 1c: la ruta de anulación (create_credit_note) aplica la regla
+    canónica rules.annulment_ok (CF no anulable + día 7 del mes siguiente)
+    ANTES de crear comprobante alguno."""
+
+    def _fake(self, invoice_date, partner_vat=RUC_JURIDICA):
+        return FakeOdooRpc({
+            "res.partner": [{"id": 2, "name": "Cliente", "vat": partner_vat,
+                             "l10n_ec_taxpayer_type": "general"}],
+            "account.move": [{
+                "id": 8, "name": "FAC-0008", "state": "posted",
+                "move_type": "out_invoice", "partner_id": [2, "Cliente"],
+                "invoice_date": invoice_date, "company_id": [1, "C"],
+                "l10n_ec_sri_status": "autorizado"}]})
+
+    def test_cf_invoice_never_annulled(self):
+        fake = self._fake(str(datetime.date.today()), "9999999999999")
+        res = tools.call_tool(fake, "create_credit_note",
+                              {"invoice_id": 8, "reason": "anulación"})
+        self.assertEqual(res["status"], "error")
+        self.assertEqual(res.get("rule"), "cf_no_anulable")
+        self.assertIn("consumidor final", res["error"].lower())
+        self.assertEqual(fake.created, [])   # nada se creó
+
+    def test_annulment_window_day7_enforced(self):
+        old = str(datetime.date.today() - datetime.timedelta(days=40))
+        fake = self._fake(old)
+        res = tools.call_tool(fake, "create_credit_note",
+                              {"invoice_id": 8, "reason": "anulación"})
+        self.assertEqual(res["status"], "error")
+        self.assertEqual(res.get("rule"), "anulacion_dia_7")
+        self.assertIn("7", res["error"])
+        self.assertEqual(fake.created, [])
+
+    def test_action_path_goes_through_annulment_ok(self):
+        fake = self._fake(str(datetime.date.today()))
+        seen = []
+        original = rules.annulment_ok
+
+        def spy(doc_type, issued_date, today=None):
+            seen.append((doc_type, issued_date))
+            return original(doc_type, issued_date, today)
+
+        rules.annulment_ok = spy
+        try:
+            res = tools.call_tool(fake, "create_credit_note",
+                                  {"invoice_id": 8, "reason": "devolución"})
+        finally:
+            rules.annulment_ok = original
+        self.assertEqual(res["status"], "ok")
+        self.assertTrue(res.get("credit_note_id"))
+        self.assertTrue(fake.created)
+        self.assertTrue(seen)                  # la anulación pasó por la regla
+        self.assertEqual(seen[0][0], "invoice")
+
+
+class TestOdooClientConfig(unittest.TestCase):
+    """Defecto 2: sin credenciales el cliente Odoo falla AL CONSTRUIRSE
+    (OdooConfigError), en lugar de adivinar admin/admin."""
+
+    ENV_KEYS = ("ODOO_URL", "ODOO_DB", "ODOO_USER", "ODOO_PASSWORD",
+                "ODOO_TIMEOUT")
+
+    def setUp(self):
+        self._saved = {k: os.environ.get(k) for k in self.ENV_KEYS}
+        for k in self.ENV_KEYS:
+            os.environ.pop(k, None)
+
+    def tearDown(self):
+        for k, v in self._saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_missing_credentials_fail_fast(self):
+        with self.assertRaises(odoo_client.OdooConfigError) as ctx:
+            odoo_client.OdooClient()
+        msg = str(ctx.exception)
+        for var in ("ODOO_URL", "ODOO_USER", "ODOO_PASSWORD"):
+            self.assertIn(var, msg)
+
+    def test_config_error_is_connection_error(self):
+        # El handler de tools normaliza OdooConnectionError -> error
+        # estructurado; la config ausente debe caer en esa red.
+        self.assertTrue(issubclass(odoo_client.OdooConfigError,
+                                   odoo_client.OdooConnectionError))
+
+    def test_env_credentials_used_and_db_default_kept(self):
+        os.environ["ODOO_URL"] = "http://127.0.0.1:9"
+        os.environ["ODOO_USER"] = "admin"
+        os.environ["ODOO_PASSWORD"] = "admin"
+        c = odoo_client.OdooClient()
+        self.assertEqual(c.url, "http://127.0.0.1:9")
+        self.assertEqual(c.db, "odooec")
+        self.assertEqual(c.user, "admin")
+
+    def test_explicit_args_need_no_env(self):
+        c = odoo_client.OdooClient(url="http://127.0.0.1:9", db="x",
+                                   user="u", password="p")
+        self.assertEqual(c.user, "u")
+        self.assertEqual(c.db, "x")
+
+
+class TestSriDirectConsult(unittest.TestCase):
+    """AGT-04: la consulta directa al SRI del gateway pasa por sri_client
+    (caché, control de tasa y kill-switch). HTTP falso en memoria: la suite
+    jamás habla con el SRI real."""
+
+    SRI_PAYLOAD = [{
+        "numeroRuc": RUC_OK,
+        "razonSocial": "CANNACHAIN S.A.S.",
+        "estadoContribuyenteRuc": "ACTIVO",
+        "obligadoLlevarContabilidad": "SI",
+        "contribuyenteEspecial": "RESOLUCION 2026-0001",
+        "agenteRetencion": "NO",
+    }]
+
+    def setUp(self):
+        self._saved = {n: getattr(sri_client, n) for n in
+                       ("CACHE_DIR", "LIMITER", "DISABLED", "_http_get")}
+        self._tmp = tempfile.mkdtemp()
+        sri_client.CACHE_DIR = pathlib.Path(self._tmp)
+        sri_client.LIMITER = sri_client.RateLimiter(0, 1000)
+        sri_client.DISABLED = False
+        self.http_calls = []
+        payload = list(self.SRI_PAYLOAD)
+
+        def fake_http_get(url):
+            self.http_calls.append(url)
+            return 200, json.dumps(payload)
+
+        sri_client._http_get = fake_http_get
+
+    def tearDown(self):
+        for name, val in self._saved.items():
+            setattr(sri_client, name, val)
+        shutil.rmtree(self._tmp, ignore_errors=True)
+
+    def test_validate_ruc_via_sri_uses_sri_client(self):
+        res = tools.call_tool(None, "validate_ruc",
+                              {"vat": RUC_OK, "consult_sri": True,
+                               "via": "sri"})
+        self.assertEqual(res["status"], "ok")
+        self.assertTrue(res["sri"]["available"])
+        self.assertEqual(res["sri"].get("via"), "sri")
+        self.assertEqual(res["sri_data"]["razon_social"], "CANNACHAIN S.A.S.")
+        self.assertTrue(self.http_calls)
+        self.assertIn(RUC_OK, self.http_calls[0])
+
+    def test_cache_prevents_second_sri_call(self):
+        args = {"vat": RUC_OK, "consult_sri": True, "via": "sri"}
+        tools.call_tool(None, "validate_ruc", args)
+        tools.call_tool(None, "validate_ruc", args)
+        self.assertEqual(len(self.http_calls), 1)
+
+    def test_kill_switch_blocks_direct_sri(self):
+        sri_client.DISABLED = True
+        res = tools.call_tool(None, "validate_ruc",
+                              {"vat": RUC_OK, "consult_sri": True,
+                               "via": "sri"})
+        self.assertFalse(res["sri"]["available"])
+        self.assertIn("deshabilitadas", res["sri"]["error"])
+        self.assertEqual(self.http_calls, [])
+
+    def test_via_sri_threaded_on_consult_tools(self):
+        res = tools.call_tool(None, "detect_taxpayer",
+                              {"vat": RUC_JURIDICA, "via": "sri"})
+        self.assertEqual(res["sri"].get("via"), "sri")
+
+    def test_consult_tools_document_via(self):
+        for name in ("detect_taxpayer", "validate_ruc", "get_client_data",
+                     "create_partner"):
+            schema = [t["inputSchema"] for t in tools.TOOLS
+                      if t["name"] == name][0]
+            self.assertIn("via", schema["properties"])
 
 
 try:  # stdnum solo existe dentro del contenedor Odoo (dependencia oficial)

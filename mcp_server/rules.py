@@ -71,9 +71,17 @@ IESS_PERSONAL_RATE = 9.45
 IESS_PATRONAL_RATE = 11.15
 IESS_SECAP_RATE = 0.5
 IESS_IECE_RATE = 0.5
-IESS_BASE_MULTIPLIER_CAP = 25           # techo = 25 × SBU (NO_VERIFICADO:
-                                        # pendiente confirmar norma vigente)
 SBU_2026 = 482.0
+# NOTA LEGAL (verificado 2026-12-04, fuentes oficiales): para el trabajo en
+# relación de dependencia NO existe techo de aportación — la materia de
+# aportación es el ingreso TOTAL del afiliado (Ley de Seguridad Social
+# art. 11; iess.gob.ec "Tasas de aportación": 9.45% personal / 11.15%
+# patronal sobre toda la remuneración).  El "techo 25×SBU" que este módulo
+# llegó a declarar NO se localiza en norma ecuatoriana alguna
+# (docs/legal_audit_2026.md §9.3: la "Resolución CD 655" citada históricamente
+# es NO_VERIFICADO): 25 SBU es un umbral de mora del IESS (cobranza) y los
+# únicos topes en SBU son de afiliación voluntaria (300-600% SBU, IESS 2023).
+# La constante y el tope se eliminaron por incorrectos.
 
 DOC_TYPES = {
     "01": "Factura",
@@ -353,26 +361,6 @@ def annulment_deadline(invoice_date, day=ANNULMENT_DAY_DEFAULT):
     return datetime.date(y, m, day)
 
 
-def check_annul_allowed(invoice_date, today=None, is_cf=False,
-                        day=ANNULMENT_DAY_DEFAULT):
-    """SRI 2026: CF documents are NOT annulable; everyone else until day 7."""
-    today = today or datetime.date.today()
-    if is_cf:
-        return {"allowed": False,
-                "error": "Facturas a Consumidor Final autorizadas NO pueden "
-                         "anularse (Res. NAC-DGERCGC25-00000017)."}
-    if invoice_date is None:
-        return {"allowed": True, "deadline": None, "warning": None}
-    deadline = annulment_deadline(invoice_date, day)
-    if today > deadline:
-        return {"allowed": False, "deadline": deadline.isoformat(),
-                "error": ("Anulación vencida: límite %s (día %s del mes "
-                          "siguiente), hoy %s. Corrija mediante nota de "
-                          "crédito dentro del plazo fiscal."
-                          % (deadline.isoformat(), day, today.isoformat()))}
-    return {"allowed": True, "deadline": deadline.isoformat(), "warning": None}
-
-
 # ---------------------------------------------------------------------------
 # Ecuadorian holidays & business days
 # ---------------------------------------------------------------------------
@@ -436,29 +424,37 @@ def add_business_days(start, n, holidays=None):
     return current
 
 
-def retention_deadline(invoice_date, today=None, days=RETENTION_BUSINESS_DAYS):
+def retention_deadline(invoice_date, today=None, days=RETENTION_BUSINESS_DAYS,
+                       receipt_date=None):
     """LRTI Art. 50: the agent must DELIVER the retention voucher within
-    5 days of receipt of the sales voucher (the retention itself is due at
-    payment or credit, whichever comes first); days are business days per
-    Código Tributario Art. 12.  The repo computes from the invoice date;
-    note the legal clock starts on RECEIPT of the voucher.  Returns due
-    date + overdue flag."""
+    5 business days (Código Tributario Art. 12) of RECEIPT of the sales
+    voucher (the retention itself is due at payment or credit, whichever
+    comes first).
+
+    `receipt_date` is the legal trigger (fecha de recepción del comprobante
+    de venta).  When the receipt date is unknown, the invoice date is used
+    as a conservative proxy — the emission is never later than the receipt,
+    so the computed deadline is never looser than the legal one.  Returns
+    due date + overdue flag + the trigger actually used."""
     today = today or datetime.date.today()
-    if invoice_date is None:
+    trigger = receipt_date or invoice_date
+    if trigger is None:
         return {"due_date": None, "overdue": False,
                 "warning": "factura sin fecha; no se puede calcular el plazo"}
-    due = add_business_days(invoice_date, days)
+    due = add_business_days(trigger, days)
     overdue = today > due
     warning = None
     if overdue:
+        origin = ("recepción del comprobante" if receipt_date
+                  else "emisión; recepción no documentada")
         warning = ("Retención fuera de plazo: vencía el %s (%s días hábiles "
-                   "desde %s, excluyendo fines de semana y feriados). Hoy %s. "
-                   "Emítala igualmente e indique la fecha real; el mora es "
-                   "objeto de sanción."
-                   % (due.isoformat(), days, invoice_date.isoformat(),
+                   "desde %s, %s; excluyendo fines de semana y feriados). "
+                   "Hoy %s. Emítala igualmente e indique la fecha real; la "
+                   "mora es objeto de sanción."
+                   % (due.isoformat(), days, trigger.isoformat(), origin,
                       today.isoformat()))
     return {"due_date": due.isoformat(), "overdue": overdue, "warning": warning,
-            "business_days": days}
+            "business_days": days, "trigger_date": trigger.isoformat()}
 
 
 def transmission_deadline(issue_date, today=None, doc_type="retention"):
@@ -495,7 +491,10 @@ def annulment_ok(doc_type, issued_date, today=None):
     up to DAY 7 of the month following emission (was day 10).  Invoices to
     consumidor final are NOT annulable.  Credit/debit notes and retention
     vouchers additionally require receptor acceptance (5 business days).
-    Returns allowed flag + reason."""
+    Returns allowed flag + reason.
+
+    REGLA ÚNICA de anulación: la ruta de acción (tool_create_credit_note)
+    debe pasar por aquí antes de crear/modificar comprobante alguno."""
     today = today or datetime.date.today()
     if doc_type == "consumidor_final":
         return {"allowed": False,
@@ -504,10 +503,7 @@ def annulment_ok(doc_type, issued_date, today=None):
                           "vigente 01-ene-2026)."}
     if issued_date is None:
         return {"allowed": False, "reason": "comprobante sin fecha"}
-    # deadline = day 7 of month following emission
-    y, m = issued_date.year, issued_date.month
-    nxt = datetime.date(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
-    deadline = nxt + datetime.timedelta(days=ANNULMENT_DAY_DEFAULT - 1)
+    deadline = annulment_deadline(issued_date)
     allowed = today <= deadline
     reason = None
     if not allowed:
@@ -549,10 +545,15 @@ def iva_retention_amount(iva_amount, pct=30.0):
     729=70%, 731=100%).  There is NO SENAE/IESS split of the IVA
     retention; the `iess_share` key is kept for backward compatibility
     and is always 0.0.
-    """
+
+    `pct` must be a legal rate (VALID_IVA_RETENTION); any other value
+    raises ValueError — a non-legal rate is NEVER silently coerced."""
     pct = float(pct)
     if pct not in VALID_IVA_RETENTION:
-        pct = 30.0
+        raise ValueError(
+            "porcentaje de retención IVA inválido: %s%% (tasas legales F.104 "
+            "721-731: %s)"
+            % (pct, "/".join("%.0f" % v for v in VALID_IVA_RETENTION)))
     retained = round(float(iva_amount) * pct / 100.0, 2)
     return {"base_iva": round(float(iva_amount), 2),
             "percentage": pct,
@@ -779,29 +780,25 @@ def progressive_tax(taxable_base, rows):
     return 0.0
 
 
-def iess_amounts(gross, sbu=None,
-                 personal_rate=IESS_PERSONAL_RATE, patronal_rate=IESS_PATRONAL_RATE,
+def iess_amounts(gross, personal_rate=IESS_PERSONAL_RATE,
+                 patronal_rate=IESS_PATRONAL_RATE,
                  secap_rate=IESS_SECAP_RATE, iece_rate=IESS_IECE_RATE):
-    """IESS personal/patronal with the 25×SBU ceiling."""
-    ceiling = None
-    capped_gross = gross
-    warnings = []
-    if sbu:
-        ceiling = sbu * IESS_BASE_MULTIPLIER_CAP
-        if gross > ceiling:
-            capped_gross = ceiling
-            warnings.append("salario base (%.2f) supera el techo 25×SBU "
-                            "(%.2f); aporte calculado sobre el techo"
-                            % (gross, ceiling))
-    personal = round(capped_gross * personal_rate / 100.0, 2)
-    patronal = round(capped_gross * patronal_rate / 100.0, 2)
-    secap = round(capped_gross * secap_rate / 100.0, 2)
-    iece = round(capped_gross * iece_rate / 100.0, 2)
-    return {"base": round(capped_gross, 2), "techo_25_sbu": ceiling,
+    """IESS personal/patronal sobre la TOTALIDAD de la remuneración.
+
+    Sin techo de aportación para relación de dependencia: la materia de
+    aportación es todo ingreso regular del afiliado (Ley de Seguridad Social
+    art. 11).  Ver la nota legal sobre la eliminación del supuesto
+    "techo 25×SBU" junto a las tasas IESS_*."""
+    gross = float(gross)
+    personal = round(gross * personal_rate / 100.0, 2)
+    patronal = round(gross * patronal_rate / 100.0, 2)
+    secap = round(gross * secap_rate / 100.0, 2)
+    iece = round(gross * iece_rate / 100.0, 2)
+    return {"base": round(gross, 2),
             "personal": personal, "patronal": patronal,
             "secap": secap, "iece": iece,
             "total_empleador": round(patronal + secap + iece, 2),
-            "warnings": warnings}
+            "warnings": []}
 
 
 def calculate_liquidation(wage, days_worked=30, sbu=SBU_2026,
@@ -819,7 +816,7 @@ def calculate_liquidation(wage, days_worked=30, sbu=SBU_2026,
     decimo_tercero = round(total_income / 12.0, 2)
     decimo_cuarto = round(float(sbu) / 360.0 * days_worked, 2)
     fondos = round(total_income * (1.0 / 12.0), 2)
-    iess = iess_amounts(total_income, sbu=sbu,
+    iess = iess_amounts(total_income,
                         personal_rate=personal_rate, patronal_rate=patronal_rate)
     net = round(total_income + decimo_tercero + decimo_cuarto + fondos
                 - iess["personal"] - float(income_tax) - float(advances), 2)

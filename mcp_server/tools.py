@@ -95,7 +95,7 @@ def _company_info(client, company_id=None):
     core_fields = ["id", "name", "vat", "l10n_ec_sri_environment",
                    "l10n_ec_certificate_id", "l10n_ec_withhold_agent",
                    "l10n_ec_forced_accounting", "l10n_ec_special_resolution",
-                   "l10n_ec_commercial_name"]
+                   "l10n_ec_commercial_name", "l10n_ec_taxpayer_type"]
     if not cid:
         me = _odoo_call(client, "res.users", "read", [[client.uid], ["company_id"]])
         cid = me[0]["company_id"][0] if me and me[0].get("company_id") else None
@@ -129,6 +129,7 @@ def _company_info(client, company_id=None):
         "obligado_contabilidad": company.get("l10n_ec_forced_accounting"),
         "resolucion_contribuyente_especial": company.get("l10n_ec_special_resolution"),
         "nombre_comercial": company.get("l10n_ec_commercial_name"),
+        "taxpayer_type": company.get("l10n_ec_taxpayer_type"),
     }
 
 
@@ -152,14 +153,46 @@ def _partner_dict(row):
     }
 
 
-def _sri_consult(client, vat):
-    """Consult SRI via l10n_ec.sri.ruc.service; degrade gracefully."""
+def _sri_consult_direct(vat):
+    """Consulta directa al SRI vía sri_client (AGT-04: caché, control de
+    tasa 2 s/5 por minuto, reintentos y kill-switch SRI_DISABLED viven en
+    ese módulo).  Sin Odoo de por medio; mismo mapeo de datos que el
+    servicio l10n_ec.sri.ruc.service del ERP."""
+    import sri_client  # import perezoso: sin consulta no hay salida a red
+    digits = str(vat).strip()
+    if len(digits) == 13:
+        res = sri_client.consultar_ruc(digits)
+    elif len(digits) == 10:
+        res = sri_client.consultar_cedula(digits)
+    else:
+        return None, {"available": False, "via": "sri",
+                      "error": "la consulta SRI solo acepta cédula (10) o "
+                               "RUC (13) digitos"}
+    if isinstance(res, dict) and res.get("success"):
+        return res.get("data"), {"available": True, "error": None,
+                                 "via": "sri"}
+    msg = res.get("error") if isinstance(res, dict) else "respuesta inválida"
+    return None, {"available": False, "error": msg, "via": "sri"}
+
+
+def _sri_consult(client, vat, via=None):
+    """Consulta al SRI; degrada con elegancia, jamás truena.
+
+    via=None | "odoo": consulta a través del ERP (l10n_ec.sri.ruc.service,
+    sistema de registro).  via="sri": consulta directa al SRI con
+    sri_client (caché + control de tasa + kill-switch, AGT-04)."""
     if not vat:
         return None, {"available": False, "error": "sin identificación"}
-    if client is None:
+    if via == "sri":
+        return _sri_consult_direct(vat)
+    if via not in (None, "odoo"):
         return None, {"available": False,
+                      "error": "via debe ser 'odoo' (ERP) o 'sri' (directo)"}
+    if client is None:
+        return None, {"available": False, "via": "odoo",
                       "error": "cliente Odoo no inicializado",
-                      "hint": "configure ODOO_URL y reinicie el gateway"}
+                      "hint": "configure ODOO_URL y reinicie el gateway, o "
+                              "use via=\"sri\" para consultar directo al SRI"}
     try:
         digits = str(vat).strip()
         if len(digits) == 13:
@@ -174,11 +207,12 @@ def _sri_consult(client, vat):
                                    "RUC (13) digitos"}
     except ToolError as exc:
         return None, {"available": False, "error": str(exc),
-                      "hint": exc.hint}
+                      "hint": exc.hint, "via": "odoo"}
     if isinstance(res, dict) and res.get("success"):
-        return res.get("data"), {"available": True, "error": None}
+        return res.get("data"), {"available": True, "error": None,
+                                 "via": "odoo"}
     msg = res.get("error") if isinstance(res, dict) else "respuesta inválida"
-    return None, {"available": False, "error": msg}
+    return None, {"available": False, "error": msg, "via": "odoo"}
 
 
 def _resolve_partner(client, args, required=True):
@@ -256,7 +290,7 @@ def tool_detect_taxpayer(client, args):
     profile = rules.taxpayer_profile(vat)
     sri_meta = {"available": False, "error": None}
     if args.get("consult_sri", True) and profile["id_type"] in ("ruc", "cedula"):
-        data, sri_meta = _sri_consult(client, vat)
+        data, sri_meta = _sri_consult(client, vat, via=args.get("via"))
         profile = rules.taxpayer_profile(vat, data)
     return {"status": "ok", "profile": profile, "sri": sri_meta,
             "es_consumidor_final": rules.is_consumidor_final(vat)}
@@ -273,7 +307,7 @@ def tool_validate_ruc(client, args):
         out["hint"] = "Verifique el número con el emisor del documento."
         return out
     if args.get("consult_sri", True) and v["id_type"] in ("ruc", "cedula"):
-        data, sri_meta = _sri_consult(client, vat)
+        data, sri_meta = _sri_consult(client, vat, via=args.get("via"))
         out["sri"] = sri_meta
         if data:
             out["sri_data"] = data
@@ -303,7 +337,8 @@ def tool_get_client_data(client, args):
     sri_meta = {"available": False, "error": None}
     sri_data = None
     if args.get("consult_sri", True) and profile["id_type"] in ("ruc", "cedula"):
-        sri_data, sri_meta = _sri_consult(client, partner.get("vat"))
+        sri_data, sri_meta = _sri_consult(client, partner.get("vat"),
+                                          via=args.get("via"))
         profile = rules.taxpayer_profile(partner.get("vat"), sri_data)
     company = _company_info(client)
     missing = rules.missing_invoice_data(
@@ -353,7 +388,8 @@ def tool_create_partner(client, args):
     if existing:
         return {"status": "ok", "already_exists": True,
                 "partner": _partner_dict(existing[0])}
-    sri_data, sri_meta = _sri_consult(client, v["input"])
+    sri_data, sri_meta = _sri_consult(client, v["input"],
+                                      via=args.get("via"))
     vals = {
         "name": name or (sri_data or {}).get("razon_social")
                 or (sri_data or {}).get("nombre_comercial") or "",
@@ -459,7 +495,8 @@ def tool_create_invoice(client, args):
     profile = rules.taxpayer_profile(partner.get("vat") or "")
     sri_meta = {"available": False, "error": None}
     if profile["id_type"] in ("ruc", "cedula"):
-        sri_data, sri_meta = _sri_consult(client, partner.get("vat"))
+        sri_data, sri_meta = _sri_consult(client, partner.get("vat"),
+                                          via=args.get("via"))
         profile = rules.taxpayer_profile(partner.get("vat"), sri_data)
     if profile["id_type"] == "ruc" and not profile["valid_checksum"]:
         return _err("el RUC %s no pasa la validación mod-11 del SRI; no se "
@@ -591,6 +628,23 @@ def tool_post_invoice(client, args):
         raise ToolError("factura %s no existe" % invoice_id)
     move = move[0]
     out = {"invoice_id": move["id"], "name": move.get("name")}
+    # Res. NAC-DGERCGC25-00000017: la transmisión al SRI ocurre en el mismo
+    # momento de la generación (sin ventanilla de días hábiles). Un
+    # comprobante con fecha de emisión en el pasado NO se confirma/transmite.
+    trans = rules.transmission_deadline(_to_date(move.get("invoice_date")),
+                                        doc_type="factura")
+    if trans.get("late"):
+        return _err(
+            "No se puede confirmar/transmitir la factura %s: %s"
+            % (move.get("name") or move["id"], trans["warning"]),
+            hint="La Res. NAC-DGERCGC25-00000017 exige transmitir en el mismo "
+                 "momento de la generación y no admite ventanilla de días "
+                 "hábiles. Si la fecha de emisión es correcta, gestione con su "
+                 "contador la nota que corresponda; si es un error de captura, "
+                 "corrija la fecha antes de confirmar.",
+            rule="transmission_late")
+    if trans.get("warning"):
+        out["warning"] = trans["warning"]
     if move.get("state") != "posted":
         _odoo_call(client, "account.move", "action_post", [[move["id"]]])
         out["posted"] = True
@@ -658,9 +712,13 @@ def tool_create_credit_note(client, args):
         partner_vat = prow[0].get("vat") if prow else None
     cf = rules.is_consumidor_final(partner_vat)
     inv_date = _to_date(inv.get("invoice_date"))
-    annul = rules.check_annul_allowed(inv_date, is_cf=cf)
+    # REGLA ÚNICA de anulación (rules.annulment_ok, D-03): consumidor final
+    # no anulable + día 7 del mes siguiente (Res. NAC-DGERCGC25-00000017).
+    # Se evalúa ANTES de crear comprobante alguno.
+    annul = rules.annulment_ok("consumidor_final" if cf else "invoice",
+                               inv_date)
     if not annul["allowed"]:
-        return _err(annul["error"],
+        return _err(annul["reason"],
                     hint="Solo se puede corregir dentro del plazo fiscal; "
                          "consulte con el contador.",
                     rule="anulacion_dia_7" if not cf else "cf_no_anulable")
@@ -696,7 +754,7 @@ def tool_create_credit_note(client, args):
            "original_invoice_id": invoice_id, "reason": reason,
            "cod_doc": "04",
            "annulment_deadline": annul.get("deadline"),
-           "warnings": [w for w in (annul.get("warning"),) if w]}
+           "warnings": []}
     if args.get("post", True):
         _odoo_call(client, "account.move", "action_post", [[refund_id]])
         out["posted"] = True
@@ -750,16 +808,52 @@ def tool_calculate_withholding(client, args):
         warnings = [w for w in (computed.get("warning"),) if w]
     else:
         iva = abs(inv.get("amount_tax") or 0.0)
-        split = rules.iva_retention_amount(iva, pct_arg or 30.0)
+        legal_hint = ("Tasas legales (F.104 casilleros 721-731): "
+                      "10/20/30/50/70/100. O deje percentage sin valor para "
+                      "derivar el casillero según la escala legal.")
+        if pct_arg is not None:
+            try:
+                pct = round(float(pct_arg), 2)
+            except (TypeError, ValueError):
+                return _err("porcentaje IVA inválido: %r" % (pct_arg,),
+                            hint=legal_hint)
+            if pct not in rules.VALID_IVA_RETENTION:
+                return _err("porcentaje IVA inválido: %s%% no es tasa legal"
+                            % pct, hint=legal_hint)
+            split = rules.iva_retention_amount(iva, pct)
+            warnings = ["retención IVA se aplica sobre el valor del IVA "
+                        "(%.2f); casillero F.104 %s"
+                        % (iva, rules.IVA_CASILLERO.get(pct, "?"))]
+        else:
+            # Sin porcentaje explícito se DERIVA del casillero legal con la
+            # escala doble (Res. NAC-DGERCGC20-00000061): nunca un 30% fijo.
+            company = _company_info(client,
+                                    (inv.get("company_id") or [None])[0])
+            prow = []
+            if inv.get("partner_id"):
+                prow = client.search_read(
+                    "res.partner", [("id", "=", inv["partner_id"][0])],
+                    ["vat", "l10n_ec_taxpayer_type"], limit=1)
+            ptype = prow[0].get("l10n_ec_taxpayer_type") if prow else None
+            bucket = rules.iva_retention_bucket(
+                category=args.get("category") or "bienes",
+                agent_especial=(company.get("taxpayer_type") == "special"
+                                or bool(company.get(
+                                    "resolucion_contribuyente_especial"))),
+                counterparty_especial=ptype == "special",
+                counterparty_obligated=ptype in ("special", "public_sector"),
+                is_exportador=company.get("taxpayer_type") == "exporter")
+            split = rules.iva_retention_amount(iva, bucket["percentage"])
+            warnings = [
+                "retención IVA se aplica sobre el valor del IVA (%.2f)" % iva,
+                "%s Casillero F.104: %s."
+                % (bucket["reason"], bucket["casillero"]),
+            ]
         base = split["base_iva"]
         pct = split["percentage"]
-        warnings = ["retención IVA se aplica sobre el valor del IVA "
-                    "(%.2f); el porcentaje corresponde al casillero del "
-                    "Formulario 104 (721=10%%, 723=20%%, 725=30%%, 727=50%%, "
-                    "729=70%%, 731=100%%)" % iva]
-        if split.get("warning"):
-            warnings.append(split["warning"])
-    due = rules.retention_deadline(_to_date(inv.get("invoice_date")))
+    due = rules.retention_deadline(
+        _to_date(inv.get("invoice_date")),
+        receipt_date=_to_date(args.get("receipt_date")))
     if due.get("warning"):
         warnings.append(due["warning"])
     amount = round(base * pct / 100.0, 2)
@@ -1275,7 +1369,11 @@ TOOLS = [
             "properties": {
                 "vat": {"type": "string", "description": "RUC (13) o cédula (10)"},
                 "consult_sri": {"type": "boolean",
-                                "description": "Consultar el SRI vía Odoo (default true)"},
+                                "description": "Consultar el SRI (default true)"},
+                "via": {"type": "string",
+                        "description": "odoo (ERP, default) | sri (consulta "
+                                       "directa al SRI con caché y control de "
+                                       "tasa, sri_client)"},
             },
             "required": ["vat"],
         },
@@ -1289,6 +1387,9 @@ TOOLS = [
             "properties": {
                 "vat": {"type": "string"},
                 "consult_sri": {"type": "boolean"},
+                "via": {"type": "string",
+                        "description": "odoo (ERP, default) | sri (directo "
+                                       "vía sri_client)"},
             },
             "required": ["vat"],
         },
@@ -1308,6 +1409,9 @@ TOOLS = [
                 "vat": {"type": "string"},
                 "search": {"type": "string", "description": "nombre a buscar"},
                 "consult_sri": {"type": "boolean"},
+                "via": {"type": "string",
+                        "description": "odoo (ERP, default) | sri (directo "
+                                       "vía sri_client)"},
             },
         },
         "handler": tool_get_client_data,
@@ -1326,6 +1430,9 @@ TOOLS = [
                 "email": {"type": "string"},
                 "phone": {"type": "string"},
                 "street": {"type": "string"},
+                "via": {"type": "string",
+                        "description": "odoo (ERP, default) | sri (directo "
+                                       "vía sri_client)"},
             },
             "required": ["vat"],
         },
@@ -1410,15 +1517,31 @@ TOOLS = [
         "description": (
             "Calcula la retención IR (Tabla 19) o IVA (casilleros F.104 "
             "721-731: 10/20/30/50/70/100%) sobre una factura y avisa si el "
-            "plazo de 5 días hábiles (LRTI art. 50; feriados ecuatorianos "
-            "incluidos) ya venció. No escribe nada."),
+            "plazo de 5 días hábiles (LRTI art. 50, corren desde la RECEPCIÓN "
+            "del comprobante; feriados ecuatorianos incluidos) ya venció. En "
+            "IVA sin porcentaje explícito se deriva el casillero por la escala "
+            "legal (Res. NAC-DGERCGC20-00000061); el porcentaje explícito se "
+            "valida contra las tasas legales. No escribe nada."),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "invoice_id": {"type": "integer"},
                 "tax_type": {"type": "string", "description": "renta | iva | isd"},
                 "percentage": {"type": "number"},
-                "category": {"type": "string", "description": "servicios | bienes"},
+                "category": {"type": "string",
+                             "description": "IVA: bienes | servicios | "
+                                            "consultoria | construccion | "
+                                            "honorarios | arrendamiento | "
+                                            "liquidacion_compra | "
+                                            "importacion_servicios | "
+                                            "combustibles. Renta: servicios | "
+                                            "bienes"},
+                "receipt_date": {"type": "string",
+                                 "description": "fecha de RECEPCIÓN del "
+                                                "comprobante (disparador legal "
+                                                "del plazo de 5 días hábiles; "
+                                                "sin ella se usa la fecha de "
+                                                "emisión)"},
             },
             "required": ["invoice_id"],
         },
@@ -1439,6 +1562,10 @@ TOOLS = [
                 "category": {"type": "string"},
                 "tax_id": {"type": "integer"},
                 "date": {"type": "string"},
+                "receipt_date": {"type": "string",
+                                 "description": "fecha de RECEPCIÓN del "
+                                                "comprobante (disparador legal "
+                                                "del plazo de 5 días hábiles)"},
                 "post": {"type": "boolean"},
                 "send_to_sri": {"type": "boolean"},
             },
@@ -1482,7 +1609,8 @@ TOOLS = [
         "name": "calculate_liquidation",
         "description": (
             "Calcula liquidación de beneficios sociales (décimo tercero, "
-            "décimo cuarto, fondos de reserva 8.33%, IESS con techo 25×SBU, "
+            "décimo cuarto, fondos de reserva 8.33%, IESS 9,45%/11,15% sobre "
+            "la totalidad de la remuneración (LSS art. 11, sin techo), "
             "opcional impuesto a la renta progresivo con la tabla de Odoo)."),
         "inputSchema": {
             "type": "object",

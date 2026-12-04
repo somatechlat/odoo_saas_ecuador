@@ -6,7 +6,9 @@ delimitado por newlines en stdin/stdout). Traduce llamadas MCP del agente a
 **JSON-RPC 2.0 sobre HTTP** contra Odoo, aplicando en el camino el motor de
 reglas ecuatoriano (`rules.py`): RUC/cédula mod-11/mod-10, tipo de persona
 jurídica/natural, Consumidor Final ≤ $50, anulación día 7, retención 5 días
-hábiles con feriados, tablas IR/IVA, IESS con techo 25×SBU.
+hábiles con feriados (LRTI art. 50, desde la recepción del comprobante),
+tablas IR/IVA, IESS sobre la totalidad de la remuneración (LSS art. 11,
+sin techo de aportación).
 
 > **stdout es exclusivamente el canal MCP.** Todo el logging va a stderr.
 
@@ -15,13 +17,25 @@ hábiles con feriados, tablas IR/IVA, IESS con techo 25×SBU.
 | Archivo | Rol |
 |---|---|
 | `server.py` | Entrada: loop stdio JSON-RPC (`initialize`, `tools/*`, `resources/*`, `ping`) |
-| `odoo_client.py` | Cliente JSON-RPC 2.0 de Odoo (`service/db|common|object`, auth por `session_id`) |
+| `odoo_client.py` | Cliente JSON-RPC 2.0 de Odoo (`service/db|common|object`, auth por `session_id`); credenciales obligatorias (`OdooConfigError` fail-fast) |
 | `tools.py` | 18 herramientas MCP + handlers; todo error vuelve estructurado |
 | `rules.py` | Motor de reglas ecuatoriano, **sin imports de Odoo** (unit-testeable offline) |
-| `test_server.py` | `unittest` stdlib: handshake real por subprocess + reglas (54 tests) |
-| `bridge.py` | **SOMATECH-ODOO-BRIDGE P1**: tokens HMAC-SHA256, RBAC Odoo→rol→entidades (deny-by-default), lecturas `kpis/list/detail` con registry de entidades (33 tests) |
+| `sri_client.py` | Consulta DIRECTA al SRI (catastro) con caché, control de tasa 2 s/5-min, reintentos y kill-switch (`SRI_DISABLED`) — control AGT-04. Integrado a las tools con `via="sri"` (no es código muerto) |
+| `test_server.py` | `unittest` stdlib: handshake real por subprocess + reglas (77 tests) |
+| `bridge.py` | **SOMATECH-ODOO-BRIDGE P1**: tokens HMAC-SHA256, RBAC Odoo→rol→entidades (deny-by-default), lecturas `kpis/list/detail` con registry de entidades |
 | `bridge_http.py` | API HTTP/JSON stdlib del bridge (`/auth/login`, `/api/...`, `/healthz`) + conector Odoo JSON-RPC |
-| `test_bridge.py` | Contract tests del bridge: token/RBAC/aislamiento de tenant/contratos + capa HTTP real en puerto efímero |
+| `test_bridge.py` | Contract tests del bridge: token/RBAC/aislamiento de tenant/contratos + capa HTTP real en puerto efímero (87 tests) |
+
+### Decisión sobre `sri_client.py` (D-05): **integrado, no borrado**
+
+Evidencia: (1) `docs/ISO/09_ARQUITECTURA_VERTICALES_WIZARD.md` asigna el
+control **AGT-04** (rate-limit 2 s / 5 por min, caché, kill-switch) a este
+archivo — borrarlo dejaría la arquitectura ISO sin implementación; (2) el
+servicio Odoo `l10n_ec.sri.ruc.service` replica el mismo mapeo pero vive
+dentro del ERP y no cubre el uso del gateway sin Odoo; (3) la integración es
+real y testeada: `detect_taxpayer` / `validate_ruc` / `get_client_data` /
+`create_partner` aceptan `via="sri"` y consultan por `sri_client`
+(tests `TestSriDirectConsult`, HTTP falso en memoria + kill-switch).
 
 ## Requisitos
 
@@ -44,8 +58,8 @@ del proyecto), ajustando la ruta absoluta:
       "environment": {
         "ODOO_URL": "http://localhost:8069",
         "ODOO_DB": "odooec",
-        "ODOO_USER": "admin",
-        "ODOO_PASSWORD": "admin",
+        "ODOO_USER": "<usuario Odoo>",
+        "ODOO_PASSWORD": "<clave o clave de aplicación>",
         "ODOO_TIMEOUT": "30"
       }
     }
@@ -53,12 +67,19 @@ del proyecto), ajustando la ruta absoluta:
 }
 ```
 
-Dentro del clúster Docker el `docker-compose.yml` ya define el servicio `mcp`
-(`python:3.12-slim`, monta este directorio en `/app/mcp_server`). Para probar
-a mano el transporte:
+`ODOO_URL`, `ODOO_USER` y `ODOO_PASSWORD` son **obligatorias** (argumentos o
+variables de entorno): sin ellas `OdooClient` lanza `OdooConfigError` al
+construirse (fail-fast; no existen credenciales por defecto tipo
+`admin/admin`). `ODOO_DB` (default `odooec`) y `ODOO_TIMEOUT` son opcionales.
+
+Este gateway **no es un servicio de `docker-compose.yml`**: usa transporte
+`stdio` y lo spawnea OpenCode como proceso local — el propio
+`docker-compose.yml` lo documenta en el bloque de comentarios
+**"AI AGENT GATEWAY"** (`# mcp: -> proceso local (python3 mcp_server/server.py)
+via OpenCode MCP`). Para probar a mano el transporte:
 
 ```bash
-docker compose run --rm mcp
+python3 mcp_server/server.py
 # y luego escribir líneas JSON, p.ej.:
 # {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}
 ```
@@ -102,31 +123,35 @@ curl -s localhost:8090/api/detail/lotes/45 -H "Authorization: Bearer $T"
 
 | Var | Default | Descripción |
 |---|---|---|
-| `ODOO_URL` | `http://odoo:8069` | URL base de Odoo (Docker); use `http://localhost:8069` en local |
+| `ODOO_URL` | — (**obligatoria**) | URL base de Odoo (Docker: `http://odoo:8069`; local: `http://localhost:8069`) |
 | `ODOO_DB` | `odooec` | Base de datos |
-| `ODOO_USER` | `admin` | Usuario |
-| `ODOO_PASSWORD` | `admin` | Contraseña |
+| `ODOO_USER` | — (**obligatoria**) | Usuario |
+| `ODOO_PASSWORD` | — (**obligatoria**) | Contraseña o clave de aplicación |
 | `ODOO_TIMEOUT` | `30` | Timeout HTTP (s) |
 | `BRIDGE_TOKEN_SECRET` | — (**obligatorio**) | Secreto HMAC de los tokens del bridge (SEC-01/02) |
 | `BRIDGE_HOST` | `127.0.0.1` | Bind del bridge HTTP |
 | `BRIDGE_PORT` | `8090` | Puerto del bridge HTTP |
+| `SRI_DISABLED` | `0` | `1` = kill-switch de la consulta directa al SRI (`sri_client`, AGT-04; modo sólo-caché) |
+
+Sin `ODOO_URL`/`ODOO_USER`/`ODOO_PASSWORD` el cliente Odoo **no se construye**
+(`OdooConfigError`, fail-fast): no hay credenciales por defecto.
 
 ## Herramientas
 
 | Tool | Qué hace (reglas aplicadas) |
 |---|---|
-| `detect_taxpayer` | CI/RUC, natural/jurídica (3er dígito), obligado contabilidad, contribuyente especial, agente de retención, RIMPE, checksum + estado SRI (degrada si el SRI no responde) |
-| `validate_ruc` | módulo-11/módulo-10 + consulta SRI |
+| `detect_taxpayer` | CI/RUC, natural/jurídica (3er dígito), obligado contabilidad, contribuyente especial, agente de retención, RIMPE, checksum + estado SRI (`via=odoo\|sri`; degrada si el SRI no responde) |
+| `validate_ruc` | módulo-11/módulo-10 + consulta SRI (`via=odoo\|sri`) |
 | `get_client_data` | Set legal completo de la factura + `missing_for_invoice` |
-| `create_partner` | Prefill vía `l10n_ec.sri.ruc.service.consultar_ruc`; devuelve `missing_from_sri` |
+| `create_partner` | Prefill vía SRI (`via=odoo\|sri`); devuelve `missing_from_sri` |
 | `create_invoice` | Detección de contribuyente, CF ≤ $50, `needs_data` + `question` si falta dato legal, codDoc 01/03 |
-| `post_invoice` | `action_post` + `action_send_sri` (l10n_ec_edi); devuelve clave 49 díg. + estado SRI |
-| `create_credit_note` | codDoc 04; CF no anulable; anulación solo hasta día 7 del mes siguiente |
-| `calculate_withholding` | IR Tabla 19 / IVA 30-70; avisa vencimiento de 5 días hábiles (sin escribir) |
-| `create_withholding` | `account.retention` (codDoc 07) con `l10n_ec.withholding.tax`; plazo 5 días hábiles |
+| `post_invoice` | `action_post` + `action_send_sri` (l10n_ec_edi); devuelve clave 49 díg. + estado SRI; **se niega** si la transmisión va fuera del momento de generación (Res. NAC-DGERCGC25-00000017) |
+| `create_credit_note` | codDoc 04; regla única de anulación `rules.annulment_ok` antes de crear nada: CF no anulable + solo hasta día 7 del mes siguiente |
+| `calculate_withholding` | IR Tabla 19 / IVA casilleros 721-731 (sin % se deriva de la escala legal Res. 61; % explícito validado); plazo 5 días hábiles desde la recepción (`receipt_date`) |
+| `create_withholding` | `account.retention` (codDoc 07) con `l10n_ec.withholding.tax`; plazo 5 días hábiles (acepta `receipt_date`) |
 | `generate_payslips` | `l10n_ec.payslip` para contratos activos + `action_confirm` |
 | `generate_iess_planilla` | Agrega aportes personal/patronal de payslips confirmados |
-| `calculate_liquidation` | Décimo 13/14, fondos 8.33%, IESS techo 25×SBU, renta progresiva opcional |
+| `calculate_liquidation` | Décimo 13/14, fondos 8.33%, IESS 9,45%/11,15% sobre toda la remuneración (sin techo), renta progresiva opcional |
 | `generate_ats` | `l10n_ec.ats.wizard.action_generate_ats` → XML ATS |
 | `get_sales_summary` | Ventas + NC por periodo, top clientes, estados SRI |
 | `get_ar_aging` | Buckets 0-30/31-60/61-90/90+ |
@@ -154,8 +179,8 @@ curl -s localhost:8090/api/detail/lotes/45 -H "Authorization: Bearer $T"
 ## Verificación
 
 ```bash
-python3 mcp_server/test_server.py     # 54 tests, sin Odoo
-python3 mcp_server/test_bridge.py     # 42 tests (bridge P1+P2), sin Odoo
+python3 mcp_server/test_server.py     # 77 tests, sin Odoo (3 se saltan sin stdnum)
+python3 mcp_server/test_bridge.py     # 87 tests (bridge P1+P2+P3), sin Odoo
 ```
 
 El test de handshake arranca `server.py` como subprocess, habla MCP real por

@@ -68,7 +68,7 @@ class L10nEcFormWizard(models.TransientModel):
         help="Ingresos no objeto de la renta incluidos en los ingresos "
              "contables del periodo (se excluyen de la base imponible).",
     )
-    otros_ingresos = fields.Float("Otros ingresos")
+    otros_ingresos = fields.Float("Otros ingresos (conciliacion)")
     otros_gastos = fields.Float("Otros gastos")
     participacion_trabajadores = fields.Float(
         "Participacion a trabajadores",

@@ -27,9 +27,18 @@ Covers:
 """
 
 import os
+import re
 import sys
 import unittest
 import xml.etree.ElementTree as ET
+
+# Odoo's test base class when the odoo runtime is importable (container /
+# odoo shell); plain unittest.TestCase for standalone `python3` runs.  See
+# the "Odoo --test-enable integration" block at the bottom.
+try:
+    from odoo.tests.common import BaseCase as _TestCaseBase
+except ImportError:  # no odoo on sys.path (host / standalone runs)
+    _TestCaseBase = unittest.TestCase
 
 _TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 _MODULE_DIR = os.path.dirname(_TESTS_DIR)
@@ -45,12 +54,13 @@ ATS_TEMPLATE = os.path.join(_MODULE_DIR, "data", "ats_template.xml")
 REPORTS_XML = os.path.join(_MODULE_DIR, "report", "reports.xml")
 REPORT_DIR = os.path.join(_MODULE_DIR, "report")
 COMMON_PY = os.path.join(_MODULE_DIR, "models", "l10n_ec_report_common.py")
+WIZARD_PY = os.path.join(_MODULE_DIR, "wizard", "form_wizard.py")
 
 
 # ===========================================================================
 # P1 - QWeb bodies must read the wizard data
 # ===========================================================================
-class TestFormTemplatesGetData(unittest.TestCase):
+class TestFormTemplatesGetData(_TestCaseBase):
     def _template(self, template_id):
         tree = ET.parse(FORM_TEMPLATES)
         for tmpl in tree.iter("template"):
@@ -82,7 +92,7 @@ class TestFormTemplatesGetData(unittest.TestCase):
 # ===========================================================================
 # P2 - Balance General with unclosed results
 # ===========================================================================
-class TestBalanceGeneralResult(unittest.TestCase):
+class TestBalanceGeneralResult(_TestCaseBase):
     def _unclosed_rows(self):
         return [
             {"code": "1010", "name": "Caja", "account_type": "asset_cash",
@@ -170,7 +180,7 @@ def _retention_rows():
     ]
 
 
-class TestForm103IVAISD(unittest.TestCase):
+class TestForm103IVAISD(_TestCaseBase):
     def test_rows_remain_ir_only(self):
         result = lib.form103_calculate(_retention_rows())
         self.assertEqual([r["code"] for r in result["rows"]], ["312"])
@@ -198,7 +208,7 @@ class TestForm103IVAISD(unittest.TestCase):
         self.assertNotIn("322", [r["code"] for r in result["rows"]])
 
 
-class TestLibroRetencionesTotals(unittest.TestCase):
+class TestLibroRetencionesTotals(_TestCaseBase):
     def test_amount_ir_excludes_isd(self):
         result = lib.libro_retenciones_rows(_retention_rows())
         totals = result["totals"]
@@ -239,7 +249,7 @@ def _all_codes(result):
     return codes
 
 
-class TestForm101Casilleros(unittest.TestCase):
+class TestForm101Casilleros(_TestCaseBase):
     def test_official_casilleros(self):
         result = lib.form101_calculate(dict(FORM_DATA))
         codes = _all_codes(result)
@@ -280,7 +290,7 @@ class TestForm101Casilleros(unittest.TestCase):
         self.assertEqual(result["saldo_tipo"], "A PAGAR")
 
 
-class TestForm102Casilleros(unittest.TestCase):
+class TestForm102Casilleros(_TestCaseBase):
     def test_official_casilleros(self):
         result = lib.form102_calculate(dict(FORM_DATA))
         codes = _all_codes(result)
@@ -331,7 +341,7 @@ class TestForm102Casilleros(unittest.TestCase):
 # ===========================================================================
 # P5 - ATS: supplier authorization, forma de pago, schema-clean template
 # ===========================================================================
-class TestATSCompraFields(unittest.TestCase):
+class TestATSCompraFields(_TestCaseBase):
     def _compra(self, **overrides):
         row = {
             "sustento": "01",
@@ -403,7 +413,7 @@ class TestATSCompraFields(unittest.TestCase):
         self.assertEqual(errors, [])
 
 
-class TestATSTemplate(unittest.TestCase):
+class TestATSTemplate(_TestCaseBase):
     def test_no_non_schema_tipo_ret(self):
         text = open(ATS_TEMPLATE, encoding="utf-8").read()
         self.assertNotIn("tipoRet", text)
@@ -428,7 +438,7 @@ class TestATSTemplate(unittest.TestCase):
 # ===========================================================================
 # P7 - printable reports for the mercantile registers
 # ===========================================================================
-class TestSociosActasReports(unittest.TestCase):
+class TestSociosActasReports(_TestCaseBase):
     def _report_records(self):
         tree = ET.parse(REPORTS_XML)
         records = []
@@ -473,7 +483,7 @@ class TestSociosActasReports(unittest.TestCase):
 # Scope directive: Ecuadorian legal unit is the SBU (never the Colombian
 # SMMLV) - with an honest migration for legacy ..._smmlv config params.
 # ===========================================================================
-class TestSbuUnitNaming(unittest.TestCase):
+class TestSbuUnitNaming(_TestCaseBase):
     def test_cap_param_uses_the_sbu_unit(self):
         for key, _label in lib.GASTOS_PERSONALES_CATEGORIES:
             self.assertEqual(
@@ -503,7 +513,7 @@ class TestSbuUnitNaming(unittest.TestCase):
 # NEC account-group labeling (clase 6 = COSTOS DE VENTAS Y PRODUCCIÓN) and
 # the formasDePago Many2one consumer (l10n_ec/l10n_ec_base squad findings).
 # ===========================================================================
-class TestNecClassSixLabel(unittest.TestCase):
+class TestNecClassSixLabel(_TestCaseBase):
     def test_group_labels_cover_class_six(self):
         # verified NEC convention (SUPERCIAS catalogo): clase 5 = costos y
         # gastos, clase 6 = costos de ventas y produccion.  Label only -
@@ -569,7 +579,7 @@ class TestNecClassSixLabel(unittest.TestCase):
         self.assertAlmostEqual(result["total_patrimonio"], 1000.0, places=2)
 
 
-class TestFormaPagoConsumerContract(unittest.TestCase):
+class TestFormaPagoConsumerContract(_TestCaseBase):
     def test_default_follows_the_base_module_create_rule(self):
         # l10n_ec_base/models/account_move.py create(): efectivo (cash
         # journal) -> code 01, any other journal -> code 20
@@ -627,6 +637,63 @@ class TestFormaPagoConsumerContract(unittest.TestCase):
             "forma_pago": "",
             "retentions": [],
         }
+
+
+class TestWizardFieldLabels(_TestCaseBase):
+    def test_wizard_field_labels_are_unique(self):
+        # Odoo warns "Two fields (...) of l10n_ec.form.wizard() have the
+        # same label" when two fields of one model share a label (export /
+        # mail-template pickers rely on the label).  The 101/102
+        # conciliation inputs must not collide with the pre-existing
+        # Form 107 income inputs (both had "Otros ingresos").
+        text = open(WIZARD_PY, encoding="utf-8").read()
+        labels = re.findall(r'fields\.\w+\(\s*"([^"]+)"', text)
+        duplicates = sorted({lb for lb in labels if labels.count(lb) > 1})
+        self.assertEqual(
+            duplicates, [],
+            "duplicate labels in l10n_ec.form.wizard: %s" % duplicates,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Odoo --test-enable integration
+# ---------------------------------------------------------------------------
+# Odoo's test loader (odoo/tests/loader.make_suite) collects this module
+# through tests/__init__.py, but odoo/tests/tag_selector.py silently SKIPS
+# any TestCase without test_tags ("no test_tag found"), make_suite() sorts
+# by test_sequence and odoo/tests/suite.py reads __unittest_skip__ on EVERY
+# test class.  The classes above run on odoo.tests.common.BaseCase when the
+# odoo runtime is importable (MetaCase then supplies that contract); the
+# explicit registration below fills it for plain `python3` runs and for
+# imports under a non-`odoo.addons.*` module name (where MetaCase's
+# odoo.addons guard does not fire), so the suite is COLLECTED AND EXECUTED
+# by `--test-enable` instead of silently skipped.
+def _register_with_odoo_runner(module_name, *classes):
+    for cls in classes:
+        cls.test_tags = {"standard", "at_install"}
+        cls.test_module = module_name
+        cls.test_class = cls.__name__
+        cls.test_sequence = 0
+        cls.__unittest_skip__ = False
+        cls.__unittest_skip_why__ = ""
+
+
+_register_with_odoo_runner(
+    "l10n_ec_reports",
+    TestFormTemplatesGetData,
+    TestBalanceGeneralResult,
+    TestForm103IVAISD,
+    TestLibroRetencionesTotals,
+    TestForm101Casilleros,
+    TestForm102Casilleros,
+    TestATSCompraFields,
+    TestATSTemplate,
+    TestSociosActasReports,
+    TestSbuUnitNaming,
+    TestNecClassSixLabel,
+    TestFormaPagoConsumerContract,
+    TestWizardFieldLabels,
+)
 
 
 if __name__ == "__main__":

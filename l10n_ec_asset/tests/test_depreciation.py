@@ -26,6 +26,14 @@ import importlib.util
 import os
 import unittest
 
+# Odoo's test base class when the odoo runtime is importable (container /
+# odoo shell); plain unittest.TestCase for standalone `python3` runs.  See
+# the "Odoo --test-enable integration" block at the bottom.
+try:
+    from odoo.tests.common import BaseCase as _TestCaseBase
+except ImportError:  # no odoo on sys.path (host / standalone runs)
+    _TestCaseBase = unittest.TestCase
+
 _TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 _MODULE_DIR = os.path.dirname(_TESTS_DIR)
 
@@ -55,7 +63,7 @@ ASSET_PY = os.path.join(_MODULE_DIR, "models", "asset.py")
 CATEGORY_PY = os.path.join(_MODULE_DIR, "models", "asset_category.py")
 
 
-class TestLinearSchedule(unittest.TestCase):
+class TestLinearSchedule(_TestCaseBase):
     def test_lorti_33_percent_fully_depreciates(self):
         # 33% x 3 years: 36 x 2.75% = 99% - the last line must absorb the
         # remaining 1% instead of leaving it on the books.
@@ -112,7 +120,7 @@ class TestLinearSchedule(unittest.TestCase):
                 1000.0, 0.0, 10.0, 0, datetime.date(2026, 1, 1))
 
 
-class TestNoHalfClaims(unittest.TestCase):
+class TestNoHalfClaims(_TestCaseBase):
     def test_manifest_claims_only_real_features(self):
         text = open(MANIFEST, encoding="utf-8").read()
         self.assertNotIn("Asset revaluation", text)
@@ -126,6 +134,36 @@ class TestNoHalfClaims(unittest.TestCase):
     def test_asset_schedule_uses_the_tested_lib(self):
         text = open(ASSET_PY, encoding="utf-8").read()
         self.assertIn("depreciation_lib.linear_depreciation_schedule", text)
+
+
+# ---------------------------------------------------------------------------
+# Odoo --test-enable integration
+# ---------------------------------------------------------------------------
+# Odoo's test loader (odoo/tests/loader.make_suite) collects this module
+# through tests/__init__.py, but odoo/tests/tag_selector.py silently SKIPS
+# any TestCase without test_tags ("no test_tag found"), make_suite() sorts
+# by test_sequence and odoo/tests/suite.py reads __unittest_skip__ on EVERY
+# test class.  The classes above run on odoo.tests.common.BaseCase when the
+# odoo runtime is importable (MetaCase then supplies that contract); the
+# explicit registration below fills it for plain `python3` runs and for
+# imports under a non-`odoo.addons.*` module name (where MetaCase's
+# odoo.addons guard does not fire), so the suite is COLLECTED AND EXECUTED
+# by `--test-enable` instead of silently skipped.
+def _register_with_odoo_runner(module_name, *classes):
+    for cls in classes:
+        cls.test_tags = {"standard", "at_install"}
+        cls.test_module = module_name
+        cls.test_class = cls.__name__
+        cls.test_sequence = 0
+        cls.__unittest_skip__ = False
+        cls.__unittest_skip_why__ = ""
+
+
+_register_with_odoo_runner(
+    "l10n_ec_asset",
+    TestLinearSchedule,
+    TestNoHalfClaims,
+)
 
 
 if __name__ == "__main__":

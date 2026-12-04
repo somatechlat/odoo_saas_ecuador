@@ -14,16 +14,20 @@ class TestEcChartTemplate(common.TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # SIN try_loading: el plan NEC se instala en la empresa por el
+        # camino real de instalación del módulo (auto-install de template
+        # del registry) y este test valida ese estado instalado. La
+        # re-carga manual `try_loading` NO es el camino del producto y es
+        # destructiva: account.chart.template._load borra account.move +
+        # TEMPLATE_MODELS de la empresa cuando `chart_template` no coincide
+        # (chart_template.py:207-217) y muere en _check_reconciliation
+        # sobre asientos conciliados cuando la DB tiene datos (ruta -u).
         cls.company = cls.env.company
-        cls.ChartTemplate = cls.env["account.chart.template"]
-        # Odoo 18 auto-instala `generic_coa` con el módulo account; el plan
-        # NEC sólo se carga si la empresa no lo tiene YA.
-        if cls.company.chart_template != "ec":
-            cls.ChartTemplate.sudo().try_loading("ec", cls.company)
 
     def _account(self, code):
         return self.env["account.account"].sudo().search(
-            [("code", "=", code)], limit=1
+            [("code", "=", code), ("company_ids", "in", self.company.ids)],
+            limit=1,
         )
 
     def test_chart_loaded(self):
@@ -45,7 +49,10 @@ class TestEcChartTemplate(common.TransactionCase):
 
     def test_six_groups_loaded(self):
         groups = self.env["account.group"].sudo().search(
-            [("code_prefix_start", "in", list("123456"))]
+            [
+                ("code_prefix_start", "in", list("123456")),
+                ("company_id", "=", self.company.id),
+            ]
         )
         prefixes = set(groups.mapped("code_prefix_start"))
         for digit in "123456":

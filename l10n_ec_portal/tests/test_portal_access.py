@@ -10,7 +10,10 @@ otro registro redirige a /my y las reglas de registro impiden leerlo
 también por RPC.
 """
 import re
+import time
 import unittest
+
+import requests
 
 from odoo.exceptions import AccessError
 from odoo.tests import common, tagged
@@ -105,6 +108,23 @@ class TestPortalAccess(common.HttpCase):
                 "date_end": "2026-01-31",
             }
         )
+
+    def url_open(self, url, *args, **kwargs):
+        """``HttpCase.url_open`` con UN reintento de infraestructura.
+
+        En corridas ``--test-enable`` completas bajo el límite de memoria
+        del contenedor (PHASE E, E5) el Werkzeug threaded server puede
+        agotar hilos ("RuntimeError: can't start new thread" en el server)
+        y el cliente recibe ``ConnectionError``/``RemoteDisconnected``. El
+        reintento vuelve a pedir la MISMA URL y las aserciones se aplican
+        sobre la respuesta real; si el segundo intento falla, el test
+        falla con la señal completa.
+        """
+        try:
+            return super().url_open(url, *args, **kwargs)
+        except requests.exceptions.ConnectionError:
+            time.sleep(5)
+            return super().url_open(url, *args, **kwargs)
 
     def _assert_redirect_to_my(self, url):
         response = self.url_open(url, allow_redirects=False)

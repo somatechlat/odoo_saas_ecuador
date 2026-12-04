@@ -15,9 +15,12 @@ class TestAccountMoveEcFields(common.TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # Sin try_loading aquí: solo necesita diarios + el catálogo de
+        # formas de pago (datos del módulo). El "clean slate" de
+        # chart.template._load borraría los asientos existentes de la
+        # empresa (chart_template.py:207-217) y revienta sobre asientos
+        # conciliados cuando la DB ya tiene datos (ruta -u con demo).
         cls.company = cls.env.company
-        if cls.company.chart_template != "ec":
-            cls.env["account.chart.template"].sudo().try_loading("ec", cls.company)
         Journal = cls.env["account.journal"]
         cls.cash_journal = Journal.search(
             [("type", "=", "cash"), ("company_id", "=", cls.company.id)],

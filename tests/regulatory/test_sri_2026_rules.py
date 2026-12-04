@@ -15,6 +15,12 @@ All values read from ir.config_parameter, NO HARDCODED VALUES.
 from odoo.tests import tagged, TransactionCase
 from datetime import date
 
+from odoo.addons.l10n_ec_withholding.models.l10n_ec_retention_tariff import (
+    ACTIVITY_TO_CATEGORY,
+    IVA_CASILLERO,
+    iva_retention_bucket,
+)
+
 
 @tagged("post_install", "-at_install", "l10n_ec", "regulatory", "sri_2026")
 class TestSri2026Rules(TransactionCase):
@@ -109,7 +115,7 @@ class TestSri2026Rules(TransactionCase):
     # =========================================================================
 
     def test_rule_no_hardcoded_cf_limit(self):
-        """[VIBE-RULE] CF limit no debe estar hardcodeado."""
+        """[SRI-2026-R05] CF limit no debe estar hardcodeado."""
         # Can change the value
         ICP = self.env["ir.config_parameter"].sudo()
         original = ICP.get_param("l10n_ec.consumidor_final_limit")
@@ -127,7 +133,7 @@ class TestSri2026Rules(TransactionCase):
             ICP.set_param("l10n_ec.consumidor_final_limit", "50")
 
     def test_rule_all_config_params_exist(self):
-        """[VIBE-RULE] Todos los parámetros deben ser configurables."""
+        """[SRI-2026-R06] Todos los parámetros deben ser configurables."""
         required_params = [
             "l10n_ec.consumidor_final_ruc",
             "l10n_ec.consumidor_final_limit",
@@ -140,7 +146,126 @@ class TestSri2026Rules(TransactionCase):
         for param in required_params:
             # Should be readable (may be None if not set, but should not error)
             try:
-                value = ICP.get_param(param)
-                # Pass if readable
+                ICP.get_param(param)
             except Exception as e:
                 self.fail(f"Config param {param} must be readable: {e}")
+
+
+# =========================================================================
+# RETENTION DATA: SHIPPED RECORDS vs THE LEGAL RULES
+# =========================================================================
+
+
+@tagged("post_install", "-at_install", "l10n_ec", "regulatory", "sri_2026")
+class TestSri2026RetentionData(TransactionCase):
+    """The shipped retention data must equal the published rules.
+
+    * IVA: the tariff-table rows equal iva_retention_bucket's GENERAL
+      scale, so the table and the bucket can never drift (MIRROR CONTRACT
+      with mcp_server/rules.py:iva_retention_bucket).
+    * Citations: every shipped l10n_ec.retention.code record carries its
+      resolution citation in ``notes``.
+    """
+
+    def test_iva_tariff_rows_equal_general_bucket(self):
+        """Each IVA tariff row is exactly the general-scale bucket."""
+        Tariff = self.env["l10n_ec.retention.tariff"]
+        for activity, category in ACTIVITY_TO_CATEGORY.items():
+            row = Tariff.search(
+                [("tax_type", "=", "iva"), ("activity", "=", activity)], limit=1
+            )
+            self.assertTrue(row, "Missing IVA tariff row for %s" % activity)
+            expected_pct, expected_casillero = iva_retention_bucket(category)
+            self.assertEqual(
+                row.withholding_tax_id.code, expected_casillero,
+                "IVA row for %s must be casillero %s (%s%%, general scale)"
+                % (activity, expected_casillero, expected_pct),
+            )
+            self.assertAlmostEqual(
+                row.withholding_tax_id.percentage, expected_pct, places=2
+            )
+
+    def test_iva_bucket_mirror_contract(self):
+        """iva_retention_bucket returns the exact (percentage, casillero)
+        of mcp_server/rules.py:iva_retention_bucket (Tabla 21 / F104,
+        Res. NAC-DGERCGC20-00000061 arts. 3, 5, 11)."""
+        cases = [
+            # (kwargs, expected)
+            ({"category": "honorarios"}, (100.0, "731")),              # Art. 3.c
+            ({"category": "liquidacion_compra"}, (100.0, "731")),      # Art. 3.c
+            ({"category": "importacion_servicios"}, (100.0, "731")),   # Art. 3.c
+            ({"category": "combustibles"}, (100.0, "731")),            # Art. 3.d
+            ({"category": "arrendamiento"}, (100.0, "731")),           # no obligado
+            ({"category": "arrendamiento", "counterparty_obligated": True},
+             (70.0, "729")),                                           # Art. 3.b
+            ({"category": "construccion"}, (30.0, "725")),             # siempre
+            ({"category": "bienes", "agent_especial": True,
+              "counterparty_especial": True}, (10.0, "721")),          # Art. 5.a
+            ({"category": "servicios", "agent_especial": True,
+              "counterparty_especial": True}, (20.0, "723")),          # Art. 5.b
+            ({"category": "bienes"}, (30.0, "725")),                   # Art. 3.a
+            ({"category": "servicios"}, (70.0, "729")),                # Art. 3.b
+            ({"category": "bienes", "is_exportador": True},
+             (100.0, "731")),                                           # Art. 11
+        ]
+        for kwargs, expected in cases:
+            self.assertEqual(
+                iva_retention_bucket(**kwargs), expected,
+                "iva_retention_bucket(%r) must be %r" % (kwargs, expected),
+            )
+
+    def test_iva_casillero_map_matches_f104(self):
+        """F104 casilleros: 721=10%, 723=20%, 725=30%, 727=50%, 729=70%,
+        731=100% (Res. NAC-DGERCGC20-00000061)."""
+        self.assertEqual(
+            IVA_CASILLERO,
+            {10: "721", 20: "723", 30: "725", 50: "727", 70: "729", 100: "731"},
+        )
+
+    def test_renta_tariff_rows_point_at_tabla_19_codes(self):
+        """The IR tariff rows use the codes of Res.
+        NAC-DGERCGC26-00000009 (Tabla 19)."""
+        expected = {
+            "goods": ("312", 2.0),
+            "services": ("307", 3.0),
+            "professional": ("303", 10.0),
+            "transport": ("310", 1.0),
+            "liquidacion": ("311", 3.0),
+        }
+        Tariff = self.env["l10n_ec.retention.tariff"]
+        for activity, (code, rate) in expected.items():
+            row = Tariff.search(
+                [("tax_type", "=", "renta"), ("activity", "=", activity)], limit=1
+            )
+            self.assertTrue(row, "Missing IR tariff row for %s" % activity)
+            self.assertEqual(row.withholding_tax_id.code, code)
+            self.assertAlmostEqual(row.withholding_tax_id.percentage, rate, places=2)
+
+    def test_retention_code_records_carry_resolution_citations(self):
+        """Every shipped code carries its resolution citation in notes:
+        IR codes cite the Tabla 19 resolution (or the dividend / RIMPE
+        norms of the chain), IVA codes cite the F104 resolution."""
+        chain = (
+            "NAC-DGERCGC26-00000009",  # IR, Tabla 19
+            "NAC-DGERCGC20-00000013",  # dividendos (LRTI art. 39.2)
+            "NAC-DGERCGC21-00000060",  # RIMPE (LRTI art. 97)
+        )
+        Code = self.env["l10n_ec.retention.code"]
+        for rec in Code.search([("type", "=", "ir")]):
+            self.assertTrue(
+                any(res in (rec.notes or "") for res in chain),
+                "IR code %s must cite a resolution of the normative chain"
+                % rec.code,
+            )
+        for rec in Code.search([("type", "=", "iva")]):
+            self.assertIn(
+                "NAC-DGERCGC20-00000061", rec.notes or "",
+                "IVA code %s must cite Res. NAC-DGERCGC20-00000061" % rec.code,
+            )
+        # Flagship rows of each norm of the chain.
+        self.assertIn("NAC-DGERCGC26-00000009", Code.search(
+            [("code", "=", "303"), ("type", "=", "ir")], limit=1).notes)
+        self.assertIn("NAC-DGERCGC20-00000013", Code.search(
+            [("code", "=", "325"), ("type", "=", "ir")], limit=1).notes)
+        self.assertIn("NAC-DGERCGC21-00000060", Code.search(
+            [("code", "=", "343"), ("type", "=", "ir")], limit=1).notes)

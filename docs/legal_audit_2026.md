@@ -90,11 +90,11 @@ Ubicaciones corregidas: `l10n_ec_withholding/data/retention_codes_2026.xml`,
 | 325 (antes "344") | 25% con código 344 | **Código 325** = 25% — Anticipo de utilidades/dividendos. El código 344 no es "dividendos" en Tabla 19. El record id `tax_ret_ir_344` se conserva para no romper BD. | 🔧 CORREGIDO |
 | 326 / 327 | 25% (sólo en dicts secundarios) | 12% ó 14% — Utilidades (persona natural/jurídica). Eliminado el 25% inexistente; añadido el código 325 en su lugar. | ✅ OK (tras corrección de dicts) |
 | 332 (antes "332B") | 0% con código 332B | **Código 332** = 0% — RIMPE Negocios Populares (332B es energía eléctrica, 0%). Record id `tax_ret_ir_332b` conservado. | 🔧 CORREGIDO |
-| 335 | 15% | 15% — Impuesto a la renta personas naturales | ✅ OK |
+| 335 | 15% | 15% — Loterías, rifas, pronósticos deportivos, apuestas y similares (el concepto "impuesto a la renta personas naturales" era erróneo) | 🔧 CORREGIDO (concepto) |
 | 336 / 337 | 2% / 3% per mil | 2% / 3% per mil — Servidumbre de paso / energía eléctrica | ✅ OK |
 | 340 | 1% | **3%** — Impuesto único a la exportación de banano | 🔧 CORREGIDO |
 | 343 (antes "343A") | 1% con código 343A | **Código 343** = 1% — RIMPE Emprendedores (343A = energía eléctrica, 2%). Record id `tax_ret_ir_343a` conservado. | 🔧 CORREGIDO |
-| 344A / 344B | 2% | 2% — Pensiones alimenticias (A) / herencias (B) | ✅ OK |
+| 344A / 344B / 344C | 2% | 2% — 344A pago local con tarjeta de crédito/débito reportada por la emisora o entidades del sistema financiero; 344B adquisición de sustancias minerales dentro del territorio nacional; 344C recepción de botellas plásticas no retornables de PET. El casillero 3440 = 3% ("otras retenciones aplicables el 3%"). Los conceptos anteriores ("pensiones alimenticias" / "herencias") eran erróneos. | 🔧 CORREGIDO (concepto) |
 | 500 | 25% (nombre incorrecto) | 25% ó 37% — Rentas pagadas a no residentes, rentas inmobiliarias. Nombre corregido. | 🔧 CORREGIDO (nombre; tasa base OK) |
 
 ## 3. (B) Retención de IVA — Tabla 21 / casilleros del Formulario 104
@@ -213,7 +213,7 @@ Ubicación: `l10n_ec_hr_payroll/data/l10n_ec_payroll_data.xml`.
 | Feriados nacionales (11 días) — `l10n_ec_withholding` | Lista fija corregida (ver fila siguiente) | Art. **65** Código del Trabajo (S8) | ✅ OK |
 | Feriados: se eliminaron **2 de febrero ("Día del Civismo"/27-feb)** y **3 de mayo** de `mcp_server/rules.py:ec_holidays` | El art. 65 NO incluye el 27 de febrero (DE 324 de 1948, no feriado nacional) ni el 3 de mayo | 🔧 CORREGIDO |
 | Plazo de emisión del comprobante de retención: 5 días hábiles (`RETENTION_BUSINESS_DAYS=5`, `mcp_server/rules.py:30`) | LRTI **art. 50**: la retención se causa en el pago/crédito y el comprobante debe entregarse dentro de **5 días hábiles** de recibido el comprobante de venta; Código Tributario **art. 12**: los "días" son hábiles. El código arranca el cómputo desde la **fecha de la factura** (aproximación; el reloj legal empieza en la **recepción** del comprobante) — documentado en el docstring. | ✅ OK (con limitación documentada) |
-| Citas erróneas "art. 17" (retenciones) y "art. 195" (fondos) | Ahora citan **LRTI art. 50 / Código Tributario arts. 7 y 29** y **Código del Trabajo art. 196** | 🔧 CORREGIDO |
+| Citas erróneas "art. 17" (retenciones) y "art. 195" (fondos) | Ahora citan **LRTI art. 50 / Código Tributario art. 12** y **Código del Trabajo art. 196** | 🔧 CORREGIDO |
 | Etiquetas Form 103/104 (`l10n_ec_reports/report_lib.py:1031-1049`) | Corregidas: eliminado el casillero obsoleto 302; añadidos 308/319/727/729/731; tasas IVA 10/20/30/50/70/100 | 🔧 CORREGIDO |
 | Split IVA "30% SENAE / 70% IESS (Decreto 745)" | **No existe en ninguna norma**. Eliminado de `mcp_server/rules.py` (`IVA_RETENTION_SPLIT*`), `server.py`, `tools.py`, `retention_split_config.xml` (ahora 100/0), `_l10n_ec_get_iva_split` (default 100/0), manifest, comentarios de `template_ec.py` y `account_retention.py`. El importe retenido se declara **íntegro al SRI** (casilleros 721–731). | 🗑 NO_APLICA (constante fabricada, eliminada) |
 
@@ -248,22 +248,24 @@ Ninguno de estos valores fue alterado; requieren confirmación antes del próxim
    norma (LRTI art. 50) cuenta desde la **recepción** del comprobante de venta. Implementar el
    campo "fecha de recepción" si el SRI lo exige en fiscalización.
 
-## 9. Tests que bloquean los valores corregidos (NO se modificaron, según lo acordado)
+## 9. Tests que fijaban valores legales obsoletos
 
-Se reportan — no se tocaron — porque fijan valores legales obsoletos:
+Los tests dentro del alcance del audit (`tests/unit/test_withholding.py`,
+`tests/regulatory/test_sri_2026_rules.py`, `l10n_ec_rimpe/tests/test_rimpe_logic.py`)
+fueron actualizados y ahora fijan los valores 2026. `mcp_server` queda fuera de
+alcance y se reporta sin tocar:
 
 | Test | Qué fija | Impacto |
 |---|---|---|
-| `tests/unit/test_withholding.py` — `EXPECTED_IR_RATES` | 304=8, 307=2, 308=2, 309=1, 312=1, 319=1, 320=1.75, 322=1, 323=2, 340=1, 344=25, 500=25 | Fallará con los valores 2026 corregidos; actualizar a la Tabla 19 (S1/S2). |
-| `tests/unit/test_withholding.py` — `EXPECTED_IVA_RATES` | 727=30, 729=100 | Fallará; correcto es 727=50, 729=70 (S4). |
+| `tests/unit/test_withholding.py` — `EXPECTED_IR_RATES` | (antes: 304=8, 307=2, 308=2, 309=1, 312=1, 319=1, 320=1.75, 322=1, 323=2, 340=1, 344=25, 500=25) | 🔧 ACTUALIZADO: fija la Tabla 19 completa de Res. NAC-DGERCGC26-00000009 (304=10, 307=3, 308=10, 309=3, 312=2, 319=2, 320=10, 322=2, 323=3, 340=3, 325=25, 500=25, …). |
+| `tests/unit/test_withholding.py` — `EXPECTED_IVA_RATES` | (antes: 727=30, 729=100) | 🔧 ACTUALIZADO: fija 727=50, 729=70 (Res. NAC-DGERCGC20-00000061, S4). |
 | `mcp_server/test_server.py::test_iva_split_30_70` | `iess_share == 70.0` | Fallará; ahora `iess_share=0.0` (constante fabricada eliminada). |
-| `l10n_ec_rimpe/tests/test_rimpe_logic.py` | Códigos 332B / 343A | Fallará; el código oficial es 332 / 343 (S1). |
+| `l10n_ec_rimpe/tests/test_rimpe_logic.py` | (antes: códigos 332B / 343A) | 🔧 ACTUALIZADO: fija 332 / 343 (S1). |
 
 Tests que **siguen pasando** tras las correcciones: `test_holidays_2026` (sólo afirma
-1-ene/2-16/2-17/4-3/5-1/12-25), `test_withholding.py` (tests de split que fijan parámetros
-explícitos 30/70), `test_reports_ats.py::test_labels_from_spec` (auto-referencial),
-`test_payroll.py` (SECAP/IECE 0.5), `test_payroll_calc_standalone.py` (escala de cesantía
-deprecada).
+1-ene/2-16/2-17/4-3/5-1/12-25), `test_reports_ats.py::test_labels_from_spec`
+(auto-referencial), `test_payroll.py` (SECAP/IECE 0.5), `test_payroll_calc_standalone.py`
+(escala de cesantía deprecada).
 
 ## 10. Notas de migración para bases de datos existentes
 

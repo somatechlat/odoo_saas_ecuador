@@ -239,44 +239,64 @@ l10n_ec_sri/models/sri_signer.py           # Firma XAdES-BES
 
 ### 4.1 Marco Legal
 
-- **Base**: Ley de Régimen Tributario Interno
-- **Resolución**: NAC-DGERCGC15-00000284 y actualizaciones
+- **Base**: Ley de Régimen Tributario Interno (LRTI) — retenciones en la fuente
+- **Tabla de porcentajes 2026**: Resolución **NAC-DGERCGC26-00000009** (RO 4º Sup. 233,
+  27-feb-2026), aplicable desde el 01-mar-2026 (anterior: NAC-DGERCGC15-00000284)
 
 ### 4.2 Códigos Retención IR
 
+> Fuente: Tabla 19, Res. NAC-DGERCGC26-00000009. La tabla completa (72 códigos) es la
+> única fuente de verdad operativa: `l10n_ec_withholding/data/retention_codes_2026.xml`.
+
 | Código | % | Concepto |
 |--------|---|----------|
-| 303 | 10% | Honorarios Profesionales |
-| 304 | 8% | Servicios Predomina Intelecto |
-| 307 | 2% | Servicios Mano de Obra |
-| 308 | 2% | Servicios Entre Sociedades |
-| 309 | 1% | Publicidad y Comunicación |
-| 310 | 1% | Transporte |
-| 312 | 1% | Bienes Muebles |
-| 319 | 1% | Arrendamiento Mercantil |
-| 320 | 1.75% | Arrendamiento Inmuebles |
-| 322 | 1% | Seguros y Reaseguros |
-| 323 | 2% | Rendimientos Financieros |
-| 340 | 1% | Artes Gráficas |
-| 344 | 25% | Dividendos Residentes |
-| 500 | 25% | Pagos Paraísos Fiscales |
+| 303 | 10% | Honorarios profesionales y servicios relacionados con el título profesional |
+| 304 | 10% | Servicios donde predomina el intelecto |
+| 307 | 3% | Servicios donde predomina la mano de obra |
+| 308 | 10% | Uso o aprovechamiento de la imagen o renombre |
+| 309 | 3% | Publicidad y agencias de comunicación |
+| 310 | 1% | Transporte privado de pasajeros o carga |
+| 312 | 2% | Transferencia de bienes muebles |
+| 319 | 2% | Arrendamiento mercantil |
+| 320 | 10% | Arrendamiento de bienes inmuebles |
+| 322 | 2% | Seguros y reaseguros |
+| 323 | 3% | Rendimientos financieros |
+| 325 | 25% | Anticipo de dividendos |
+| 340 | 3% | Impuesto único a la exportación de banano |
+| 500 | 25% (ó 37%) | Pagos a no residentes — rentas inmobiliarias |
+
+> **NOTA**: el código **344 no es "dividendos"**. El anticipo de dividendos es el
+> código **325 (25%)**. Los códigos del casillero 344 son: 344A/344B/344C (2%: pago
+> local con tarjeta de crédito/débito, sustancias minerales, botellas PET) y 3440
+> ("otras retenciones aplicables el 3%").
 
 ### 4.3 Códigos Retención IVA
 
-| Código | % | Aplicación |
-|--------|---|------------|
-| 721 | 10% | Bienes |
-| 723 | 20% | Servicios |
-| 725 | 30% | Bienes (Contribuyente Especial) |
-| 727 | 70% | Servicios (Contribuyente Especial) |
-| 729 | 100% | Liquidación de Compra |
-| 731 | 100% | Profesionales |
+> Fuente: Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020) y reformas
+> (NAC-DGERCGC21-00000037, NAC-DGERCGC23-00000026) — casilleros del Formulario 104.
+
+| Casillero | % | Aplicación |
+|-----------|---|------------|
+| 721 | 10% | Bienes (contribuyente especial que adquiere de otro contribuyente especial) |
+| 723 | 20% | Servicios y consultoría (contribuyente especial → contribuyente especial) |
+| 725 | 30% | Transferencia de bienes muebles; contratos de construcción |
+| 727 | 50% | IVA causado — casos expresamente previstos en la norma |
+| 729 | 70% | Servicios, consultoría y arrendamiento a obligados a llevar contabilidad |
+| 731 | 100% | Liquidación de compra, importación de servicios, honorarios, combustibles, arrendamiento a no obligados, exportador habitual y sector público |
 
 ### 4.4 Regla de 5 Días
 
-> **OBLIGATORIO**: La retención debe emitirse dentro de **5 días hábiles** desde la fecha de la factura.
+> **OBLIGATORIO**: El agente de retención emite el comprobante de retención al momento
+> del pago o crédito en cuenta y lo pone a disposición del proveedor dentro de
+> **5 días hábiles** contados desde la **recepción/presentación del comprobante de
+> venta** (LRTI art. 50: "dentro del término no mayor de cinco días de recibido el
+> comprobante de venta"; días hábiles: Código Tributario art. 12; Reglamento de
+> Comprobantes de Venta, D.E. 430, art. 8).
 
-**Implementación**: `l10n_ec_withholding/models/account_retention.py` - método `_check_5_day_rule()`
+**Implementación**: `l10n_ec_withholding/models/account_retention.py` — método
+`_check_5_day_rule()`. El sistema computa el plazo desde la **fecha de la factura**
+como aproximación conservadora (la factura no puede presentarse antes de emitirse);
+fines de semana y feriados ecuatorianos no computan.
 
 ### 4.5 Tipos de Contribuyentes
 
@@ -389,8 +409,14 @@ l10n_ec_hr_payroll/data/l10n_ec_salary_rule_data.xml  # Reglas salariales
 |----------|------|----------------|
 | **AD VALOREM** | 0-40% | CIF |
 | **FODINFA** | 0.5% | CIF |
-| **ISD** | 5% | Pago al exterior |
+| **ISD** | 5% (2,5% importaciones sectores productivos; 0% exentas) | Pago al exterior |
 | **IVA Importación** | 15% | CIF + Aranceles |
+
+> **ISD (Impuesto a la Salida de Divisas)**: base legal LRETE arts. 155-162 (tarifa 5%:
+> art. 162; exenciones: art. 159) y Reglamento (D.E. 1064, R.O. 771-S, 08-VI-2016 y
+> reformas); tarifas diferenciadas 2026: Acuerdo MPCEI-MPCEI-2026-0003-A. Códigos
+> operativos: `l10n_ec_withholding/data/retention_codes_2026.xml` (`isd_5`, `isd_2_5`,
+> `isd_0`).
 
 ### 6.3 Archivos de Implementación
 

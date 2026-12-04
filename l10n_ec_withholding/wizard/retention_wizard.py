@@ -10,6 +10,36 @@ class RetentionWizard(models.TransientModel):
     invoice_id = fields.Many2one("account.move", string="Invoice", required=True)
     partner_id = fields.Many2one(related="invoice_id.partner_id", string="Vendor")
     date = fields.Date(string="Date", default=fields.Date.context_today)
+    l10n_ec_isd_exemption_reason = fields.Selection(
+        [
+            ("none", "No exento (tarifa general del ISD)"),
+            ("cash_3sbu", "Efectivo hasta 3 SBU por salida (USD 1.446,00 en 2026)"),
+            ("transfer_3sbu", "Transferencias hasta 3 SBU por quincena"),
+            (
+                "cards",
+                "Tarjetas de crédito/débito hasta USD 5.188,26 por año "
+                "(2025-2027)",
+            ),
+            (
+                "external_financing",
+                "Financiamiento externo a >= 180 días (vivienda, "
+                "microcrédito, inversión productiva)",
+            ),
+            (
+                "international_orgs",
+                "Organismos internacionales y misiones diplomáticas",
+            ),
+            (
+                "exempt_imports",
+                "Importaciones de combustibles, sector farmacéutico o "
+                "maquinaria/energía (tarifa 0% 2026)",
+            ),
+        ],
+        string="ISD Exemption Reason",
+        default="none",
+        help="Exención o tarifa 0% del ISD (art. 159 LRETE; Acuerdo "
+             "MPCEI-MPCEI-2026-0003-A).",
+    )
 
     line_ids = fields.One2many(
         "l10n_ec.retention.wizard.line", "wizard_id", string="Withholding Lines"
@@ -26,8 +56,9 @@ class RetentionWizard(models.TransientModel):
             res["invoice_id"] = invoice.id
 
             # Pre-fill with the automatically detected withholding
-            # (product IR/IVA codes + SRI tariff table by RUC 4th digit /
-            # activity). The user can edit rates/codes before creating.
+            # (product IR/IVA codes + SRI tariff table by nature of the line,
+            # with agent-class overrides). The user can edit rates/codes
+            # before creating.
             if invoice.move_type == "in_invoice":
                 lines = []
                 for vals in invoice._l10n_ec_calculate_withholding_vals():
@@ -56,6 +87,7 @@ class RetentionWizard(models.TransientModel):
             "date": self.date,
             "company_id": self.invoice_id.company_id.id,
             "l10n_ec_sri_status": "draft",
+            "l10n_ec_isd_exemption_reason": self.l10n_ec_isd_exemption_reason,
             "retention_line_ids": [],
         }
 

@@ -25,7 +25,7 @@ Complete withholding management for Ecuador:
   729=70%, 731=100%) — there is no SENAE/IESS split of the IVA
   retention
 * Auto-detection on vendor bill confirmation (product codes + tariff
-  table by RUC 4th digit / activity)
+  table by nature of the line + agent class)
 * SRI electronic transmission (codDoc 07, reception + authorization)
 * XML generation and XAdES signing
 
@@ -44,7 +44,7 @@ Complete withholding management for Ecuador:
         "security/ir.model.access.csv",
         "data/l10n_ec_withholding.xml",
         "data/retention_codes_2026.xml",
-        "data/retention_split_config.xml",
+        "data/retention_config.xml",
         "data/retention_tariff_data.xml",
         "data/retention_template.xml",
         "views/account_retention_views.xml",

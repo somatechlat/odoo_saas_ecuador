@@ -55,8 +55,10 @@ class L10nEcFamilyBasket(models.Model):
         help="Value of CBA in January of the fiscal year",
     )
 
-    # Validation Rules (Resolution NAC-DGERCGC25-00000043)
-    # Rebate = Min(ProjectedExpenses, (N_Baskets * BasketCost)) * 18%
+    # Rebate rules (LORTI art. 10): rebaja = 18% of the lesser of
+    # (Projected Expenses) or (N_Baskets * BasketCost). N: 7/9/11/14/17/20
+    # canastas by family loads (0-5+); 100 canastas for catastrophic
+    # disease.
 
     @api.model
     def calculate_rebate(
@@ -68,13 +70,13 @@ class L10nEcFamilyBasket(models.Model):
         """
         config = self.search([("year", "=", year)], limit=1)
         if not config:
-            # Fallback safehouse or raise?
-            # Vibe Rule #1: No fake defaults. If no config, we can't calc.
+            # No CBA configured for the year: nothing can be computed
+            # (no fabricated defaults).
             return 0.0
 
         # Determine N (Number of Baskets) based on Loads or Disease
         if catastrophic_disease:
-            n_baskets = 20.0  # Max limit immediately
+            n_baskets = 100.0  # Catastrophic-disease cap: 100 canastas
         else:
             if family_loads == 0:
                 n_baskets = 7.0

@@ -15,3 +15,10 @@ class ResPartner(models.Model):
         string="Withholding Agent Resolution",
         help="SRI resolution number that grants the withholding-agent status.",
     )
+    l10n_ec_obligated_accounting = fields.Boolean(
+        string="Obligado a Llevar Contabilidad",
+        help="The counterparty is legally obligated to keep accounting "
+             "records. Needed for the IVA retention on real-estate leases: "
+             "100% when the lessor is NOT obligated, 70% when it is "
+             "(Res. NAC-DGERCGC20-00000061, Art. 3.b).",
+    )

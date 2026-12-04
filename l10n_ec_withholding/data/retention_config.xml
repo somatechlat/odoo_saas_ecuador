@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Withholding configuration parameters (legal audit 2026).
+
+    The former IVA distribution parameters (l10n_ec.withholding_iva_sri_pct /
+    l10n_ec.withholding_iva_iess_pct, the fabricated "30% SRI / 70% IESS"
+    split attributed to a non-existent "Decreto 745") were REMOVED: the
+    retained IVA is always deposited in full to the SRI under the matching
+    Formulario 104 casillero (721=10%, 723=20%, 725=30%, 727=50%, 729=70%,
+    731=100%). Upgraded databases get the legacy parameter values forced
+    back to 100/0 by the one-shot migration in
+    models/l10n_ec_withholding_tax.py:_l10n_ec_migrate_retention_data
+    (see docs/legal_audit_2026.md).
+-->
+<odoo>
+    <data noupdate="1">
+        <!-- Auto-detection of withholdings on vendor bill confirmation -->
+        <record id="l10n_ec_withholding_auto_detect" model="ir.config_parameter">
+            <field name="key">l10n_ec.withholding_auto_detect</field>
+            <field name="value">True</field>
+        </record>
+    </data>
+</odoo>

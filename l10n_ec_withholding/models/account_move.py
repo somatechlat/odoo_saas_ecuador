@@ -33,7 +33,9 @@ class AccountMove(models.Model):
     # computed from:
     #   * the product's explicit IR/IVA withholding codes (if set), else
     #   * the SRI tariff table (l10n_ec.retention.tariff) keyed by the
-    #     RUC 4th digit / activity of the vendor.
+    #     nature of the line, with agent-class overrides (contribuyente
+    #     especial, exportador habitual) computed from
+    #     res.partner.l10n_ec_taxpayer_type. No RUC-digit lookup exists.
     # =========================================================================
 
     def _l10n_ec_should_auto_withhold(self):

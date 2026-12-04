@@ -119,6 +119,48 @@ class AccountRetention(models.Model):
         "account.move", string="Related Bill", domain=[("move_type", "=", "in_invoice")]
     )
 
+    l10n_ec_isd_exemption_reason = fields.Selection(
+        [
+            ("none", "No exento (tarifa general del ISD)"),
+            (
+                "cash_3sbu",
+                "Efectivo hasta 3 SBU por salida (USD 1.446,00 en 2026)",
+            ),
+            (
+                "transfer_3sbu",
+                "Transferencias hasta 3 SBU por quincena",
+            ),
+            (
+                "cards",
+                "Tarjetas de crédito/débito hasta USD 5.188,26 por año "
+                "(2025-2027)",
+            ),
+            (
+                "external_financing",
+                "Financiamiento externo a >= 180 días (vivienda, "
+                "microcrédito, inversión productiva)",
+            ),
+            (
+                "international_orgs",
+                "Organismos internacionales y misiones diplomáticas",
+            ),
+            (
+                "exempt_imports",
+                "Importaciones de combustibles, sector farmacéutico o "
+                "maquinaria/energía (tarifa 0% 2026)",
+            ),
+        ],
+        string="ISD Exemption Reason",
+        default="none",
+        help="Reason why the salida de divisas is exempt or taxed at 0%. "
+             "Legal base: art. 159 de la Ley Reformatoria para la Equidad "
+             "Tributaria (exenciones del ISD) and Acuerdo "
+             "MPCEI-MPCEI-2026-0003-A (tarifas 0% 2026 de combustibles, "
+             "sector farmacéutico y maquinaria/equipos para energía). "
+             "The 2026 exempt band for cash/transferencias is 3 SBU "
+             "(3 x USD 482,00 = USD 1.446,00).",
+    )
+
     state = fields.Selection(
         [("draft", "Draft"), ("posted", "Posted"), ("cancel", "Cancelled")],
         string="Status",
@@ -266,7 +308,13 @@ class AccountRetention(models.Model):
         the python chart template codes are tried).
         """
         Account = self.env["account.account"].with_company(company)
-        domain = [("company_id", "in", (False, company.id))]
+        # account.account is shared across companies in this Odoo build
+        # (company_ids); empty = usable in every company.
+        domain = [
+            "|",
+            ("company_ids", "=", False),
+            ("company_ids", "in", [company.id]),
+        ]
         account = Account.search(domain + [("code", "in", codes)], limit=1)
         if not account:
             for pattern in name_patterns:
@@ -276,24 +324,13 @@ class AccountRetention(models.Model):
         return account
 
     @api.model
-    def _l10n_ec_get_iva_split(self):
-        """
-        Distribution of the withheld IVA. The retained amount goes in FULL
-        to the SRI (Formulario 104 casillero 721-731); there is NO legal
-        split with the IESS (the former "30% SRI / 70% IESS" cited as
-        "Decreto 745" had no legal basis and was corrected in the 2026
-        legal audit — see docs/legal_audit_2026.md). Ratios remain as
-        ir.config_parameter for backward compatibility (default 100/0).
-        """
-        ICP = self.env["ir.config_parameter"].sudo()
-        sri_pct = float(ICP.get_param("l10n_ec.withholding_iva_sri_pct", "100"))
-        iess_pct = float(ICP.get_param("l10n_ec.withholding_iva_iess_pct", "0"))
-        return sri_pct, iess_pct
-
     def _l10n_ec_get_liability_accounts(self):
-        """Returns (ir_account, iva_sri_account, iess_account). Raises if the
-        SRI accounts are missing; the IESS account is only required when a
-        legacy IVA split share > 0 is configured (deprecated)."""
+        """Returns (ir_account, iva_sri_account, isd_account).
+
+        Raises if the SRI accounts are missing. The ISD account lookup
+        prefers a dedicated "ISD por Pagar" liability; the shipped NEC chart
+        only provides 1.01.04.04 "ISD Pagado" (the account the ``isd_5``
+        tax template posts to), used as the documented fallback."""
         self.ensure_one()
         company = self.company_id
         ir_account = self._l10n_ec_find_account(
@@ -306,11 +343,17 @@ class AccountRetention(models.Model):
             codes=["2010403", "2010503", "2.01.03.03"],
             name_patterns=["%retenc%iva%por pagar%"],
         )
-        iess_account = self._l10n_ec_find_account(
+        isd_account = self._l10n_ec_find_account(
             company,
-            codes=["2010301", "2.01.04.01"],
-            name_patterns=["%aporte personal%"],
+            codes=["2010306", "2.01.03.06"],
+            name_patterns=["%isd%por pagar%", "%salida de divisas%por pagar%"],
         )
+        if not isd_account:
+            isd_account = self._l10n_ec_find_account(
+                company,
+                codes=["1010404", "1.01.04.04"],
+                name_patterns=["%isd pagado%", "%impuesto a la salida%"],
+            )
         missing = [
             label
             for label, account in (
@@ -328,7 +371,7 @@ class AccountRetention(models.Model):
                 )
                 % (self.name, "\n- ".join(missing))
             )
-        return ir_account, iva_sri_account, iess_account
+        return ir_account, iva_sri_account, isd_account
 
     def _l10n_ec_create_journal_entry(self):
         """
@@ -337,10 +380,14 @@ class AccountRetention(models.Model):
         * IR (renta):  Dr Accounts Payable (vendor)
                        Cr Retención en la Fuente por Pagar (SRI)
         * IVA:         Dr Accounts Payable (vendor)
-                       Cr Retención IVA por Pagar (SRI) — full amount
-                       [deprecated legacy split (30/70 SRI/IESS, "Decreto
-                       745") had no legal basis; the whole retained IVA is
-                       deposited to the SRI — docs/legal_audit_2026.md]
+                       Cr Retención IVA por Pagar (SRI) — ALWAYS the full
+                       retained amount (Formulario 104 casilleros 721-731).
+                       There is NO split of the retained IVA with the IESS
+                       or any third party: the former "30% SRI / 70% IESS"
+                       ("Decreto 745") had no legal basis and was removed
+                       in the 2026 legal audit (docs/legal_audit_2026.md).
+        * ISD:         Dr Accounts Payable (vendor)
+                       Cr ISD por Pagar / ISD Pagado (SRI)
 
         The IVA amount applies to every IVA withholding, including the
         100% cases (codes 729/731).
@@ -367,7 +414,7 @@ class AccountRetention(models.Model):
                 % self.company_id.name
             )
 
-        ir_account, iva_sri_account, iess_account = (
+        ir_account, iva_sri_account, isd_account = (
             self._l10n_ec_get_liability_accounts()
         )
 
@@ -380,19 +427,31 @@ class AccountRetention(models.Model):
             sum(line.amount for line in self.retention_line_ids
                 if line.tax_type == "2")
         )
+        isd_total = currency.round(
+            sum(line.amount for line in self.retention_line_ids
+                if line.tax_type == "6")
+        )
         unsupported = [
             line.tax_code for line in self.retention_line_ids
-            if line.tax_type not in ("1", "2")
+            if line.tax_type not in ("1", "2", "6")
         ]
         if unsupported:
             raise UserError(
                 _(
                     "Withholding %s: unsupported tax type for journal entry: %s. "
-                    "Only Renta (1) and IVA (2) are supported."
+                    "Only Renta (1), IVA (2) and ISD (6) are supported."
                 )
                 % (self.name, ", ".join(unsupported))
             )
-        if not ir_total and not iva_total:
+        if isd_total and not isd_account:
+            raise UserError(
+                _(
+                    "Withholding %s: chart of accounts is missing an ISD "
+                    "account ('ISD por Pagar' or 1.01.04.04 'ISD Pagado')."
+                )
+                % self.name
+            )
+        if not ir_total and not iva_total and not isd_total:
             raise UserError(
                 _("Withholding %s has no withholdable amount.") % self.name
             )
@@ -431,22 +490,13 @@ class AccountRetention(models.Model):
             _add(ir_account, 0.0, ir_total)
 
         if iva_total:
-            sri_pct, _iess_pct = self._l10n_ec_get_iva_split()
-            sri_amount = currency.round(iva_total * sri_pct / 100.0)
-            iess_amount = currency.round(iva_total - sri_amount)
+            # 100% of the retained IVA is owed to the SRI. No split.
             _add(payable, iva_total, 0.0)
-            _add(iva_sri_account, 0.0, sri_amount)
-            if iess_amount:
-                # Legacy configurable split (>0) only; not the legal rule.
-                if not iess_account:
-                    raise UserError(
-                        _(
-                            "Chart of accounts is missing the account for "
-                            "'Aporte Personal IESS por Pagar' required by the "
-                            "configured legacy IVA split."
-                        )
-                    )
-                _add(iess_account, 0.0, iess_amount)
+            _add(iva_sri_account, 0.0, iva_total)
+
+        if isd_total:
+            _add(payable, isd_total, 0.0)
+            _add(isd_account, 0.0, isd_total)
 
         move = (
             self.env["account.move"]

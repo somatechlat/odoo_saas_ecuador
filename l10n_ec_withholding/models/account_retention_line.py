@@ -33,16 +33,27 @@ class AccountRetentionLine(models.Model):
     )
 
     # Related fields for ease of use/display
+    # Related fields (store=True): mark precompute so the computed `amount`
+    # below stays precompute-able (odoo/fields.py force-disables precompute
+    # on a field that depends on a non-precomputed stored computed field).
     tax_code = fields.Char(
-        related="tax_id.code", string="Código", store=True, readonly=True
+        related="tax_id.code", string="Código", store=True, readonly=True,
+        precompute=True,
     )
     percentage = fields.Float(
-        related="tax_id.percentage", string="Porcentaje %", store=True, readonly=True
+        related="tax_id.percentage", string="Porcentaje %", store=True,
+        readonly=True, precompute=True,
     )
 
     base = fields.Monetary(string="Base Imponible", required=True)
+    # precompute=True: a stored computed field with a NOT NULL column must be
+    # computed BEFORE the INSERT (see odoo/models.py:_add_precomputed_values).
     amount = fields.Monetary(
-        string="Valor Retenido", required=True, compute="_compute_amount", store=True
+        string="Valor Retenido",
+        required=True,
+        compute="_compute_amount",
+        store=True,
+        precompute=True,
     )
 
     # Document Sustento (if multi-invoice retention allowed, usually 1-to-1 but data structure supports N)

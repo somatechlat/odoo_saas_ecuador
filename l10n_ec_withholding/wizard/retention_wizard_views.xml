@@ -12,6 +12,7 @@
                     </group>
                     <group>
                         <field name="date"/>
+                        <field name="l10n_ec_isd_exemption_reason"/>
                     </group>
                 </group>
                 <notebook>

@@ -2,85 +2,111 @@
 <!--
     Default SRI withholding tariff table (Tabla 19 / Tabla 21).
 
-    Lookup: (tax type, RUC 4th digit of the vendor, activity of the line).
-    Rows with a concrete RUC digit take precedence over these 'any' rows,
-    so digit-specific overrides can be added as data without code changes.
+    Lookup: (tax type, nature of the line). NO RUC-digit lookup exists: the
+    SRI does not key withholdings on any RUC digit; agent-class situations
+    (contribuyente especial, exportador habitual) are computed from
+    res.partner.l10n_ec_taxpayer_type in
+    models/l10n_ec_retention_tariff.py:resolve.
+
+    RATES AND CITATIONS (legal audit 2026):
+    * IR (Tabla 19): Res. NAC-DGERCGC26-00000009 (RO 4o Sup. 233,
+      27-02-2026), in force since 01-03-2026.
+        - bienes (transferencia de bienes muebles)        312 = 2%
+        - servicios (mano de obra)                       307 = 3%
+        - honorarios profesionales                       303 = 10%
+        - transporte                                     310 = 1%
+        - liquidacion de compra (nivel cultural o
+          rusticidad)                                    311 = 3%
+    * IVA (Tabla 21 / F104): Res. NAC-DGERCGC20-00000061 (RO 473,
+      29-sep-2020) arts. 3 and 5, reforms NAC-DGERCGC21-00000037 and
+      NAC-DGERCGC23-00000026.
+        - bienes (Art. 3.a)                              725 = 30%
+        - servicios y consultoria (Art. 3.b)             729 = 70%
+        - transporte (servicio)                          729 = 70%
+        - honorarios profesionales (Art. 3.c)            731 = 100%
+        - liquidacion de compra (Art. 3.c)               731 = 100%
+
+    The rows below are the GENERAL scale; the tax records themselves
+    (data/retention_codes_2026.xml) are the single source of rates and
+    carry the full citations.
 -->
 <odoo>
     <data noupdate="1">
 
-        <!-- ==================== IVA (Tabla 21) ==================== -->
-        <record id="tariff_iva_goods_any" model="l10n_ec.retention.tariff">
-            <field name="tax_type">iva</field>
-            <field name="ruc_digit">any</field>
-            <field name="activity">goods</field>
-            <field name="sequence">10</field>
-            <field name="withholding_tax_id" ref="tax_ret_iva_725"/>
-        </record>
-        <record id="tariff_iva_services_any" model="l10n_ec.retention.tariff">
-            <field name="tax_type">iva</field>
-            <field name="ruc_digit">any</field>
-            <field name="activity">services</field>
-            <field name="sequence">10</field>
-            <field name="withholding_tax_id" ref="tax_ret_iva_727"/>
-        </record>
-        <record id="tariff_iva_professional_any" model="l10n_ec.retention.tariff">
-            <field name="tax_type">iva</field>
-            <field name="ruc_digit">any</field>
-            <field name="activity">professional</field>
-            <field name="sequence">10</field>
-            <field name="withholding_tax_id" ref="tax_ret_iva_731"/>
-        </record>
-        <record id="tariff_iva_liquidacion_any" model="l10n_ec.retention.tariff">
-            <field name="tax_type">iva</field>
-            <field name="ruc_digit">any</field>
-            <field name="activity">liquidacion</field>
-            <field name="sequence">10</field>
-            <field name="withholding_tax_id" ref="tax_ret_iva_729"/>
-        </record>
-        <record id="tariff_iva_transport_any" model="l10n_ec.retention.tariff">
-            <field name="tax_type">iva</field>
-            <field name="ruc_digit">any</field>
-            <field name="activity">transport</field>
-            <field name="sequence">10</field>
-            <field name="withholding_tax_id" ref="tax_ret_iva_725"/>
-        </record>
-
         <!-- ==================== RENTA (Tabla 19) ==================== -->
+        <!-- Res. NAC-DGERCGC26-00000009 (RO 4o Sup. 233, 27-02-2026) -->
         <record id="tariff_renta_goods_any" model="l10n_ec.retention.tariff">
             <field name="tax_type">renta</field>
-            <field name="ruc_digit">any</field>
             <field name="activity">goods</field>
             <field name="sequence">10</field>
             <field name="withholding_tax_id" ref="tax_ret_ir_312"/>
         </record>
         <record id="tariff_renta_services_any" model="l10n_ec.retention.tariff">
             <field name="tax_type">renta</field>
-            <field name="ruc_digit">any</field>
             <field name="activity">services</field>
             <field name="sequence">10</field>
             <field name="withholding_tax_id" ref="tax_ret_ir_307"/>
         </record>
         <record id="tariff_renta_professional_any" model="l10n_ec.retention.tariff">
             <field name="tax_type">renta</field>
-            <field name="ruc_digit">any</field>
             <field name="activity">professional</field>
             <field name="sequence">10</field>
             <field name="withholding_tax_id" ref="tax_ret_ir_303"/>
         </record>
         <record id="tariff_renta_transport_any" model="l10n_ec.retention.tariff">
             <field name="tax_type">renta</field>
-            <field name="ruc_digit">any</field>
             <field name="activity">transport</field>
             <field name="sequence">10</field>
             <field name="withholding_tax_id" ref="tax_ret_ir_310"/>
         </record>
+        <!-- Liquidacion de compra: code 311 = 3% (was wrongly mapped to
+             312 = 2% before the audit). -->
         <record id="tariff_renta_liquidacion_any" model="l10n_ec.retention.tariff">
             <field name="tax_type">renta</field>
-            <field name="ruc_digit">any</field>
             <field name="activity">liquidacion</field>
             <field name="sequence">10</field>
-            <field name="withholding_tax_id" ref="tax_ret_ir_312"/>
+            <field name="withholding_tax_id" ref="tax_ret_ir_311"/>
+        </record>
+
+        <!-- ==================== IVA (Tabla 21) ==================== -->
+        <!-- Res. NAC-DGERCGC20-00000061 arts. 3 y 5 -->
+        <record id="tariff_iva_goods_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">goods</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_725"/>
+        </record>
+        <!-- Servicios = 70% (casillero 729); was wrongly mapped to 727
+             (50%) before the audit. -->
+        <record id="tariff_iva_services_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">services</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_729"/>
+        </record>
+        <!-- Honorarios profesionales: retencion absoluta 100% (Art. 3.c). -->
+        <record id="tariff_iva_professional_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">professional</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_731"/>
+        </record>
+        <!-- Liquidacion de compra: retencion absoluta 100% (Art. 3.c); was
+             wrongly mapped to 729 (70%) before the audit. -->
+        <record id="tariff_iva_liquidacion_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">liquidacion</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_731"/>
+        </record>
+        <!-- Transporte es un servicio: 70% (Art. 3.b, casillero 729); was
+             wrongly mapped to 725 (30%, escala de bienes) before the
+             audit. -->
+        <record id="tariff_iva_transport_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">transport</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_729"/>
         </record>
 
     </data>

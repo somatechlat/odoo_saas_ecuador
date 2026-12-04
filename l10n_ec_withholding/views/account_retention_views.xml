@@ -44,6 +44,7 @@
                             <group>
                                 <field name="date"/>
                                 <field name="company_id" groups="base.group_multi_company"/>
+                                <field name="l10n_ec_isd_exemption_reason"/>
                             </group>
                         </group>
                         <notebook>

@@ -34,14 +34,37 @@ class L10nEcWithholdingTax(models.Model):
     # ------------------------------------------------------------------
     # DATA MIGRATION (legal audit 2026)
     # ------------------------------------------------------------------
-    # Pre-audit rows whose xmlid does not match the SRI code they hold.
+    # Pre-audit rows whose xmlid does not match the SRI code they hold:
+    # xmlid -> SRI code of the corrected record carried under that xmlid.
     # The 2026 rewrite of data/retention_codes_2026.xml uses xmlids that
-    # match the codes, so these three rows would collide on
-    # unique(code, type) with the corrected records and must go away.
-    _STALE_TAX_XMLIDS = (
-        "tax_ret_ir_344",   # actually holds code 325 (anticipo dividendos)
-        "tax_ret_ir_332b",  # actually holds code 332 (RIMPE Negocios Populares)
-        "tax_ret_ir_343a",  # actually holds code 343 (RIMPE Emprendedores)
+    # match the codes, so the pre-audit rows would collide on
+    # unique(code, type) with the corrected records and must go away. A
+    # row found under one of these xmlids is stale ONLY when its code
+    # differs from the corrected code, so a re-run can never destroy
+    # corrected data.
+    _STALE_TAX_XMLIDS = {
+        "tax_ret_ir_344": "344",     # stale row holds code 325 (anticipo dividendos)
+        "tax_ret_ir_332b": "332B",   # stale row holds code 332 (RIMPE Negocios Populares)
+        "tax_ret_ir_343a": "343A",   # stale row holds code 343 (RIMPE Emprendedores)
+    }
+
+    # Shipped tariff rows (data/retention_tariff_data.xml, noupdate="1").
+    # Pre-audit databases hold the OLD rows under these xmlids and
+    # ir.model.data.noupdate=1 prevents the corrected values from ever
+    # loading, so the rows are deleted once and recreated from the data
+    # file at the end of the same module load (the file is loaded after
+    # this model's data file).
+    _TARIFF_XMLIDS = (
+        "tariff_renta_goods_any",
+        "tariff_renta_services_any",
+        "tariff_renta_professional_any",
+        "tariff_renta_transport_any",
+        "tariff_renta_liquidacion_any",
+        "tariff_iva_goods_any",
+        "tariff_iva_services_any",
+        "tariff_iva_professional_any",
+        "tariff_iva_liquidacion_any",
+        "tariff_iva_transport_any",
     )
 
     @api.model
@@ -54,6 +77,10 @@ class L10nEcWithholdingTax(models.Model):
         ``l10n_ec_withholding.retention_data_migrated`` so it runs exactly
         once per database.
 
+        0. Deletes the pre-audit ``l10n_ec.retention.tariff`` rows shipped
+           under ``_TARIFF_XMLIDS`` so data/retention_tariff_data.xml
+           recreates them with the corrected codes (guarded by
+           ``l10n_ec_withholding.tariff_data_migrated``).
         1. Deletes the duplicated ``l10n_ec.retention.code`` records that
            l10n_ec_base/data/l10n_ec_config_data.xml used to ship (they
            collide with this module's own records on unique(code, type)
@@ -63,12 +90,29 @@ class L10nEcWithholdingTax(models.Model):
            such a row, the row is kept (history of what was applied at the
            time), archived, and its code is suffixed so the corrected
            record can be created without violating unique(code, type).
+        3. Resets the legacy IVA split parameters to 100/0.
         """
         ICP = self.env["ir.config_parameter"].sudo()
+        imd = self.env["ir.model.data"].sudo()
+
+        # 0) Pre-audit tariff rows -> recreate from the corrected data file.
+        if ICP.get_param("l10n_ec_withholding.tariff_data_migrated") != "2026-12":
+            Tariff = self.env["l10n_ec.retention.tariff"].sudo()
+            for xmlid in self._TARIFF_XMLIDS:
+                ref = imd.search(
+                    [("module", "=", "l10n_ec_withholding"), ("name", "=", xmlid)],
+                    limit=1,
+                )
+                if not ref:
+                    continue
+                row = Tariff.browse(ref.res_id).exists()
+                ref.unlink()
+                if row:
+                    row.unlink()
+            ICP.set_param("l10n_ec_withholding.tariff_data_migrated", "2026-12")
+
         if ICP.get_param("l10n_ec_withholding.retention_data_migrated") == "2026-12":
             return True
-
-        imd = self.env["ir.model.data"].sudo()
 
         # 1) Legacy duplicated l10n_ec.retention.code rows (unreferenced).
         legacy_refs = imd.search(
@@ -88,7 +132,7 @@ class L10nEcWithholdingTax(models.Model):
 
         # 2) Pre-audit l10n_ec.withholding.tax rows with mismatched xmlids.
         Line = self.env["account.retention.line"].sudo()
-        for xmlid in self._STALE_TAX_XMLIDS:
+        for xmlid, corrected_code in self._STALE_TAX_XMLIDS.items():
             ref = imd.search(
                 [("module", "=", "l10n_ec_withholding"), ("name", "=", xmlid)],
                 limit=1,
@@ -96,6 +140,9 @@ class L10nEcWithholdingTax(models.Model):
             if not ref:
                 continue
             row = self.sudo().browse(ref.res_id).exists()
+            if row and row.code == corrected_code:
+                # Already the corrected record (safe re-run): keep it.
+                continue
             # The xmlid entry always goes: if it survived, loading the
             # corrected record with the same xmlid would UPDATE the stale
             # row instead of creating the corrected one.
@@ -112,6 +159,24 @@ class L10nEcWithholdingTax(models.Model):
                 )
             elif row:
                 row.unlink()
+
+        # 3) Legacy IVA split parameters (the fabricated "30% SRI / 70%
+        #    IESS" split): force them back to 100/0 so upgraded databases
+        #    can never route retained IVA away from the SRI, and drop the
+        #    stale xmlid rows (the records are no longer shipped).
+        ICP.set_param("l10n_ec.withholding_iva_sri_pct", "100")
+        ICP.set_param("l10n_ec.withholding_iva_iess_pct", "0")
+        for param_xmlid in (
+            "l10n_ec_withholding_iva_sri_pct",
+            "l10n_ec_withholding_iva_iess_pct",
+        ):
+            imd.search(
+                [
+                    ("module", "=", "l10n_ec_withholding"),
+                    ("name", "=", param_xmlid),
+                ],
+                limit=1,
+            ).unlink()
 
         ICP.set_param("l10n_ec_withholding.retention_data_migrated", "2026-12")
         return True

@@ -11,7 +11,7 @@ class ProductTemplate(models.Model):
         domain="[('type', '=', 'renta')]",
         help="SRI income-tax withholding code applied to purchases of this "
              "product (Tabla 19). Leave empty to use the tariff table "
-             "(RUC 4th digit / activity).",
+             "(nature of the line).",
     )
     l10n_ec_iva_retention_tax_id = fields.Many2one(
         "l10n_ec.withholding.tax",
@@ -19,7 +19,7 @@ class ProductTemplate(models.Model):
         domain="[('type', '=', 'iva')]",
         help="SRI VAT withholding code applied to purchases of this product "
              "(Tabla 21). Leave empty to use the tariff table "
-             "(RUC 4th digit / activity).",
+             "(nature of the line + agent class).",
     )
     l10n_ec_withholding_activity = fields.Selection(
         [
@@ -33,7 +33,9 @@ class ProductTemplate(models.Model):
         compute="_compute_l10n_ec_withholding_activity",
         store=True,
         readonly=False,
-        default="goods",
+        # No default: a default value lands in create() vals and SKIPS the
+        # compute below (making every service product look like goods).
+        # The compute covers both cases from product type.
         help="Nature used to pick the withholding tariff when no explicit "
              "IR/IVA code is set on the product.",
     )

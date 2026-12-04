@@ -3,8 +3,21 @@
 Withholding Module Tests
 ========================
 
-Tests retenciones IR, IVA, and Dividend withholding.
-All rates from ir.config_parameter.
+Tests retenciones IR, IVA, ISD and the dividend withholding.
+
+Legal sources (audit 2026):
+* IR (Tabla 19): Res. NAC-DGERCGC26-00000009 (RO 4o Sup. 233, 27-02-2026),
+  in force since 01-03-2026.
+* IVA (Tabla 21 / F104): Res. NAC-DGERCGC20-00000061 (RO 473, 29-sep-2020)
+  arts. 3, 5 and 11, reforms NAC-DGERCGC21-00000037 and
+  NAC-DGERCGC23-00000026.
+* ISD: LRETE arts. 155-162 and Reglamento (D.E. 1064, RO 771-S,
+  08-VI-2016).
+* Dividends: LRTI art. 39.2 (Ley Orgánica de Transparencia Social,
+  RO Supl. 112, 28-08-2025).
+
+The rate tables are legal data: the lock tests below pin every shipped
+code so the values can never drift from the published resolutions.
 """
 from datetime import date
 
@@ -14,173 +27,224 @@ from odoo.exceptions import ValidationError, UserError
 
 @tagged("post_install", "-at_install", "l10n_ec", "withholding")
 class TestWithholding(TransactionCase):
-    """Tests for Ecuador Withholding (Retenciones)."""
+    """Representative rates and the dividend computation (LRTI art. 39.2)."""
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.ICP = cls.env["ir.config_parameter"].sudo()
+    # =====================================================================
+    # IR WITHHOLDING CODES (Res. NAC-DGERCGC26-00000009, Tabla 19)
+    # =====================================================================
 
-    # =========================================================================
-    # IR WITHHOLDING RATES
-    # =========================================================================
-
-    def test_withholding_ir_rates_exist(self):
-        """[WITH-01] IR withholding rates configured."""
-        # Tax template should have IR retention taxes
-        taxes = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "Retención IR%"),
-                ("type_tax_use", "=", "purchase"),
-            ]
+    def _tax(self, ttype, code):
+        return self.env["l10n_ec.withholding.tax"].search(
+            [("type", "=", ttype), ("code", "=", code)], limit=1
         )
-        self.assertTrue(len(taxes) > 0, "IR withholding taxes should exist")
+
+    def test_withholding_ir_codes_exist(self):
+        """IR withholding codes configured."""
+        taxes = self.env["l10n_ec.withholding.tax"].search(
+            [("type", "=", "renta")]
+        )
+        self.assertTrue(len(taxes) > 0, "IR withholding codes should exist")
 
     def test_withholding_ir_10_honorarios(self):
-        """[WITH-02] IR 10% Honorarios rate."""
-        tax = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "%10%Honorarios%"),
-            ],
-            limit=1,
-        )
-        if tax:
-            self.assertEqual(abs(tax.amount), 10.0, "IR Honorarios should be 10%")
+        """IR 303 Honorarios profesionales = 10%."""
+        tax = self._tax("renta", "303")
+        self.assertTrue(tax)
+        self.assertAlmostEqual(tax.percentage, 10.0, places=2)
 
-    def test_withholding_ir_8_profesionales(self):
-        """[WITH-03] IR 8% Profesionales rate."""
-        tax = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "%8%Profesional%"),
-            ],
-            limit=1,
-        )
-        if tax:
-            self.assertEqual(abs(tax.amount), 8.0, "IR Profesionales should be 8%")
+    def test_withholding_ir_10_profesionales(self):
+        """IR 304 Servicios profesionales = 10% (Tabla 19)."""
+        tax = self._tax("renta", "304")
+        self.assertTrue(tax)
+        self.assertAlmostEqual(tax.percentage, 10.0, places=2)
 
-    # =========================================================================
-    # IVA WITHHOLDING RATES
-    # =========================================================================
+    def test_withholding_ir_3_servicios(self):
+        """IR 307 Servicios (mano de obra) = 3%."""
+        tax = self._tax("renta", "307")
+        self.assertTrue(tax)
+        self.assertAlmostEqual(tax.percentage, 3.0, places=2)
 
-    def test_withholding_iva_rates_exist(self):
-        """[WITH-04] IVA withholding rates configured."""
-        taxes = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "Retención IVA%"),
-                ("type_tax_use", "=", "purchase"),
-            ]
+    # =====================================================================
+    # IVA WITHHOLDING CODES (Res. NAC-DGERCGC20-00000061, Tabla 21)
+    # =====================================================================
+
+    def test_withholding_iva_codes_exist(self):
+        """IVA withholding codes configured."""
+        taxes = self.env["l10n_ec.withholding.tax"].search(
+            [("type", "=", "iva")]
         )
-        self.assertTrue(len(taxes) > 0, "IVA withholding taxes should exist")
+        self.assertTrue(len(taxes) > 0, "IVA withholding codes should exist")
 
     def test_withholding_iva_30_bienes(self):
-        """[WITH-05] IVA 30% Bienes rate."""
-        tax = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "%IVA 30%"),
-            ],
-            limit=1,
-        )
-        if tax:
-            self.assertEqual(abs(tax.amount), 30.0, "IVA Bienes CE should be 30%")
+        """IVA 725 = 30% (general scale, bienes, Art. 3.a)."""
+        tax = self._tax("iva", "725")
+        self.assertTrue(tax)
+        self.assertAlmostEqual(tax.percentage, 30.0, places=2)
+
+    def test_withholding_iva_50(self):
+        """IVA 727 = 50% (only the cases expressly provided by rule)."""
+        tax = self._tax("iva", "727")
+        self.assertTrue(tax)
+        self.assertAlmostEqual(tax.percentage, 50.0, places=2)
 
     def test_withholding_iva_70_servicios(self):
-        """[WITH-06] IVA 70% Servicios rate."""
-        tax = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "%IVA 70%"),
-            ],
-            limit=1,
-        )
-        if tax:
-            self.assertEqual(abs(tax.amount), 70.0, "IVA Servicios CE should be 70%")
+        """IVA 729 = 70% (general scale, servicios, Art. 3.b)."""
+        tax = self._tax("iva", "729")
+        self.assertTrue(tax)
+        self.assertAlmostEqual(tax.percentage, 70.0, places=2)
 
     def test_withholding_iva_100_total(self):
-        """[WITH-07] IVA 100% Total rate."""
-        tax = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "%IVA 100%"),
-            ],
-            limit=1,
-        )
-        if tax:
-            self.assertEqual(abs(tax.amount), 100.0, "IVA 100% should exist")
+        """IVA 731 = 100% (retencion absoluta, Art. 3.c-d)."""
+        tax = self._tax("iva", "731")
+        self.assertTrue(tax)
+        self.assertAlmostEqual(tax.percentage, 100.0, places=2)
 
-    # =========================================================================
-    # DIVIDEND WITHHOLDING (2026 Regulation)
-    # =========================================================================
+    # =====================================================================
+    # ISD (LRETE arts. 155-162)
+    # =====================================================================
 
-    def test_dividend_10_non_resident(self):
-        """[WITH-08] Dividend 10% for non-residents."""
-        tax = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "%Dividendos 10%"),
-            ],
-            limit=1,
-        )
-        if tax:
-            self.assertEqual(
-                abs(tax.amount), 10.0, "Dividend non-resident should be 10%"
-            )
+    def test_isd_rates(self):
+        """ISD 5% general / 2.5% sectores productivos / 0% exentos."""
+        for code, rate in (("isd_5", 5.0), ("isd_2_5", 2.5), ("isd_0", 0.0)):
+            tax = self._tax("isd", code)
+            self.assertTrue(tax, "Missing ISD code %s" % code)
+            self.assertAlmostEqual(tax.percentage, rate, places=2)
+
+    # =====================================================================
+    # DIVIDEND WITHHOLDING (LRTI art. 39.2)
+    # =====================================================================
 
     def test_dividend_12_resident(self):
-        """[WITH-09] Dividend 12% for residents."""
-        tax = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "%Dividendos 12%"),
-            ],
-            limit=1,
-        )
-        if tax:
-            self.assertEqual(abs(tax.amount), 12.0, "Dividend resident should be 12%")
+        """12% to resident natural persons, with the 3 SBU exempt band."""
+        Tax = self.env["l10n_ec.withholding.tax"]
+        res = Tax.compute_dividend_withholding("resident_pn", 10000.0)
+        self.assertAlmostEqual(res["rate"], 12.0, places=2)
+        self.assertAlmostEqual(res["exempt_base"], 3 * 482.0, places=2)
+        self.assertAlmostEqual(res["taxable_base"], 10000.0 - 1446.0, places=2)
+        self.assertAlmostEqual(res["withholding"], 1026.48, places=2)
+
+    def test_dividend_10_non_resident(self):
+        """10% to non-residents; no exempt band."""
+        Tax = self.env["l10n_ec.withholding.tax"]
+        res = Tax.compute_dividend_withholding("nonresident", 10000.0)
+        self.assertAlmostEqual(res["rate"], 10.0, places=2)
+        self.assertAlmostEqual(res["exempt_base"], 0.0, places=2)
+        self.assertAlmostEqual(res["withholding"], 1000.0, places=2)
 
     def test_dividend_14_tax_haven(self):
-        """[WITH-10] Dividend 14% for tax havens."""
-        tax = self.env["account.tax"].search(
-            [
-                ("name", "ilike", "%Dividendos 14%"),
-            ],
-            limit=1,
+        """14% for tax havens / failure to report corporate ownership."""
+        Tax = self.env["l10n_ec.withholding.tax"]
+        for beneficiary in ("paraiso", "nonresident_info_fail"):
+            res = Tax.compute_dividend_withholding(beneficiary, 10000.0)
+            self.assertAlmostEqual(res["rate"], 14.0, places=2)
+            self.assertAlmostEqual(res["withholding"], 1400.0, places=2)
+
+    def test_dividend_franja_exenta_3_sbu(self):
+        """The exempt band is 3 x SBU = USD 1.446,00 (2026: SBU 482)."""
+        Tax = self.env["l10n_ec.withholding.tax"]
+        self.assertAlmostEqual(Tax._l10n_ec_get_sbu(), 482.0, places=2)
+        # Small distribution: fully exempt for resident PN.
+        res = Tax.compute_dividend_withholding("resident_pn", 1000.0)
+        self.assertAlmostEqual(res["exempt_base"], 1000.0, places=2)
+        self.assertAlmostEqual(res["taxable_base"], 0.0, places=2)
+        self.assertAlmostEqual(res["withholding"], 0.0, places=2)
+        # Without the band the whole base is taxable.
+        res = Tax.compute_dividend_withholding(
+            "resident_pn", 1000.0, exempt_band=False
         )
-        if tax:
-            self.assertEqual(abs(tax.amount), 14.0, "Dividend tax haven should be 14%")
+        self.assertAlmostEqual(res["taxable_base"], 1000.0, places=2)
+        self.assertAlmostEqual(res["withholding"], 120.0, places=2)
+
+    def test_dividend_0_pct_residents(self):
+        """Resident societies/trusts/acciones (codes 328/329/331): 0%."""
+        Tax = self.env["l10n_ec.withholding.tax"]
+        for beneficiary in ("resident_society", "resident_trust", "resident_actions"):
+            res = Tax.compute_dividend_withholding(beneficiary, 50000.0)
+            self.assertAlmostEqual(res["rate"], 0.0, places=2)
+            self.assertAlmostEqual(res["withholding"], 0.0, places=2)
+
+    def test_dividend_invalid_inputs(self):
+        """Unknown beneficiary or negative distribution must fail loudly."""
+        Tax = self.env["l10n_ec.withholding.tax"]
+        with self.assertRaises(UserError):
+            Tax.compute_dividend_withholding("alien_corp", 1000.0)
+        with self.assertRaises(UserError):
+            Tax.compute_dividend_withholding("resident_pn", -1.0)
+
+    def test_dividend_tariffs_locked(self):
+        """The LRTI art. 39.2 tariffs are legal data: lock them."""
+        self.assertEqual(
+            self.env["l10n_ec.withholding.tax"]._DIVIDEND_TARIFFS,
+            {
+                "resident_pn": 12.0,
+                "nonresident": 10.0,
+                "nonresident_beneficiary_pn": 12.0,
+                "nonresident_info_fail": 14.0,
+                "paraiso": 14.0,
+                "resident_society": 0.0,
+                "resident_trust": 0.0,
+                "resident_actions": 0.0,
+            },
+        )
 
 
 # ===========================================================================
 # AUDIT LOCKS: SRI RATE TABLES (2026)
 # ===========================================================================
 
-# SRI Tabla 19 (Impuesto a la Renta) - legal constants, must not drift.
+# SRI Tabla 19 (Impuesto a la Renta), Res. NAC-DGERCGC26-00000009
+# (RO 4o Sup. 233, 27-02-2026), in force since 01-03-2026. Legal
+# constants, must not drift.
 EXPECTED_IR_RATES = {
-    "303": 10.0,
-    "304": 8.0,
-    "307": 2.0,
-    "308": 2.0,
-    "309": 1.0,
-    "310": 1.0,
-    "312": 1.0,
-    "319": 1.0,
-    "320": 1.75,
-    "322": 1.0,
-    "323": 2.0,
-    "340": 1.0,
-    "344": 25.0,
-    "500": 25.0,
+    "303": 10.0, "303A": 5.0,
+    "304": 10.0, "304A": 10.0, "304B": 10.0, "304C": 10.0, "304D": 10.0,
+    "304E": 10.0,
+    "307": 3.0, "308": 10.0, "309": 3.0, "310": 1.0, "311": 3.0,
+    "312": 2.0, "312A": 1.0, "312C": 1.75,
+    "314A": 10.0, "314B": 10.0, "314C": 10.0, "314D": 10.0,
+    "319": 2.0, "320": 10.0, "322": 2.0,
+    "323": 3.0, "323O": 0.0,
+    "324A": 2.0, "324B": 2.0, "324C": 2.0,
+    "325": 25.0, "3250": 0.0, "325A": 25.0,
+    "326": 12.0, "327": 12.0,
+    "328": 0.0, "329": 0.0, "331": 0.0,
+    "332": 0.0, "332B": 0.0,
+    "333": 10.0, "334": 2.0, "335": 15.0,
+    "336": 0.2, "337": 0.3,
+    "340": 3.0, "343": 1.0,
+    "343A": 2.0, "343B": 2.0, "343C": 2.0,
+    "3440": 3.0, "344A": 2.0, "344B": 2.0,
+    "3482": 5.0,
+    # No residentes / regímenes de menor imposición (CDI 3-15% noted in
+    # the record names; the statutory rate stays 25% where applicable).
+    "500": 25.0, "501": 25.0, "501A": 25.0, "503": 25.0,
+    "504": 10.0, "504A": 12.0, "504B": 14.0, "504C": 14.0, "504D": 14.0,
+    "504E": 25.0, "504F": 25.0, "504G": 25.0, "504H": 25.0, "504I": 25.0,
+    "504J": 25.0,
+    "505": 25.0, "509": 25.0, "510": 25.0, "511": 25.0, "512": 25.0,
 }
 
-# SRI Tabla 21 (IVA) - legal constants, must not drift.
+# SRI Tabla 21 (IVA / F104 casilleros), Res. NAC-DGERCGC20-00000061.
+# Legal constants, must not drift.
 EXPECTED_IVA_RATES = {
     "721": 10.0,
     "723": 20.0,
     "725": 30.0,
-    "727": 70.0,
-    "729": 100.0,
+    "727": 50.0,
+    "729": 70.0,
     "731": 100.0,
+}
+
+# ISD (LRETE arts. 155-162). Legal constants, must not drift.
+EXPECTED_ISD_RATES = {
+    "isd_0": 0.0,
+    "isd_2_5": 2.5,
+    "isd_5": 5.0,
 }
 
 
 @tagged("post_install", "-at_install", "l10n_ec", "withholding")
 class TestWithholdingRateTables(TransactionCase):
-    """Locks the SRI IR/IVA withholding code+rate tables (audit items 1-2)."""
+    """Locks the SRI IR/IVA/ISD withholding code+rate tables."""
 
     def test_ir_rate_table_locked(self):
         """All SRI Tabla 19 codes exist with the legally correct rate."""
@@ -212,8 +276,24 @@ class TestWithholdingRateTables(TransactionCase):
                 msg="IVA code %s must be %s%% (SRI Tabla 21)" % (code, rate),
             )
 
+    def test_isd_rate_table_locked(self):
+        """All ISD codes exist with the legally correct rate."""
+        Tax = self.env["l10n_ec.withholding.tax"]
+        for code, rate in EXPECTED_ISD_RATES.items():
+            tax = Tax.search(
+                [("code", "=", code), ("type", "=", "isd")], limit=1
+            )
+            self.assertTrue(tax, "Missing ISD code %s" % code)
+            self.assertAlmostEqual(
+                tax.percentage,
+                rate,
+                places=2,
+                msg="ISD code %s must be %s%% (LRETE arts. 155-162)"
+                % (code, rate),
+            )
+
     def test_base_retention_code_table_ir(self):
-        """l10n_ec_base reference table (l10n_ec.retention.code) matches IR rates."""
+        """l10n_ec_base reference table (l10n_ec.retention.code) matches IR."""
         Code = self.env["l10n_ec.retention.code"]
         for code, rate in EXPECTED_IR_RATES.items():
             rec = Code.search([("code", "=", code), ("type", "=", "ir")], limit=1)
@@ -224,7 +304,7 @@ class TestWithholdingRateTables(TransactionCase):
             )
 
     def test_base_retention_code_table_iva(self):
-        """l10n_ec_base reference table (l10n_ec.retention.code) matches IVA rates."""
+        """l10n_ec_base reference table (l10n_ec.retention.code) matches IVA."""
         Code = self.env["l10n_ec.retention.code"]
         for code, rate in EXPECTED_IVA_RATES.items():
             rec = Code.search([("code", "=", code), ("type", "=", "iva")], limit=1)
@@ -236,7 +316,7 @@ class TestWithholdingRateTables(TransactionCase):
 
 
 # ===========================================================================
-# AUDIT LOCK: 5-BUSINESS-DAY RULE (Código Tributario art. 17)
+# AUDIT LOCK: 5-BUSINESS-DAY RULE (LRTI art. 50 + Código Tributario art. 12)
 # ===========================================================================
 
 
@@ -244,8 +324,9 @@ class TestWithholdingRateTables(TransactionCase):
 class TestFiveBusinessDayRule(TransactionCase):
     """
     The comprobante de retención must be issued within 5 BUSINESS days of
-    the vendor bill date. Weekends and Ecuadorian holidays (fixed + Carnival
-    + Good Friday + company leaves) are NOT counted.
+    the vendor bill date (LRTI art. 50 + Código Tributario art. 12).
+    Weekends and Ecuadorian holidays (fixed + Carnival + Good Friday +
+    company leaves) are NOT counted.
     """
 
     @classmethod
@@ -395,15 +476,24 @@ class TestFiveBusinessDayRule(TransactionCase):
 
 
 # ===========================================================================
-# AUDIT LOCK: 30% SRI / 70% IESS SPLIT OF THE WITHHELD IVA (Decreto 745)
+# AUDIT LOCK: THE WITHHELD IVA GOES 100% TO THE SRI (F104 casilleros
+# 721-731). The fabricated "30% SRI / 70% IESS" split is gone.
 # ===========================================================================
 
 
 def _find_or_create_account(env, codes, name, account_type):
-    """Chart account by code (python chart or dotted NEC), create if absent."""
+    """Chart account by code (python chart or dotted NEC), create if absent.
+
+    account.account is shared across companies in this Odoo build
+    (company_ids, empty = usable in every company).
+    """
     company = env.company
     Account = env["account.account"].with_company(company)
-    domain = [("company_id", "in", (False, company.id))]
+    domain = [
+        "|",
+        ("company_ids", "=", False),
+        ("company_ids", "in", [company.id]),
+    ]
     account = Account.search(domain + [("code", "in", codes)], limit=1)
     if not account:
         account = Account.create(
@@ -411,29 +501,24 @@ def _find_or_create_account(env, codes, name, account_type):
                 "code": codes[0],
                 "name": name,
                 "account_type": account_type,
-                "company_id": company.id,
             }
         )
     return account
 
 
 @tagged("post_install", "-at_install", "l10n_ec", "withholding")
-class TestIvaSplit3070(TransactionCase):
+class TestIvaPostingGoesToSri(TransactionCase):
     """
-    Posting a comprobante de retención with IVA must split the withheld
-    amount: 30% Retención IVA por Pagar (SRI) / 70% Aporte Personal IESS.
-    Ratios come from ir.config_parameter (legal constants as data).
+    Posting a comprobante de retención with IVA must credit 100% of the
+    withheld IVA to the SRI liability account (F104 721-731). IR goes to
+    its own account and ISD to the ISD account (LRETE arts. 155-162).
     """
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.ICP = cls.env["ir.config_parameter"].sudo()
-        cls.ICP.set_param("l10n_ec.withholding_iva_sri_pct", "30")
-        cls.ICP.set_param("l10n_ec.withholding_iva_iess_pct", "70")
-
         cls.company = cls.env.company
-        cls.partner = cls.env["res.partner"].create({"name": "Proveedor Split"})
+        cls.partner = cls.env["res.partner"].create({"name": "Proveedor SRI 100"})
 
         cls.payable_account = _find_or_create_account(
             cls.env, ["210199"], "Cuentas por Pagar Proveedores (test)",
@@ -441,6 +526,22 @@ class TestIvaSplit3070(TransactionCase):
         )
         cls.partner.with_company(cls.company).write(
             {"property_account_payable_id": cls.payable_account.id}
+        )
+
+        # Liability accounts of a configured NEC chart. The audit chart
+        # ships without them; _l10n_ec_get_liability_accounts resolves them
+        # by code first, then by name pattern.
+        cls.ir_liability = _find_or_create_account(
+            cls.env, ["2010402", "2.01.03.02"],
+            "Retención en la Fuente por Pagar (SRI) (test)", "liability_current",
+        )
+        cls.iva_sri_liability = _find_or_create_account(
+            cls.env, ["2010403", "2010503", "2.01.03.03"],
+            "Retención IVA por Pagar (SRI) (test)", "liability_current",
+        )
+        cls.isd_liability = _find_or_create_account(
+            cls.env, ["2010306", "2.01.03.06"],
+            "ISD por Pagar (test)", "liability_current",
         )
 
         cls.journal_general = cls.env["account.journal"].search(
@@ -459,8 +560,8 @@ class TestIvaSplit3070(TransactionCase):
 
         cls.tax_ir_303 = cls.env.ref("l10n_ec_withholding.tax_ret_ir_303")
         cls.tax_iva_725 = cls.env.ref("l10n_ec_withholding.tax_ret_iva_725")
-        cls.tax_iva_727 = cls.env.ref("l10n_ec_withholding.tax_ret_iva_727")
-        cls.tax_iva_729 = cls.env.ref("l10n_ec_withholding.tax_ret_iva_729")
+        cls.tax_iva_731 = cls.env.ref("l10n_ec_withholding.tax_ret_iva_731")
+        cls.tax_isd_5 = cls.env.ref("l10n_ec_withholding.tax_ret_isd_5")
 
     def _make_retention(self, lines_vals, ret_date=date(2026, 3, 5)):
         return self.env["account.retention"].create(
@@ -480,18 +581,13 @@ class TestIvaSplit3070(TransactionCase):
             move.line_ids.filtered(lambda l: l.account_id == account).mapped(side)
         )
 
-    def test_split_config_is_30_70(self):
-        sri_pct, iess_pct = self.env["account.retention"]._l10n_ec_get_iva_split()
-        self.assertEqual(sri_pct, 30.0)
-        self.assertEqual(iess_pct, 70.0)
-
-    def test_iva_withheld_splits_30_sri_70_iess(self):
-        # IVA 727 (70%) on base 1000 -> retained 700 -> 210 SRI / 490 IESS
+    def test_iva_withheld_posts_100_pct_to_sri(self):
+        # IVA 725 (30%) on base 1000 -> 300 retained, ALL of it to SRI.
         retention = self._make_retention(
             [
                 {
                     "tax_type": "2",
-                    "tax_id": self.tax_iva_727.id,
+                    "tax_id": self.tax_iva_725.id,
                     "base": 1000.0,
                 }
             ]
@@ -502,38 +598,37 @@ class TestIvaSplit3070(TransactionCase):
         self.assertTrue(move, "Posting the retention must create a journal entry")
         self.assertEqual(move.state, "posted")
 
-        ir_acc, sri_acc, iess_acc = retention._l10n_ec_get_liability_accounts()
-        self.assertEqual(self._sum(move, "credit", sri_acc), 210.0)
-        self.assertEqual(self._sum(move, "credit", iess_acc), 490.0)
-        self.assertEqual(self._sum(move, "debit", self.payable_account), 700.0)
-        # Balance
+        ir_acc, iva_sri_acc, isd_acc = retention._l10n_ec_get_liability_accounts()
+        self.assertEqual(self._sum(move, "credit", iva_sri_acc), 300.0)
+        self.assertEqual(self._sum(move, "credit", ir_acc), 0.0)
+        self.assertEqual(self._sum(move, "credit", isd_acc), 0.0)
+        self.assertEqual(self._sum(move, "debit", self.payable_account), 300.0)
         self.assertAlmostEqual(
             sum(move.line_ids.mapped("debit")),
             sum(move.line_ids.mapped("credit")),
             places=2,
         )
 
-    def test_iva_100_pct_case_also_splits(self):
-        # 100% retention (code 729, liquidacion de compra): 1000 retained
-        # -> 300 SRI / 700 IESS.
+    def test_iva_100_pct_case_also_goes_to_sri(self):
+        # 100% retention (code 731, retencion absoluta): 1000 retained
+        # -> 1000 to SRI (no split of any kind).
         retention = self._make_retention(
             [
                 {
                     "tax_type": "2",
-                    "tax_id": self.tax_iva_729.id,
+                    "tax_id": self.tax_iva_731.id,
                     "base": 1000.0,
                 }
             ]
         )
         retention.action_post()
-        ir_acc, sri_acc, iess_acc = retention._l10n_ec_get_liability_accounts()
-        self.assertEqual(self._sum(retention.move_id, "credit", sri_acc), 300.0)
-        self.assertEqual(self._sum(retention.move_id, "credit", iess_acc), 700.0)
+        ir_acc, iva_sri_acc, isd_acc = retention._l10n_ec_get_liability_accounts()
+        self.assertEqual(self._sum(retention.move_id, "credit", iva_sri_acc), 1000.0)
         self.assertEqual(
             self._sum(retention.move_id, "debit", self.payable_account), 1000.0
         )
 
-    def test_ir_only_has_no_split(self):
+    def test_ir_only_goes_to_ir_account(self):
         # IR 303 (10%) on base 500 -> 50 to the IR liability account only.
         retention = self._make_retention(
             [
@@ -545,16 +640,16 @@ class TestIvaSplit3070(TransactionCase):
             ]
         )
         retention.action_post()
-        ir_acc, sri_acc, iess_acc = retention._l10n_ec_get_liability_accounts()
+        ir_acc, iva_sri_acc, isd_acc = retention._l10n_ec_get_liability_accounts()
         move = retention.move_id
         self.assertEqual(self._sum(move, "credit", ir_acc), 50.0)
-        self.assertEqual(self._sum(move, "credit", sri_acc), 0.0)
-        self.assertEqual(self._sum(move, "credit", iess_acc), 0.0)
+        self.assertEqual(self._sum(move, "credit", iva_sri_acc), 0.0)
+        self.assertEqual(self._sum(move, "credit", isd_acc), 0.0)
         self.assertEqual(self._sum(move, "debit", self.payable_account), 50.0)
 
-    def test_mixed_ir_and_iva(self):
-        # IR 303 (10%) base 500 -> 50; IVA 725 (30%) base 1000 -> 300
-        # (90 SRI / 210 IESS).
+    def test_mixed_ir_iva_and_isd(self):
+        # IR 303 (10%) base 500 -> 50; IVA 725 (30%) base 1000 -> 300 (all
+        # SRI); ISD 5% base 1000 -> 50 (LRETE arts. 155-162).
         retention = self._make_retention(
             [
                 {
@@ -567,46 +662,117 @@ class TestIvaSplit3070(TransactionCase):
                     "tax_id": self.tax_iva_725.id,
                     "base": 1000.0,
                 },
+                {
+                    "tax_type": "6",
+                    "tax_id": self.tax_isd_5.id,
+                    "base": 1000.0,
+                },
             ]
         )
         retention.action_post()
-        ir_acc, sri_acc, iess_acc = retention._l10n_ec_get_liability_accounts()
+        ir_acc, iva_sri_acc, isd_acc = retention._l10n_ec_get_liability_accounts()
         move = retention.move_id
         self.assertEqual(self._sum(move, "credit", ir_acc), 50.0)
-        self.assertEqual(self._sum(move, "credit", sri_acc), 90.0)
-        self.assertEqual(self._sum(move, "credit", iess_acc), 210.0)
-        self.assertEqual(self._sum(move, "debit", self.payable_account), 350.0)
+        self.assertEqual(self._sum(move, "credit", iva_sri_acc), 300.0)
+        self.assertEqual(self._sum(move, "credit", isd_acc), 50.0)
+        self.assertEqual(self._sum(move, "debit", self.payable_account), 400.0)
         self.assertAlmostEqual(
             sum(move.line_ids.mapped("debit")),
             sum(move.line_ids.mapped("credit")),
             places=2,
         )
 
-    def test_split_rounding_keeps_balance(self):
-        # 233.33 retained: 30% = 69.999 -> rounds to 70.00; the IESS line
-        # takes the remainder (163.33) so the entry always balances.
-        retention = self._make_retention(
-            [
-                {
-                    "tax_type": "2",
-                    "tax_id": self.tax_iva_727.id,
-                    "base": 333.33,
-                }
-            ]
+    def test_migration_resets_legacy_iva_split_params(self):
+        """Upgraded databases: the fabricated 30/70 params are forced back
+        to 100/0 so retained IVA can never be routed away from the SRI."""
+        ICP = self.env["ir.config_parameter"].sudo()
+        ICP.set_param("l10n_ec.withholding_iva_sri_pct", "30")
+        ICP.set_param("l10n_ec.withholding_iva_iess_pct", "70")
+        ICP.set_param("l10n_ec_withholding.retention_data_migrated", False)
+
+        self.env["l10n_ec.withholding.tax"]._l10n_ec_migrate_retention_data()
+
+        self.assertEqual(ICP.get_param("l10n_ec.withholding_iva_sri_pct"), "100")
+        self.assertEqual(ICP.get_param("l10n_ec.withholding_iva_iess_pct"), "0")
+        self.assertEqual(
+            ICP.get_param("l10n_ec_withholding.retention_data_migrated"), "2026-12"
         )
-        retention.action_post()
-        ir_acc, sri_acc, iess_acc = retention._l10n_ec_get_liability_accounts()
-        move = retention.move_id
-        self.assertAlmostEqual(self._sum(move, "credit", sri_acc), 70.0, places=2)
-        self.assertAlmostEqual(self._sum(move, "credit", iess_acc), 163.33, places=2)
-        self.assertAlmostEqual(
-            self._sum(move, "debit", self.payable_account), 233.33, places=2
+
+
+@tagged("post_install", "-at_install", "l10n_ec", "withholding")
+class TestRetentionDataMigration(TransactionCase):
+    """Pre-audit data cleanup: mismatched xmlids and stale rows.
+
+    A row under one of _STALE_TAX_XMLIDS is stale only when its code
+    differs from the corrected record's code, so re-running the migration
+    can never destroy corrected data.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.ICP = cls.env["ir.config_parameter"].sudo()
+        cls.Tax = cls.env["l10n_ec.withholding.tax"]
+        cls.imd = cls.env["ir.model.data"].sudo()
+        cls.partner = cls.env["res.partner"].create({"name": "Proveedor Migracion"})
+
+    def _run_migration(self):
+        self.ICP.set_param("l10n_ec_withholding.retention_data_migrated", False)
+        return self.Tax._l10n_ec_migrate_retention_data()
+
+    def _stale_fixture(self, code="997"):
+        row = self.Tax.create(
+            {"code": code, "name": "Pre-audit fixture", "type": "renta",
+             "percentage": 1.0}
         )
-        self.assertAlmostEqual(
-            sum(move.line_ids.mapped("debit")),
-            sum(move.line_ids.mapped("credit")),
-            places=2,
+        self.imd.create(
+            {
+                "module": "l10n_ec_withholding",
+                "name": "tax_ret_ir_344",
+                "model": "l10n_ec.withholding.tax",
+                "res_id": row.id,
+            }
         )
+        return row
+
+    def test_unreferenced_stale_row_is_deleted(self):
+        row = self._stale_fixture()
+        self._run_migration()
+        self.assertFalse(row.exists(), "Unreferenced stale row must be deleted")
+        self.assertFalse(
+            self.imd.search(
+                [("module", "=", "l10n_ec_withholding"), ("name", "=", "tax_ret_ir_344")]
+            ),
+            "The stale xmlid entry must go so the corrected record can load",
+        )
+
+    def test_referenced_stale_row_is_archived_and_renamed(self):
+        row = self._stale_fixture()
+        self.env["account.retention"].create(
+            {
+                "partner_id": self.partner.id,
+                "date": date(2026, 3, 5),
+                "retention_line_ids": [
+                    (0, 0, {"tax_type": "1", "tax_id": row.id, "base": 100.0})
+                ],
+            }
+        )
+        self._run_migration()
+        self.assertTrue(
+            row.exists(),
+            "History: a row referenced by documents must be kept",
+        )
+        self.assertIn("(pre-audit)", row.code)
+        self.assertFalse(row.active)
+
+    def test_corrected_rows_survive_a_rerun(self):
+        self._run_migration()
+        row = self.env.ref("l10n_ec_withholding.tax_ret_ir_332b")
+        self.assertEqual(row.code, "332B")
+        self.assertTrue(row.active)
+        row2 = self.env.ref("l10n_ec_withholding.tax_ret_ir_343a")
+        self.assertEqual(row2.code, "343A")
+        self.assertTrue(row2.active)
 
 
 # ===========================================================================
@@ -618,15 +784,15 @@ class TestIvaSplit3070(TransactionCase):
 class TestTariffAndAutoDetection(TransactionCase):
     """
     Withholding detection on vendor bills: product-explicit codes first,
-    then the SRI tariff table keyed by the RUC 4th digit / activity.
+    then the SRI tariff table keyed by (tax type, activity). Agent-class
+    situations (exportador habitual, contribuyente especial) override the
+    table via iva_retention_bucket.
     """
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.ICP = cls.env["ir.config_parameter"].sudo()
-        cls.ICP.set_param("l10n_ec.withholding_iva_sri_pct", "30")
-        cls.ICP.set_param("l10n_ec.withholding_iva_iess_pct", "70")
         cls.ICP.set_param("l10n_ec.withholding_auto_detect", "True")
 
         cls.company = cls.env.company
@@ -635,20 +801,6 @@ class TestTariffAndAutoDetection(TransactionCase):
             cls.company.country_id = cls.env.ref("base.ec").id
 
         cls.vendor = cls.env["res.partner"].create({"name": "Proveedor Auto"})
-
-        # D-04: sólo IDs aprobados como literales. El 4º dígito RUC 1 / 5 de
-        # la tabla de tarifas no es representable con IDs reales, así que se
-        # GENERA sintéticamente (sólo vat[3] lee get_ruc_4th_digit; partner
-        # sin país a propósito: omite la validación de VAT).
-        def _synthetic_ruc_4th(digit4):
-            return "179" + digit4 + "000000001"
-
-        cls.vendor_ruc_d1 = cls.env["res.partner"].create(
-            {"name": "RUC 4to digito 1", "vat": _synthetic_ruc_4th("1")}
-        )
-        cls.vendor_ruc_d5 = cls.env["res.partner"].create(
-            {"name": "RUC 4to digito 5", "vat": _synthetic_ruc_4th("5")}
-        )
 
         cls.journal_purchase = cls.env["account.journal"].search(
             [
@@ -679,10 +831,15 @@ class TestTariffAndAutoDetection(TransactionCase):
             {"name": "Bien de prueba", "type": "consu", "list_price": 100.0}
         )
         cls.tax_ir_303 = cls.env.ref("l10n_ec_withholding.tax_ret_ir_303")
+        cls.tax_ir_307 = cls.env.ref("l10n_ec_withholding.tax_ret_ir_307")
+        cls.tax_ir_310 = cls.env.ref("l10n_ec_withholding.tax_ret_ir_310")
+        cls.tax_ir_311 = cls.env.ref("l10n_ec_withholding.tax_ret_ir_311")
         cls.tax_ir_312 = cls.env.ref("l10n_ec_withholding.tax_ret_ir_312")
         cls.tax_iva_721 = cls.env.ref("l10n_ec_withholding.tax_ret_iva_721")
         cls.tax_iva_723 = cls.env.ref("l10n_ec_withholding.tax_ret_iva_723")
         cls.tax_iva_725 = cls.env.ref("l10n_ec_withholding.tax_ret_iva_725")
+        cls.tax_iva_729 = cls.env.ref("l10n_ec_withholding.tax_ret_iva_729")
+        cls.tax_iva_731 = cls.env.ref("l10n_ec_withholding.tax_ret_iva_731")
         cls.Tariff = cls.env["l10n_ec.retention.tariff"]
 
     def _create_bill(self, product=None, price=100.0):
@@ -711,42 +868,71 @@ class TestTariffAndAutoDetection(TransactionCase):
             }
         )
 
-    # -- RUC 4th digit / tariff resolution ---------------------------------
+    # -- tariff resolution (general scale) ---------------------------------
 
-    def test_get_ruc_4th_digit(self):
-        self.assertEqual(
-            self.Tariff.get_ruc_4th_digit(self.vendor_ruc_d1), "1"
-        )
-        self.assertEqual(
-            self.Tariff.get_ruc_4th_digit(self.vendor_ruc_d5), "5"
-        )
-        self.assertFalse(self.Tariff.get_ruc_4th_digit(self.vendor))
+    def test_renta_tariff_general_scale(self):
+        """Tabla 19 general scale: goods 312(2%), services 307(3%),
+        professional 303(10%), transport 310(1%), liquidacion 311(3%)."""
+        cases = [
+            ("goods", self.tax_ir_312),
+            ("services", self.tax_ir_307),
+            ("professional", self.tax_ir_303),
+            ("transport", self.tax_ir_310),
+            ("liquidacion", self.tax_ir_311),
+        ]
+        for activity, expected in cases:
+            resolved = self.Tariff.resolve("renta", activity, self.vendor)
+            self.assertEqual(
+                resolved, expected,
+                "renta/%s must resolve to %s" % (activity, expected.code),
+            )
 
-    def test_digit_specific_row_beats_any_row(self):
-        # Default data: IVA/bienes = 725 (30%). A digit-specific row for the
-        # 4th digit '1' must take precedence over the 'any' row.
-        self.Tariff.create(
-            {
-                "tax_type": "iva",
-                "ruc_digit": "1",
-                "activity": "goods",
-                "withholding_tax_id": self.tax_iva_721.id,
-            }
-        )
-        resolved = self.Tariff.resolve("iva", "goods", self.vendor_ruc_d1)
-        self.assertEqual(resolved, self.tax_iva_721)
-        # Vendors without that digit still fall back to the 'any' row.
-        fallback = self.Tariff.resolve("iva", "goods", self.vendor_ruc_d5)
-        self.assertEqual(fallback, self.tax_iva_725)
+    def test_iva_tariff_general_scale(self):
+        """Tabla 21 general scale: bienes 725(30%), servicios 729(70%),
+        honorarios 731(100%), liquidacion 731(100%), transporte 729(70%)."""
+        cases = [
+            ("goods", self.tax_iva_725),
+            ("services", self.tax_iva_729),
+            ("professional", self.tax_iva_731),
+            ("transport", self.tax_iva_729),
+            ("liquidacion", self.tax_iva_731),
+        ]
+        for activity, expected in cases:
+            resolved = self.Tariff.resolve("iva", activity, self.vendor)
+            self.assertEqual(
+                resolved, expected,
+                "iva/%s must resolve to %s" % (activity, expected.code),
+            )
 
-    def test_any_row_fallback_for_shipped_table(self):
+    def test_exporter_agent_overrides_to_731(self):
+        """Exportador habitual agent: IVA retention 100% (Art. 11) on
+        everything, regardless of the general-scale table row."""
+        self.company.partner_id.l10n_ec_taxpayer_type = "exporter"
+        for activity in ("goods", "services", "transport"):
+            resolved = self.Tariff.resolve("iva", activity, self.vendor)
+            self.assertEqual(
+                resolved, self.tax_iva_731,
+                "Exporter agent/iva/%s must be 731 (100%%)" % activity,
+            )
+
+    def test_special_to_special_721_723(self):
+        """Contribuyente especial agent buying from a contribuyente
+        especial: 10% bienes (Art. 5.a) / 20% servicios (Art. 5.b)."""
+        self.company.partner_id.l10n_ec_taxpayer_type = "special"
+        self.vendor.l10n_ec_taxpayer_type = "special"
         self.assertEqual(
-            self.Tariff.resolve("iva", "goods", self.vendor_ruc_d5),
-            self.tax_iva_725,
+            self.Tariff.resolve("iva", "goods", self.vendor), self.tax_iva_721
         )
         self.assertEqual(
-            self.Tariff.resolve("renta", "goods", self.vendor_ruc_d5),
-            self.tax_ir_312,
+            self.Tariff.resolve("iva", "services", self.vendor), self.tax_iva_723
+        )
+
+    def test_special_to_general_keeps_general_scale(self):
+        """Contribuyente especial agent buying from a general vendor:
+        the general scale applies (Art. 3)."""
+        self.company.partner_id.l10n_ec_taxpayer_type = "special"
+        self.assertEqual(
+            self.Tariff.resolve("iva", "goods", self.vendor), self.tax_iva_725
         )
 
     def test_service_product_defaults_to_services(self):
@@ -799,14 +985,14 @@ class TestTariffAndAutoDetection(TransactionCase):
         self.assertEqual(retention.date, bill.invoice_date)
 
         codes = retention.retention_line_ids.mapped("tax_code")
-        self.assertIn("312", codes, "Tariff: goods/renta -> IR 312 (1%)")
+        self.assertIn("312", codes, "Tariff: goods/renta -> IR 312 (2%)")
         self.assertIn("725", codes, "Tariff: goods/IVA -> 725 (30%)")
 
         ir_line = retention.retention_line_ids.filtered(
             lambda l: l.tax_code == "312"
         )
         self.assertAlmostEqual(ir_line.base, 100.0, places=2)
-        self.assertAlmostEqual(ir_line.amount, 1.0, places=2)
+        self.assertAlmostEqual(ir_line.amount, 2.0, places=2)  # 2% de 100
 
         iva_line = retention.retention_line_ids.filtered(
             lambda l: l.tax_code == "725"
@@ -958,8 +1144,8 @@ class TestCodDoc07Transmission(TransactionCase):
         self.assertIn("<codigo>1</codigo>", xml)
         self.assertIn("<codigoRetencion>312</codigoRetencion>", xml)
         self.assertIn("<baseImponible>1000.00</baseImponible>", xml)
-        self.assertIn("<porcentajeRetener>1.00</porcentajeRetener>", xml)
-        self.assertIn("<valorRetenido>10.00</valorRetenido>", xml)
+        self.assertIn("<porcentajeRetener>2.00</porcentajeRetener>", xml)
+        self.assertIn("<valorRetenido>20.00</valorRetenido>", xml)
 
     def test_render_identifier_cedula_and_pasaporte(self):
         xml_cedula = self._render(self._make_retention(self.partner_cedula))

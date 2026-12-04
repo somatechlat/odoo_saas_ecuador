@@ -366,7 +366,8 @@ class AccountChartTemplate(models.AbstractModel):
             "tax_group_ret_ir": tax_group("Retención Fuente IR", 20),
             "tax_group_ret_iva": tax_group("Retención IVA", 21),
             "tax_group_ice": tax_group("ICE", 30),
-            # ISD (Impuesto a la Salida de Divisas, LORTI art. 75): vive
+            # ISD (Impuesto a la Salida de Divisas, LRETE arts. 155-162 +
+            # D.E. 1064): vive
             # AQUÍ y no en l10n_ec_sri/data/account.tax.group.csv — los
             # grupos en XML data se eliminan al cargar el chart (ver arriba).
             "tax_group_isd": tax_group("ISD", 40),
@@ -570,7 +571,7 @@ class AccountChartTemplate(models.AbstractModel):
                 "tax_group_id": "tax_group_ice",
             },
             # ---------------- ISD ----------------
-            # Impuesto a la Salida de Divisas (LORTI art. 75): tasa general
+            # Impuesto a la Salida de Divisas (LRETE arts. 155-162): tasa general
             # 5%. El impuesto pagado se registra en 1.01.04.04 "ISD Pagado".
             "isd_5": {
                 "name": "ISD 5% (Salida de Divisas)", "amount": 5.0,

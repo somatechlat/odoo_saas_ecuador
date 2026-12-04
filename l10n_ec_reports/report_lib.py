@@ -1554,10 +1554,11 @@ def form107_calculate(data, brackets=None):
 
 
 def rebaja_tributaria(expenses, n_baskets, basket_cost, rate=0.18):
-    """Rebaja Tributaria (LORTI / Res. NAC-DGERCGC25-00000043).
+    """Rebaja Tributaria (LORTI art. 10, tasa 18%).
 
     ``min(projected_expenses, n_baskets * basket_cost) * 18%`` -
-    formula mirrored from l10n_ec_income_tax.L10nEcFamilyBasket.
+    formula mirrored from l10n_ec_income_tax.L10nEcFamilyBasket
+    (LORTI art. 10: rebaja tributaria del 18%).
     """
     if not basket_cost or n_baskets is None:
         return 0.0
@@ -1565,10 +1566,15 @@ def rebaja_tributaria(expenses, n_baskets, basket_cost, rate=0.18):
     return min(_num(expenses), max_base) * _num(rate or 0.18)
 
 
-# Family loads -> number of baskets (l10n_ec_income_tax, Res. 00000043)
+# Family loads -> number of baskets (LORTI art. 10: 7/9/11/14/17/20 canastas
+# segun cargas familiares; mirror de l10n_ec_income_tax.calculate_rebate).
 BASKETS_BY_LOADS = {0: 7.0, 1: 9.0, 2: 11.0, 3: 14.0, 4: 17.0}
 BASKETS_MAX = 20.0
-BASKETS_CATASTROPHIC = 20.0
+# Enfermedades catastroficas o raras: hasta 100 canastas (LORTI art. 10).
+# NO confundir con el tope de 20 de la escala por cargas familiares: esa
+# confusion produjo aqui un 20.0 fabricado que contradecia a
+# l10n_ec_income_tax (misma formula citada, n_baskets = 100).
+BASKETS_CATASTROPHIC = 100.0
 
 
 def n_baskets_for_loads(family_loads, catastrophic=False):

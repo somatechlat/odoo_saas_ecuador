@@ -235,8 +235,13 @@ class L10nEcLoan(models.Model):
     def _month_deduction_base(self, year, month):
         """Liquid salary and non-credit deductions of one month.
 
-        Mirrors ``l10n_ec_payslip._deduction_limit_error`` exactly when a
-        payslip of that month exists (same fields, same formula). For
+        Statutory withholdings (IESS personal + income tax) are classified
+        as ``non_credit_deductions``: they are NEVER counted against the
+        embargo/credit caps (CT art. 91 inembargabilidad + BIESS cuota
+        maxima), matching the corrected classification in
+        ``l10n_ec_payslip._deduction_limit_error`` (caps govern embargos y
+        creditos, never retenciones en la fuente). When a payslip of the
+        month exists the amounts are taken from it (same fields); for
         future months it estimates from the employee's latest contract
         wage (IESS personal via ``calc.iess_contributions`` with the same
         ``ir.config_parameter`` values as the payslip engine — LSS art. 11:

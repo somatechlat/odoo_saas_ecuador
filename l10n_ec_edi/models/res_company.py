@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import models, fields, api, _
-from odoo.exceptions import ValidationError
+from odoo import models, fields
 
 
 class ResCompany(models.Model):
@@ -26,43 +25,12 @@ class ResCompany(models.Model):
     l10n_ec_forced_accounting = fields.Boolean("Forced to keep Accounting")
     l10n_ec_commercial_name = fields.Char("Commercial Name")
 
-    # SRI establishment / emission point.  Real data used in the access
-    # key (positions 24:30) and the <estab>/<ptoEmi> blocks: there is no
-    # fabricated default beyond the initial "001", and anything that is
-    # not exactly 3 digits blocks the document.
-    l10n_ec_establishment = fields.Char(
-        string="SRI Establishment",
-        default="001",
-        size=3,
-        help="Código de establecimiento SRI (3 dígitos, ej. 001).",
-    )
-    l10n_ec_emission_point = fields.Char(
-        string="SRI Emission Point",
-        default="001",
-        size=3,
-        help="Punto de emisión SRI (3 dígitos, ej. 001).",
-    )
-
-    @api.constrains("l10n_ec_establishment", "l10n_ec_emission_point")
-    def _check_l10n_ec_estab_point(self):
-        for company in self:
-            for fname, label in (
-                ("l10n_ec_establishment", "establecimiento"),
-                ("l10n_ec_emission_point", "punto de emisión"),
-            ):
-                value = company[fname] or ""
-                if not (value.isdigit() and len(value) == 3):
-                    raise ValidationError(
-                        _(
-                            "El %(label)s SRI de %(company)s debe tener "
-                            "exactamente 3 dígitos (valor: %(value)r)."
-                        )
-                        % {
-                            "label": label,
-                            "company": company.name,
-                            "value": value,
-                        }
-                    )
+    # SRI establishment / emission point: DEFINICIÓN ÚNICA en l10n_ec_base
+    # (res.company). Este módulo solo las consume — ver
+    # l10n_ec_base/models/res_company.py. El acceso real va a la clave
+    # (posiciones 24:30) y a los bloques <estab>/<ptoEmi>: no hay default
+    # fabricado más allá del inicial "001", y cualquier valor que no sean
+    # exactamente 3 dígitos bloquea el documento (constraint en base).
 
     def _l10n_ec_sri_next_sequential(self, estab, pto_emision, doc_type):
         """

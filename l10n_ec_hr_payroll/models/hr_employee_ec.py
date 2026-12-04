@@ -16,7 +16,8 @@ class HrEmployee(models.Model):
     l10n_ec_catastrophic_disease = fields.Boolean(
         "Catastrophic/Rare Disease",
         default=False,
-        help="Check if employee or dependent has a certified catastrophic disease (Max Rebate 20 Baskets).",
+        help="Check if employee or dependent has a certified catastrophic "
+             "disease (rebaja hasta 100 canastas, LORTI art. 10).",
     )
 
     # MDT: Décimo cuarto payment region (KB_LABOR_SBU_DECIMOS §3):

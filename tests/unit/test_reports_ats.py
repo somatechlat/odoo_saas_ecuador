@@ -493,7 +493,7 @@ class TestGastosPersonales(unittest.TestCase):
         self.assertEqual(lib.n_baskets_for_loads(0), 7.0)
         self.assertEqual(lib.n_baskets_for_loads(2), 11.0)
         self.assertEqual(lib.n_baskets_for_loads(99), lib.BASKETS_MAX)
-        self.assertEqual(lib.n_baskets_for_loads(0, catastrophic=True), 20.0)
+        self.assertEqual(lib.n_baskets_for_loads(0, catastrophic=True), 100.0)
 
 
 # ===========================================================================

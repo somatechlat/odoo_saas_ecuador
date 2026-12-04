@@ -132,9 +132,10 @@ class ResCompany(models.Model):
     # =========================================================================
     # FACTURACIÓN ELECTRÓNICA — establecimiento / punto de emisión (asistente)
     # =========================================================================
-    # Contrato de nombres compartido con l10n_ec_edi (que también los define
-    # sobre res.company con la misma semántica): idénticos aquí para que el
-    # asistente pueda persistirlos incluso sin l10n_ec_edi instalado.
+    # DEFINICIÓN ÚNICA de estos campos sobre res.company (single owner:
+    # l10n_ec_base). l10n_ec_edi los consume sin redefinirlos; viven aquí
+    # para que el asistente pueda persistirlos incluso sin l10n_ec_edi
+    # instalado. El constraint de 3 dígitos se aplica desde este módulo.
     l10n_ec_establishment = fields.Char(
         string="Establecimiento SRI",
         size=3,

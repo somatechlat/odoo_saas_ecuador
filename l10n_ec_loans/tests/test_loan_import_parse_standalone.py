@@ -48,7 +48,16 @@ NO_RATE_LAYOUT = (
 )
 
 
-class TestIdentification(unittest.TestCase):
+# Odoo's test base class when the odoo runtime is importable (container /
+# odoo shell); plain unittest.TestCase for standalone `python3` runs.  See
+# the "Odoo --test-enable integration" block at the bottom.
+try:
+    from odoo.tests.common import BaseCase as _TestCaseBase
+except ImportError:  # no odoo on sys.path (host / standalone runs)
+    _TestCaseBase = unittest.TestCase
+
+
+class TestIdentification(_TestCaseBase):
     def test_cedula_mod10(self):
         self.assertTrue(parse.is_cedula("1710034065"))
         self.assertFalse(parse.is_cedula("1710034066"))
@@ -59,7 +68,7 @@ class TestIdentification(unittest.TestCase):
         self.assertFalse(parse.is_ruc("1790016758001"))
 
 
-class TestValueParsing(unittest.TestCase):
+class TestValueParsing(_TestCaseBase):
     def test_amounts_both_decimal_conventions(self):
         self.assertAlmostEqual(parse.parse_amount("1.234,56"), 1234.56)
         self.assertAlmostEqual(parse.parse_amount("1,234.56"), 1234.56)
@@ -80,7 +89,7 @@ class TestValueParsing(unittest.TestCase):
         self.assertEqual(parse.add_months(date(2027, 1, 31), 1), date(2027, 2, 28))
 
 
-class TestMultiQuotaScheduleLayout(unittest.TestCase):
+class TestMultiQuotaScheduleLayout(_TestCaseBase):
     """Fixture: 6 + 3 quota rows must become 2 loans, 6 + 3 installments."""
 
     @classmethod
@@ -128,7 +137,7 @@ class TestMultiQuotaScheduleLayout(unittest.TestCase):
         self.assertFalse(self.loans[0]["interest_free"])
 
 
-class TestSummaryLayout(unittest.TestCase):
+class TestSummaryLayout(_TestCaseBase):
     def test_summary_row_expands_to_n_monthly_installments(self):
         loans, errors = parse.parse_planilla(SUMMARY_LAYOUT, delimiter=";")
         self.assertEqual(errors, [])
@@ -147,7 +156,7 @@ class TestSummaryLayout(unittest.TestCase):
         self.assertIsNone(loans[0]["annual_interest_rate"])
 
 
-class TestNoSilentRateFallback(unittest.TestCase):
+class TestNoSilentRateFallback(_TestCaseBase):
     """Finding 12: a missing rate must stay missing (never invented)."""
 
     def test_missing_rate_column_yields_no_rate(self):
@@ -157,7 +166,7 @@ class TestNoSilentRateFallback(unittest.TestCase):
         self.assertFalse(loans[0]["interest_free"])
 
 
-class TestErrorReporting(unittest.TestCase):
+class TestErrorReporting(_TestCaseBase):
     """No silent drops: every bad row is reported with its line number."""
 
     def test_invalid_identification_is_reported(self):
@@ -213,6 +222,40 @@ class TestErrorReporting(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(loans[0]["loan_type"], "iess_hip")
         self.assertAlmostEqual(loans[0]["amount_total"], 4000.0)
+
+
+# ---------------------------------------------------------------------------
+# Odoo --test-enable integration
+# ---------------------------------------------------------------------------
+# Odoo's test loader (odoo/tests/loader.make_suite) collects this module
+# through tests/__init__.py, but odoo/tests/tag_selector.py silently SKIPS
+# any TestCase without test_tags ("no test_tag found"), make_suite() sorts
+# by test_sequence and odoo/tests/suite.py reads __unittest_skip__ on EVERY
+# test class.  The classes above run on odoo.tests.common.BaseCase when the
+# odoo runtime is importable (MetaCase then supplies that contract); the
+# explicit registration below fills it for plain `python3` runs and for
+# imports under a non-`odoo.addons.*` module name (where MetaCase's
+# odoo.addons guard does not fire), so the suite is COLLECTED AND EXECUTED
+# by `--test-enable` instead of silently skipped.
+def _register_with_odoo_runner(module_name, *classes):
+    for cls in classes:
+        cls.test_tags = {"standard", "at_install"}
+        cls.test_module = module_name
+        cls.test_class = cls.__name__
+        cls.test_sequence = 0
+        cls.__unittest_skip__ = False
+        cls.__unittest_skip_why__ = ""
+
+
+_register_with_odoo_runner(
+    "l10n_ec_loans",
+    TestIdentification,
+    TestValueParsing,
+    TestMultiQuotaScheduleLayout,
+    TestSummaryLayout,
+    TestNoSilentRateFallback,
+    TestErrorReporting,
+)
 
 
 if __name__ == "__main__":

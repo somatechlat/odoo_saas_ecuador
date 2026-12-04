@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 from odoo import models, _
 from odoo.exceptions import UserError
+from odoo.tools import html2plaintext
 from collections import defaultdict
 import base64
 import logging
+import re
 
 from . import sri_catalog
 
@@ -157,7 +159,7 @@ class AccountEdiFormat(models.Model):
         (LiquidacionCompra 1.1.0).
         """
         line_taxes = {}
-        for line in invoice.invoice_line_ids.filtered(lambda l: not l.display_type):
+        for line in invoice.invoice_line_ids.filtered(lambda l: l.display_type == "product"):
             entries = []
 
             price_reduce = line.price_unit * (1 - (line.discount or 0.0) / 100.0)
@@ -294,7 +296,10 @@ class AccountEdiFormat(models.Model):
                 % original.display_name
             )
 
-        motivo = (invoice.narration or "").strip()
+        # narration is a fields.Html (Odoo wraps it in <p>...): flatten it to
+        # the plain string the SRI <motivo> element requires (xsd:string) --
+        # never emit nested markup inside <motivo>.
+        motivo = re.sub(r"\s+", " ", html2plaintext(invoice.narration or "")).strip()
         if not motivo:
             raise UserError(
                 _(

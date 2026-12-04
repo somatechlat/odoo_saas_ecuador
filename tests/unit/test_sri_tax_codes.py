@@ -10,8 +10,32 @@ Requires the Odoo test runtime (TransactionCase), e.g.:
 Regression for Sprint 1 P0 #1: codigoPorcentaje must come from the SRI
 catalogs (Table 16/17) and NOT from the Odoo tax amount. IVA 15% is
 codigoPorcentaje "4", IVA 5% is "5", No Objeto is "6", Exento is "7".
+
+ICE/ISD/IRBPNR codes are per-product/per-regime: they resolve ONLY through
+the l10n_ec.tax.code catalog link (or the l10n_ec_ice category for ICE).
+When nothing resolves, a UserError blocks the export: SRI codes are never
+invented (the old hardcoded ICE ("3", "3023") was a fabrication).
 """
-from odoo.tests import tagged, TransactionCase
+import sys
+
+try:
+    from odoo.exceptions import UserError
+    from odoo.tests import tagged, TransactionCase
+except ImportError as _odoo_import_error:
+    # This suite needs the Odoo runtime (TransactionCase).  Under import
+    # (pytest / tests/run_odoo_tests.py) the ImportError propagates so the
+    # collector can skip the module (tests/conftest.py).  As a direct script
+    # on a host without Odoo, report the skip and exit 0 -- the real run is
+    # inside the odoo container (see the __main__ block at the bottom).
+    if __name__ == "__main__":
+        print(
+            "SKIPPED: odoo is not importable (%s). Run this TransactionCase "
+            "suite inside the odoo container:\n"
+            "    PYTHONPATH=/opt/odoo python3 tests/unit/test_sri_tax_codes.py "
+            "[dbname]" % _odoo_import_error
+        )
+        sys.exit(0)
+    raise
 
 
 @tagged("post_install", "-at_install", "l10n_ec")
@@ -68,10 +92,88 @@ class TestSriTaxCodes(TransactionCase):
             self.edi_format._get_sri_tax_codes(self.tax_exento), ("2", "7")
         )
 
-    def test_ice_keeps_legacy_catalog_code(self):
+    # ------------------------------------------------------------------
+    # ICE / ISD / IRBPNR: the SRI code NEVER comes from a hardcode.  It
+    # resolves from the l10n_ec.tax.code catalog link (or the l10n_ec_ice
+    # category for ICE) and blocks with a UserError otherwise.
+    # ------------------------------------------------------------------
+
+    def _new_tax(self, name, amount):
+        return self.env["account.tax"].create(
+            {
+                "name": name,
+                "amount": amount,
+                "amount_type": "percent",
+                "type_tax_use": "sale",
+            }
+        )
+
+    def _link_catalog_code(self, code, tax_type, tax):
+        """Explicit account.tax -> l10n_ec.tax.code link (manual mapping)."""
+        return self.env["l10n_ec.tax.code"].create(
+            {
+                "code": code,
+                "name": "Test catalog code %s" % code,
+                "rate": tax.amount,
+                "tax_type": tax_type,
+                "tax_id": tax.id,
+            }
+        )
+
+    def test_ice_resolves_from_explicit_catalog_link(self):
+        # ("3", "3023") is only valid because the *catalog* says so: the ICE
+        # codigoPorcentaje is per-regime (3011/3023/...) and comes from the
+        # linked l10n_ec.tax.code record, not from any hardcoded literal.
+        self._link_catalog_code("3023", "ice", self.tax_ice)
         self.assertEqual(
             self.edi_format._get_sri_tax_codes(self.tax_ice), ("3", "3023")
         )
+
+    def test_ice_resolves_from_ice_category(self):
+        # l10n_ec_ice's category code is the ICE codigoPorcentaje.
+        if "l10n_ec.ice.category" not in self.env:
+            self.skipTest("l10n_ec_ice is not installed")
+        category = self.env["l10n_ec.ice.category"].create(
+            {"code": "3023", "name": "Cigarrillos (test)", "type": "ad_valorem"}
+        )
+        tax = self._new_tax("ICE Cigarrillos", 10.0)
+        tax.l10n_ec_ice_category_id = category
+        self.assertEqual(self.edi_format._get_sri_tax_codes(tax), ("3", "3023"))
+
+    def test_ice_without_catalog_link_blocks(self):
+        # No link and no category -> no invented "3023": block the export.
+        tax = self._new_tax("ICE Sin Catálogo", 23.5)
+        with self.assertRaises(UserError):
+            self.edi_format._get_sri_tax_codes(tax)
+
+    def test_isd_resolves_from_explicit_catalog_link(self):
+        tax = self._new_tax("ISD Salida de Divisas", 5.0)
+        catalog = self._link_catalog_code("601", "isd", tax)
+        codigo, codigo_porcentaje = self.edi_format._get_sri_tax_codes(tax)
+        self.assertEqual(codigo, "6")
+        # The catalog record supplies the codigoPorcentaje.
+        self.assertEqual(codigo_porcentaje, catalog.code)
+
+    def test_isd_without_catalog_link_blocks(self):
+        tax = self._new_tax("ISD Sin Catálogo", 7.5)
+        with self.assertRaises(UserError):
+            self.edi_format._get_sri_tax_codes(tax)
+
+    def test_irbpnr_resolves_from_explicit_catalog_link(self):
+        # The tax family (from the tax nature) determines codigo "5"; the
+        # linked catalog record supplies the codigoPorcentaje.  NOTE the
+        # l10n_ec.tax.code model offers no 'irbpnr' tax_type (iva/ice/isd
+        # only), so the link is what carries the code here.
+        tax = self._new_tax("IRBPNR Consumo Especial", 20.0)
+        catalog = self._link_catalog_code("501", "iva", tax)
+        codigo, codigo_porcentaje = self.edi_format._get_sri_tax_codes(tax)
+        self.assertEqual(codigo, "5")
+        self.assertEqual(codigo_porcentaje, catalog.code)
+
+    def test_irbpnr_without_catalog_link_blocks(self):
+        tax = self._new_tax("IRBPNR Sin Catálogo", 20.0)
+        with self.assertRaises(UserError):
+            self.edi_format._get_sri_tax_codes(tax)
 
     def test_iva_12_uses_rate_fallback(self):
         # No 12% record in the seeded catalog: the rate fallback must
@@ -131,7 +233,7 @@ class TestSriTaxAggregates(TransactionCase):
         )
         cls.account_income = cls.env["account.account"].search(
             [
-                ("company_id", "=", cls.company.id),
+                ("company_ids", "in", [cls.company.id]),
                 ("account_type", "=", "income"),
             ],
             limit=1,
@@ -142,7 +244,7 @@ class TestSriTaxAggregates(TransactionCase):
                     "name": "Test Income Agg",
                     "code": "TINCAGG",
                     "account_type": "income",
-                    "company_id": cls.company.id,
+                    "company_ids": [(6, 0, [cls.company.id])],
                 }
             )
         cls.journal = cls.env["account.journal"].search(
@@ -213,7 +315,7 @@ class TestSriTaxAggregates(TransactionCase):
     def test_untaxed_line_gets_detail_level_fallback(self):
         invoice = self._invoice(taxed=False)
         line_taxes = self.env["account.edi.format"]._get_l10n_ec_line_taxes(invoice)
-        line = invoice.invoice_line_ids.filtered(lambda l: not l.display_type)
+        line = invoice.invoice_line_ids.filtered(lambda l: l.display_type == "product")
         self.assertEqual(len(line_taxes[line.id]), 1)
         self.assertEqual(line_taxes[line.id][0]["codigo_porcentaje"], "0")
 
@@ -223,3 +325,23 @@ class TestSriTaxAggregates(TransactionCase):
         self.assertEqual(
             values["tax_map"].get(self.tax_iva_15.id), "4"
         )  # was always '' before the fix
+
+
+if __name__ == "__main__":
+    # Direct-script entry point (the top-level import guard already ensured
+    # the Odoo runtime is importable).  Parse the Odoo configuration so the
+    # TransactionCase registry targets the requested database, then run the
+    # suite:  PYTHONPATH=/opt/odoo python3 tests/unit/test_sri_tax_codes.py [db]
+    import os
+    import unittest
+
+    from odoo.tools import config as odoo_config
+
+    db = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("ODOO_TEST_DB")
+    if not db:
+        sys.stderr.write("ERROR: pass a database name or set ODOO_TEST_DB\n")
+        sys.exit(2)
+    rc = os.environ.get("ODOO_RC", "/var/lib/odoo/odoo.conf")
+    args = ["-c", rc, "-d", db] if os.path.exists(rc) else ["-d", db]
+    odoo_config.parse_config(args)
+    unittest.main(argv=[sys.argv[0]], verbosity=2)

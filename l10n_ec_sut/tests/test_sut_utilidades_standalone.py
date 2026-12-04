@@ -52,7 +52,16 @@ def make_cedula(body9):
     return body9 + str(check)
 
 
-class TestIdentifications(unittest.TestCase):
+# Odoo's test base class when the odoo runtime is importable (container /
+# odoo shell); plain unittest.TestCase for standalone `python3` runs.  See
+# the "Odoo --test-enable integration" block at the bottom.
+try:
+    from odoo.tests.common import BaseCase as _TestCaseBase
+except ImportError:  # no odoo on sys.path (host / standalone runs)
+    _TestCaseBase = unittest.TestCase
+
+
+class TestIdentifications(_TestCaseBase):
     """Finding 7: cédula mod-10 / RUC mod-11 row validation."""
 
     def test_known_valid_cedula(self):
@@ -95,7 +104,7 @@ class TestIdentifications(unittest.TestCase):
         self.assertIn("SIN FORMATO OFICIAL MDT", calc.REPORT_DISCLAIMER)
 
 
-class TestUtilidadesDistribution(unittest.TestCase):
+class TestUtilidadesDistribution(_TestCaseBase):
     """Findings 5-6 + scope additions (a)-(b)."""
 
     def setUp(self):
@@ -187,7 +196,7 @@ class TestUtilidadesDistribution(unittest.TestCase):
             calc.distributable_profit(10.0, -1.0)
 
 
-class TestUtilidadesDeadlines(unittest.TestCase):
+class TestUtilidadesDeadlines(_TestCaseBase):
     """Finding 8 + scope addition (b): CT arts. 105/106 dates."""
 
     def test_deadlines_for_fiscal_year(self):
@@ -225,6 +234,37 @@ class TestUtilidadesDeadlines(unittest.TestCase):
     def test_exclusion_warning_validates_inputs(self):
         with self.assertRaises(ValueError):
             calc.exclusion_warning(0, 1)
+
+
+# ---------------------------------------------------------------------------
+# Odoo --test-enable integration
+# ---------------------------------------------------------------------------
+# Odoo's test loader (odoo/tests/loader.make_suite) collects this module
+# through tests/__init__.py, but odoo/tests/tag_selector.py silently SKIPS
+# any TestCase without test_tags ("no test_tag found"), make_suite() sorts
+# by test_sequence and odoo/tests/suite.py reads __unittest_skip__ on EVERY
+# test class.  The classes above run on odoo.tests.common.BaseCase when the
+# odoo runtime is importable (MetaCase then supplies that contract); the
+# explicit registration below fills it for plain `python3` runs and for
+# imports under a non-`odoo.addons.*` module name (where MetaCase's
+# odoo.addons guard does not fire), so the suite is COLLECTED AND EXECUTED
+# by `--test-enable` instead of silently skipped.
+def _register_with_odoo_runner(module_name, *classes):
+    for cls in classes:
+        cls.test_tags = {"standard", "at_install"}
+        cls.test_module = module_name
+        cls.test_class = cls.__name__
+        cls.test_sequence = 0
+        cls.__unittest_skip__ = False
+        cls.__unittest_skip_why__ = ""
+
+
+_register_with_odoo_runner(
+    "l10n_ec_sut",
+    TestIdentifications,
+    TestUtilidadesDistribution,
+    TestUtilidadesDeadlines,
+)
 
 
 if __name__ == "__main__":

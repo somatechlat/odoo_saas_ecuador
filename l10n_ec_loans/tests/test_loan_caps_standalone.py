@@ -67,7 +67,16 @@ def load_cap_params():
     return params
 
 
-class TestCapConstantsAreNotDuplicated(unittest.TestCase):
+# Odoo's test base class when the odoo runtime is importable (container /
+# odoo shell); plain unittest.TestCase for standalone `python3` runs.  See
+# the "Odoo --test-enable integration" block at the bottom.
+try:
+    from odoo.tests.common import BaseCase as _TestCaseBase
+except ImportError:  # no odoo on sys.path (host / standalone runs)
+    _TestCaseBase = unittest.TestCase
+
+
+class TestCapConstantsAreNotDuplicated(_TestCaseBase):
     """Finding 9/10: one source of truth for 40% / 33.33%."""
 
     def test_loan_module_delegates_to_the_payroll_calc_function(self):
@@ -108,7 +117,7 @@ class TestCapConstantsAreNotDuplicated(unittest.TestCase):
                 )
 
 
-class TestMonthlyProfile(unittest.TestCase):
+class TestMonthlyProfile(_TestCaseBase):
     def test_installments_group_by_month(self):
         profile = caps.monthly_installment_profile(
             [
@@ -126,7 +135,7 @@ class TestMonthlyProfile(unittest.TestCase):
         self.assertEqual(list(profile), [(2027, 3), (2027, 5)])
 
 
-class TestCapScenarios(unittest.TestCase):
+class TestCapScenarios(_TestCaseBase):
     """The loan-level check produces exactly the downstream verdict."""
 
     def _scenario(self, credit, liquid=1000.0, non_credit=0.0, priority=0.0):
@@ -185,6 +194,37 @@ class TestCapScenarios(unittest.TestCase):
             decreto_pct=33.33,
         )
         self.assertEqual(violations, [])
+
+
+# ---------------------------------------------------------------------------
+# Odoo --test-enable integration
+# ---------------------------------------------------------------------------
+# Odoo's test loader (odoo/tests/loader.make_suite) collects this module
+# through tests/__init__.py, but odoo/tests/tag_selector.py silently SKIPS
+# any TestCase without test_tags ("no test_tag found"), make_suite() sorts
+# by test_sequence and odoo/tests/suite.py reads __unittest_skip__ on EVERY
+# test class.  The classes above run on odoo.tests.common.BaseCase when the
+# odoo runtime is importable (MetaCase then supplies that contract); the
+# explicit registration below fills it for plain `python3` runs and for
+# imports under a non-`odoo.addons.*` module name (where MetaCase's
+# odoo.addons guard does not fire), so the suite is COLLECTED AND EXECUTED
+# by `--test-enable` instead of silently skipped.
+def _register_with_odoo_runner(module_name, *classes):
+    for cls in classes:
+        cls.test_tags = {"standard", "at_install"}
+        cls.test_module = module_name
+        cls.test_class = cls.__name__
+        cls.test_sequence = 0
+        cls.__unittest_skip__ = False
+        cls.__unittest_skip_why__ = ""
+
+
+_register_with_odoo_runner(
+    "l10n_ec_loans",
+    TestCapConstantsAreNotDuplicated,
+    TestMonthlyProfile,
+    TestCapScenarios,
+)
 
 
 if __name__ == "__main__":

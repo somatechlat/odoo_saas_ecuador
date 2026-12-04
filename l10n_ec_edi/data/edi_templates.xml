@@ -58,7 +58,7 @@
                     </pagos>
                 </infoFactura>
                 <detalles>
-                    <t t-foreach="move.invoice_line_ids.filtered(lambda l: not l.display_type)" t-as="line">
+                    <t t-foreach="move.invoice_line_ids.filtered(lambda l: l.display_type == 'product')" t-as="line">
                         <detalle>
                             <codigoPrincipal t-out="line.product_id.default_code[:25] if line.product_id.default_code else 'GEN'"/>
                             <descripcion t-out="line.name[:300].replace('\n', ' ')"/>
@@ -145,7 +145,7 @@
                     </pagos>
                 </infoLiquidacionCompra>
                 <detalles>
-                    <t t-foreach="move.invoice_line_ids.filtered(lambda l: not l.display_type)" t-as="line">
+                    <t t-foreach="move.invoice_line_ids.filtered(lambda l: l.display_type == 'product')" t-as="line">
                         <detalle>
                             <codigoPrincipal t-out="line.product_id.default_code[:25] if line.product_id.default_code else 'GEN'"/>
                             <descripcion t-out="line.name[:300].replace('\n', ' ')"/>
@@ -223,7 +223,7 @@
                     <motivo t-out="vals['modificado']['motivo']"/>
                 </infoNotaCredito>
                 <detalles>
-                    <t t-foreach="move.invoice_line_ids.filtered(lambda l: not l.display_type)" t-as="line">
+                    <t t-foreach="move.invoice_line_ids.filtered(lambda l: l.display_type == 'product')" t-as="line">
                         <detalle>
                             <codigoInterno t-out="line.product_id.default_code[:25] if line.product_id.default_code else 'GEN'"/>
                             <descripcion t-out="line.name[:300].replace('\n', ' ')"/>

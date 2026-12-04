@@ -72,7 +72,16 @@ def _csv_rows():
         return list(csv.DictReader(handle))
 
 
-class TestTaxGroupsSingleSource(unittest.TestCase):
+# Odoo's test base class when the odoo runtime is importable (container /
+# odoo shell); plain unittest.TestCase for standalone `python3` runs.  See
+# the "Odoo --test-enable integration" block at the bottom.
+try:
+    from odoo.tests.common import BaseCase as _TestCaseBase
+except ImportError:  # no odoo on sys.path (host / standalone runs)
+    _TestCaseBase = unittest.TestCase
+
+
+class TestTaxGroupsSingleSource(_TestCaseBase):
 
     def test_csv_has_no_rows(self):
         rows = _csv_rows()
@@ -115,6 +124,35 @@ class TestTaxGroupsSingleSource(unittest.TestCase):
             self.assertEqual(tax.get("amount_type"), "percent", xmlid)
             self.assertEqual(tax.get("type_tax_use"), "purchase", xmlid)
             self.assertGreater(tax.get("amount", 0.0), 0.0, xmlid)
+
+
+# ---------------------------------------------------------------------------
+# Odoo --test-enable integration
+# ---------------------------------------------------------------------------
+# Odoo's test loader (odoo/tests/loader.make_suite) collects this module
+# through tests/__init__.py, but odoo/tests/tag_selector.py silently SKIPS
+# any TestCase without test_tags ("no test_tag found"), make_suite() sorts
+# by test_sequence and odoo/tests/suite.py reads __unittest_skip__ on EVERY
+# test class.  The classes above run on odoo.tests.common.BaseCase when the
+# odoo runtime is importable (MetaCase then supplies that contract); the
+# explicit registration below fills it for plain `python3` runs and for
+# imports under a non-`odoo.addons.*` module name (where MetaCase's
+# odoo.addons guard does not fire), so the suite is COLLECTED AND EXECUTED
+# by `--test-enable` instead of silently skipped.
+def _register_with_odoo_runner(module_name, *classes):
+    for cls in classes:
+        cls.test_tags = {"standard", "at_install"}
+        cls.test_module = module_name
+        cls.test_class = cls.__name__
+        cls.test_sequence = 0
+        cls.__unittest_skip__ = False
+        cls.__unittest_skip_why__ = ""
+
+
+_register_with_odoo_runner(
+    "l10n_ec_base",
+    TestTaxGroupsSingleSource,
+)
 
 
 if __name__ == "__main__":

@@ -11,13 +11,35 @@ Covers Sprint 1 P0 #3 (missing codDoc 03 implementation):
 * detection: vendors NOT obligated to keep accounting get codDoc 03,
   obligated contributors keep codDoc 01
 * XML rendering of LiquidacionCompra 1.1.0 (PROVEEDOR fields, codDoc 03)
-* XML rendering of NotaCredito 1.1.0 with the modified-document block
+* XML rendering of NotaCredito 1.1.0 with the modified-document block:
+  NO fabricated fallbacks -- an NC without a linked origin document or
+  without motivo blocks with a UserError, and numDocModificado is derived
+  from the origin invoice's real access key (segments 24:27/27:30/30:39)
 * nota de débito template availability (SRI schema is 1.0.0, not 1.1.0)
 """
 from datetime import date
+import sys
 
 from lxml import etree
-from odoo.tests import tagged, TransactionCase
+
+try:
+    from odoo.exceptions import UserError
+    from odoo.tests import tagged, TransactionCase
+except ImportError as _odoo_import_error:
+    # This suite needs the Odoo runtime (TransactionCase).  Under import
+    # (pytest / tests/run_odoo_tests.py) the ImportError propagates so the
+    # collector can skip the module (tests/conftest.py).  As a direct script
+    # on a host without Odoo, report the skip and exit 0 -- the real run is
+    # inside the odoo container (see the __main__ block at the bottom).
+    if __name__ == "__main__":
+        print(
+            "SKIPPED: odoo is not importable (%s). Run this TransactionCase "
+            "suite inside the odoo container:\n"
+            "    PYTHONPATH=/opt/odoo python3 tests/unit/"
+            "test_liquidacion_compra.py [dbname]" % _odoo_import_error
+        )
+        sys.exit(0)
+    raise
 
 # Vats validated against l10n_ec_base's _validate_ec_document:
 CEDULA = "1713488185"  # natural person (cédula) -> NOT obligated
@@ -34,12 +56,19 @@ class TestLiquidacionDeCompra(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.ec = cls.env.ref("base.ec")
-        cls.company = cls.env["res.company"].create(
+        # Use the environment company (repo idiom for TransactionCase): a bare
+        # res.company schedules account.chart.template.try_loading on
+        # cr.precommit and its flush-time record unlink breaks the pending
+        # recomputes of the test moves (MissingError).
+        cls.company = cls.env.company
+        cls.company.write(
             {
-                "name": "Test LC Company",
                 "country_id": cls.ec.id,
-                "currency_id": cls.env.ref("base.USD").id,
+                # account.tax.country_id derives from the FISCAL country.
+                "account_fiscal_country_id": cls.ec.id,
                 "vat": COMPANY_RUC,
+                # dirMatriz is mandatory in every SRI schema.
+                "street": "Av. Siempre Viva 742",
             }
         )
         cls.account_expense = cls.env["account.account"].create(
@@ -47,7 +76,7 @@ class TestLiquidacionDeCompra(TransactionCase):
                 "name": "Test Expense EC",
                 "code": "TEXPEC",
                 "account_type": "expense",
-                "company_id": cls.company.id,
+                "company_ids": [(6, 0, [cls.company.id])],
             }
         )
         cls.account_income = cls.env["account.account"].create(
@@ -55,7 +84,25 @@ class TestLiquidacionDeCompra(TransactionCase):
                 "name": "Test Income EC",
                 "code": "TINEC2",
                 "account_type": "income",
-                "company_id": cls.company.id,
+                "company_ids": [(6, 0, [cls.company.id])],
+            }
+        )
+        # A bare company has no receivable/payable accounts: invoice moves
+        # need both (payment-term line account_id is required).
+        cls.account_receivable = cls.env["account.account"].create(
+            {
+                "name": "Test Receivable EC",
+                "code": "TRECEC",
+                "account_type": "asset_receivable",
+                "company_ids": [(6, 0, [cls.company.id])],
+            }
+        )
+        cls.account_payable = cls.env["account.account"].create(
+            {
+                "name": "Test Payable EC",
+                "code": "TPAYEC",
+                "account_type": "liability_payable",
+                "company_ids": [(6, 0, [cls.company.id])],
             }
         )
         cls.journal_purchase = cls.env["account.journal"].create(
@@ -64,6 +111,9 @@ class TestLiquidacionDeCompra(TransactionCase):
                 "code": "TPUEC",
                 "type": "purchase",
                 "company_id": cls.company.id,
+                # Legal invoicing journals (the CoA setup enables it via
+                # _localization_use_documents; set explicitly here).
+                "l10n_latam_use_documents": True,
             }
         )
         cls.journal_sale = cls.env["account.journal"].create(
@@ -72,6 +122,14 @@ class TestLiquidacionDeCompra(TransactionCase):
                 "code": "TSUEC",
                 "type": "sale",
                 "company_id": cls.company.id,
+                "l10n_latam_use_documents": True,
+            }
+        )
+        cls.tax_group = cls.env["account.tax.group"].create(
+            {
+                "name": "IVA Test LC",
+                "company_id": cls.company.id,
+                "country_id": cls.ec.id,
             }
         )
         cls.tax_iva_15 = cls.env["account.tax"].create(
@@ -81,11 +139,12 @@ class TestLiquidacionDeCompra(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "sale",
                 "company_id": cls.company.id,
+                "tax_group_id": cls.tax_group.id,
             }
         )
 
         def _partner(name, vat, id_type):
-            return cls.env["res.partner"].create(
+            partner = cls.env["res.partner"].create(
                 {
                     "name": name,
                     "vat": vat,
@@ -93,6 +152,16 @@ class TestLiquidacionDeCompra(TransactionCase):
                     "l10n_ec_identifier_type": id_type,
                 }
             )
+            # Company-dependent receivable/payable accounts (the bare test
+            # company has no chart): required by the invoice payment-term
+            # line (account_move_line_check_accountable_required_fields).
+            partner.with_company(cls.company).write(
+                {
+                    "property_account_receivable_id": cls.account_receivable.id,
+                    "property_account_payable_id": cls.account_payable.id,
+                }
+            )
+            return partner
 
         cls.partner_person = _partner("Persona Cédula", CEDULA, "cedula")
         cls.partner_natural_ruc = _partner("Persona RUC", RUC_NATURAL, "ruc")
@@ -242,23 +311,34 @@ class TestLiquidacionDeCompra(TransactionCase):
         self.assertEqual(detalle_impuesto.findtext("codigo"), "2")
         self.assertEqual(detalle_impuesto.findtext("codigoPorcentaje"), "4")
 
-    def test_nota_credito_xml_structure(self):
-        refund = (
+    # ------------------------------------------------------------------
+    # Nota de crédito (codDoc 04): NO fabricated modified-document data.
+    # An NC without a linked origin document (or without motivo) blocks
+    # with a clear UserError; with a real reversed invoice the values are
+    # derived from its real access key (segments 24:27 / 27:30 / 30:39).
+    # ------------------------------------------------------------------
+
+    # A real 49-digit access key (verified mod-11 check digit): estab "001" /
+    # ptoEmi "001" / secuencial "000000001" live at positions 24:27 /
+    # 27:30 / 30:39.
+    ORIGIN_ACCESS_KEY = "2101202501179312521200120010010000000011234567813"
+
+    def _customer_invoice(self, access_key=None):
+        invoice = (
             self.env["account.move"]
             .with_company(self.company)
             .create(
                 {
-                    "move_type": "out_refund",
+                    "move_type": "out_invoice",
                     "partner_id": self.partner_company.id,
                     "invoice_date": date(2026, 10, 15),
-                    "narration": "Devolución de mercancía defectuosa",
                     "journal_id": self.journal_sale.id,
                     "invoice_line_ids": [
                         (
                             0,
                             0,
                             {
-                                "name": "Producto devuelto",
+                                "name": "Producto",
                                 "quantity": 1,
                                 "price_unit": 30.0,
                                 "account_id": self.account_income.id,
@@ -267,6 +347,62 @@ class TestLiquidacionDeCompra(TransactionCase):
                     ],
                 }
             )
+        )
+        if access_key:
+            invoice.l10n_ec_sri_access_key = access_key
+        return invoice
+
+    def _refund(self, origin=None, motivo=""):
+        vals = {
+            "move_type": "out_refund",
+            "partner_id": self.partner_company.id,
+            "invoice_date": date(2026, 10, 15),
+            "journal_id": self.journal_sale.id,
+            "invoice_line_ids": [
+                (
+                    0,
+                    0,
+                    {
+                        "name": "Producto devuelto",
+                        "quantity": 1,
+                        "price_unit": 30.0,
+                        "account_id": self.account_income.id,
+                    },
+                )
+            ],
+        }
+        if origin is not None:
+            vals["reversed_entry_id"] = origin.id
+        refund = self.env["account.move"].with_company(self.company).create(vals)
+        # narration is a computed Html field (Odoo may auto-fill it with the
+        # invoice terms): set or clear it explicitly so the motivo cases are
+        # deterministic.
+        refund.narration = motivo or False
+        return refund
+
+    def test_nota_credito_without_origin_document_raises(self):
+        # The old fabricated fallbacks (codDocModificado "01" /
+        # numDocModificado "001-001-000000000") are gone: an NC without a
+        # reversed invoice blocks with a clear UserError.
+        refund = self._refund(motivo="Devolución de mercancía defectuosa")
+        self.assertEqual(refund.l10n_latam_document_type_id.code, "04")
+        with self.assertRaises(UserError) as cm:
+            self._render(refund)
+        self.assertIn("documento de origen", str(cm.exception))
+
+    def test_nota_credito_without_motivo_raises(self):
+        # motivo is mandatory in the SRI NotaCredito schema: no empty
+        # placeholder is invented.
+        origin = self._customer_invoice(access_key=self.ORIGIN_ACCESS_KEY)
+        refund = self._refund(origin=origin)
+        with self.assertRaises(UserError) as cm:
+            self._render(refund)
+        self.assertIn("motivo", str(cm.exception))
+
+    def test_nota_credito_derives_num_doc_modificado_from_access_key(self):
+        origin = self._customer_invoice(access_key=self.ORIGIN_ACCESS_KEY)
+        refund = self._refund(
+            origin=origin, motivo="Devolución de mercancía defectuosa"
         )
         self.assertEqual(refund.l10n_latam_document_type_id.code, "04")
 
@@ -277,15 +413,37 @@ class TestLiquidacionDeCompra(TransactionCase):
 
         info = root.find("infoNotaCredito")
         self.assertIsNotNone(info)
-        # Fallbacks when the NC has no reversed_entry_id yet
         self.assertEqual(info.findtext("codDocModificado"), "01")
-        self.assertEqual(info.findtext("numDocModificado"), "001-001-000000000")
+        # Derived from the real access-key segments (24:27 / 27:30 / 30:39):
+        # estab 001 / ptoEmi 001 / secuencial 000000001 -> XXX-XXX-XXXXXXXXX.
+        self.assertEqual(info.findtext("numDocModificado"), "001-001-000000001")
+        self.assertEqual(info.findtext("fechaEmisionDocSustento"), "15/10/2026")
         self.assertEqual(
             info.findtext("motivo"), "Devolución de mercancía defectuosa"
         )
-        self.assertTrue(info.find("detalles/detalle"))
+        self.assertTrue(root.find("detalles/detalle"))
 
     def test_nota_debito_template_available(self):
         # ND is version 1.0.0 (the only schema published by the SRI).
         template = self.env.ref("l10n_ec_edi.l10n_ec_edi_nota_debito")
         self.assertTrue(template)
+
+
+if __name__ == "__main__":
+    # Direct-script entry point (the top-level import guard already ensured
+    # the Odoo runtime is importable).  Parse the Odoo configuration so the
+    # TransactionCase registry targets the requested database, then run the
+    # suite:  PYTHONPATH=/opt/odoo python3 tests/unit/test_liquidacion_compra.py [db]
+    import os
+    import unittest
+
+    from odoo.tools import config as odoo_config
+
+    db = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("ODOO_TEST_DB")
+    if not db:
+        sys.stderr.write("ERROR: pass a database name or set ODOO_TEST_DB\n")
+        sys.exit(2)
+    rc = os.environ.get("ODOO_RC", "/var/lib/odoo/odoo.conf")
+    args = ["-c", rc, "-d", db] if os.path.exists(rc) else ["-d", db]
+    odoo_config.parse_config(args)
+    unittest.main(argv=[sys.argv[0]], verbosity=2)

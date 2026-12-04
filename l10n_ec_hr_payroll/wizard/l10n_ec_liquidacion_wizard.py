@@ -36,6 +36,8 @@ ecuatoriana (ver docs/legal_audit_2026.md).
 All percentages/divisors/SBU are read from ``ir.config_parameter`` — no
 hardcoded legal values.
 """
+from datetime import date
+
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError
 
@@ -187,7 +189,7 @@ class L10nEcLiquidacionWizard(models.TransientModel):
             # hire date when it is later) up to the termination date.
             if start and end:
                 month_start = max(
-                    fields.Date(start.year, start.month, 1), start
+                    date(start.year, start.month, 1), start
                 )
                 rec.salary_days = calc.days_inclusive(month_start, end)
             else:
@@ -226,7 +228,7 @@ class L10nEcLiquidacionWizard(models.TransientModel):
             region = rec.region or "sierra"
 
             # --- Décimo 13: period Dec 1 (prior year) → termination, ÷ 12.
-            d13_start = max(start or end, fields.Date(end.year - 1, 12, 1))
+            d13_start = max(start or end, date(end.year - 1, 12, 1))
             payslips = self.env["l10n_ec.payslip"].search(
                 [
                     ("employee_id", "=", rec.employee_id.id),
@@ -262,7 +264,7 @@ class L10nEcLiquidacionWizard(models.TransientModel):
             )
             month_day = (ICP.get_param(deadline_param) or "").split("-")
             if len(month_day) == 2 and month_day[0].isdigit():
-                rec.decimo_14_deadline = fields.Date(
+                rec.decimo_14_deadline = date(
                     int(year), int(month_day[0]), int(month_day[1])
                 )
             else:
@@ -302,7 +304,7 @@ class L10nEcLiquidacionWizard(models.TransientModel):
             perceived = 0.0
             end = rec.date_end or fields.Date.today()
             if rec.employee_id:
-                year_start = fields.Date(end.year - 1, end.month, end.day)
+                year_start = date(end.year - 1, end.month, end.day)
                 payslips = self.env["l10n_ec.payslip"].search(
                     [
                         ("employee_id", "=", rec.employee_id.id),
@@ -347,7 +349,7 @@ class L10nEcLiquidacionWizard(models.TransientModel):
                 999,  # eligibility already checked above
                 int(params["l10n_ec.fondos_reserva_meses"]),
             )
-            year_start = fields.Date(rec.date_end.year, 1, 1)
+            year_start = date(rec.date_end.year, 1, 1)
             pending_start = max(contract.date_start, year_start)
             pending_months = calc.months_of_service(
                 pending_start, rec.date_end
@@ -368,8 +370,8 @@ class L10nEcLiquidacionWizard(models.TransientModel):
                 continue
             # Profits of the previous calendar year (paid by April 15).
             year = rec.date_end.year - 1
-            year_start = fields.Date(year, 1, 1)
-            year_end = fields.Date(year, 12, 31)
+            year_start = date(year, 1, 1)
+            year_end = date(year, 12, 31)
 
             self.env.cr.execute(
                 """

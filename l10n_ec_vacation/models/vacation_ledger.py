@@ -146,9 +146,9 @@ class L10nEcVacationLedger(models.Model):
         if not reference_date:
             reference_date = fields.Date.today()
 
-        accrual_month = fields.Date(
-            reference_date.year, reference_date.month, 1
-        )
+        # Month-start date. NOTE: `fields.Date(...)` is the Odoo Field
+        # constructor — use `fields.Date.to_date()` for conversions.
+        accrual_month = fields.Date.to_date(reference_date).replace(day=1)
         contracts = self.env["hr.contract"].search([("state", "=", "open")])
 
         for contract in contracts:

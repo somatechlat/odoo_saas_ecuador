@@ -110,12 +110,40 @@ class TestICECalculation(TransactionCase):
             )
 
         # ---- Taxes linked to ICE categories (standard percent type) ----
+        # account.tax.tax_group_id es NOT NULL en Odoo 18: se fija explícito
+        # (si el plan NEC no está cargado no hay grupo por defecto y el
+        # create revienta en NotNullViolation, como pasó en las corridas -u).
+        cls.tax_group = (
+            cls.env["account.tax.group"]
+            .sudo()
+            .search(
+                [
+                    ("name", "=", "ICE"),
+                    ("company_id", "=", cls.company.id),
+                    ("country_id", "=", cls.company.country_id.id),
+                ],
+                limit=1,
+            )
+            or cls.env["account.tax.group"]
+            .sudo()
+            .create(
+                {
+                    "name": "ICE",
+                    "company_id": cls.company.id,
+                    # validate_tax_group_id: el grupo debe tener el mismo
+                    # country_id que el impuesto que lo usa.
+                    "country_id": cls.company.country_id.id,
+                }
+            )
+        )
+
         def make_tax(name, category, amount=0.0):
             return cls.Tax.create(
                 {
                     "name": name,
                     "amount_type": "percent",
                     "amount": amount,
+                    "tax_group_id": cls.tax_group.id,
                     "l10n_ec_ice_category_id": category.id,
                     "country_id": cls.company.country_id.id,
                 }
@@ -227,6 +255,7 @@ class TestICECalculation(TransactionCase):
                 {
                     "name": "ICE banda %s %s" % (rate, base),
                     "amount_type": "percent",
+                    "tax_group_id": self.tax_group.id,
                     "l10n_ec_ice_category_id": self.vehicle_bands[band_key].id,
                     "country_id": self.company.country_id.id,
                 }
@@ -247,6 +276,7 @@ class TestICECalculation(TransactionCase):
                 "name": "IVA 15 (test)",
                 "amount_type": "percent",
                 "amount": 15.0,
+                "tax_group_id": self.tax_group.id,
                 "country_id": self.company.country_id.id,
             }
         )

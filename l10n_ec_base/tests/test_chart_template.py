@@ -2,8 +2,14 @@
 """
 Test Odoo de carga del plan de cuentas NEC (l10n_ec_base).
 
-Valida en base real que el template 'ec' se puede instalar en una empresa y
-que las cuentas/grupos/impuestos oficiales quedan creados con códigos punteados.
+Valida en base real que el template 'ec' instala el plan NEC completo:
+cuentas/grupos/impuestos oficiales con códigos punteados, cuentas de
+propiedad genéricas y el impuesto ISD.
+
+Ruta real del producto: el asistente de configuración de empresa
+(l10n_ec/wizard/l10n_ec_company_setup_wizard.py, ``action_configure_company``)
+llama ``account.chart.template.try_loading("ec", company)``. Este test ejerce
+exactamente esa MISMA llamada y valida el plan resultante.
 """
 from odoo.tests import common, tagged
 
@@ -14,15 +20,35 @@ class TestEcChartTemplate(common.TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        # SIN try_loading: el plan NEC se instala en la empresa por el
-        # camino real de instalación del módulo (auto-install de template
-        # del registry) y este test valida ese estado instalado. La
-        # re-carga manual `try_loading` NO es el camino del producto y es
-        # destructiva: account.chart.template._load borra account.move +
-        # TEMPLATE_MODELS de la empresa cuando `chart_template` no coincide
-        # (chart_template.py:207-217) y muere en _check_reconciliation
-        # sobre asientos conciliados cuando la DB tiene datos (ruta -u).
-        cls.company = cls.env.company
+        # Empresa LIMPIA y propia, por dos razones verificadas en vivo:
+        #
+        # 1. El "clean slate" de account.chart.template._load sólo alcanza los
+        #    registros de ESTA empresa (chart_template.py:207-217). Con una
+        #    empresa sin movimientos no hay nada que borrar; recargar el plan
+        #    sobre env.company cuando la DB ya tiene asientos conciliados
+        #    (p.ej. demo de l10n_ec_pos: POSS/...) muere en
+        #    _check_reconciliation.
+        # 2. account.account.code es company_dependent (se almacena por raíz
+        #    de empresa en code_store), así que TODA lectura de códigos y
+        #    propiedades debe hacerse con ESTA empresa activa
+        #    (allowed_company_ids); con otra empresa activa el código se lee
+        #    como False aunque el plan se haya creado bien.
+        cls.company = cls.env["res.company"].create(
+            {
+                "name": "EC Chart Test Co",
+                "currency_id": cls.env.ref("base.USD").id,
+            }
+        )
+        cls.env = cls.env(
+            context=dict(cls.env.context, allowed_company_ids=[cls.company.id])
+        )
+        # Reenlazar el recordset al nuevo env: los recordsets capturan su env
+        # al crearse y las propiedades company_dependent (property_account_*)
+        # se leen según la empresa ACTIVA del env del recordset.
+        cls.company = cls.company.with_env(cls.env)
+        cls.ChartTemplate = cls.env["account.chart.template"]
+        cls.ChartTemplate.sudo().try_loading("ec", cls.company)
+        cls.env.flush_all()
 
     def _account(self, code):
         return self.env["account.account"].sudo().search(
@@ -31,8 +57,9 @@ class TestEcChartTemplate(common.TransactionCase):
         )
 
     def test_chart_loaded(self):
-        self.assertTrue(
+        self.assertEqual(
             self.company.chart_template,
+            "ec",
             "El template 'ec' no quedó registrado en la empresa",
         )
 

@@ -516,6 +516,13 @@ class AccountChartTemplate(models.AbstractModel):
                 "tax_group_id": "tax_group_ret_ir",
                 "repartition_line_ids": retention_repartition("2010504"),
             },
+            # NOTA DEPURACIÓN LEGAL: existía un preset "ir_withholding_100"
+            # ("Retención IR 100%") FABRICADO — sin fila en la tabla de la
+            # Res. 26-00000009 (l10n_ec_withholding) ni en norma alguna.
+            # El "100%" que aparece en la norma es el ÁMBITO del anticipo de
+            # dividendos (el agente retiene el 100% del impuesto, cód.
+            # 325-327) y la tasa de retención de IVA — nunca una tasa de IR.
+            # ELIMINADO (ECUADORIAN-LAW-ONLY).
             # 35% = pagos a personas residentes o establecidas en paraísos
             # fiscales o con regímenes fiscales preferentes (Res. 26-00000009
             # art. 4; tarifa máxima de personas naturales). La general para
@@ -523,12 +530,6 @@ class AccountChartTemplate(models.AbstractModel):
             "ir_withholding_35": {
                 "name": "Retención IR 35%", "amount": -35.0, "amount_type": "percent",
                 "type_tax_use": "purchase",
-                "tax_group_id": "tax_group_ret_ir",
-                "repartition_line_ids": retention_repartition("2010504"),
-            },
-            "ir_withholding_100": {
-                "name": "Retención IR 100%", "amount": -100.0,
-                "amount_type": "percent", "type_tax_use": "purchase",
                 "tax_group_id": "tax_group_ret_ir",
                 "repartition_line_ids": retention_repartition("2010504"),
             },

@@ -194,6 +194,14 @@ class L10nEcWithholdingTax(models.Model):
     # The first 3 SBU per company distributed to a resident natural person
     # are exempt (franja exenta). The withholding agent retains 100% of
     # the computed tax at the time of the distribution.
+    #
+    # NOTA: la base "40% del dividendo" (Res. NAC-DGERCGC20-00000013)
+    # pertenece al RÉGIMEN ANTERIOR — fue sustituida por el nuevo art.
+    # 39.2 LRTI (Disposición Reformatoria Cuarta de la Ley Orgánica de
+    # Transparencia Social, RO Tercer Supl. 112, 28-08-2025): la tarifa
+    # (12% general) se aplica sobre el VALOR DISTRIBUIDO, solo menos la
+    # franja exenta de 3 SBU (D.E. 191, RLRTI art. 125: "Base: valor
+    # distribuido menos franja exenta"). Verificado 2026-12-04.
     _DIVIDEND_TARIFFS = {
         "resident_pn": 12.0,
         "nonresident": 10.0,

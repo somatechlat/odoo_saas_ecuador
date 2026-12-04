@@ -12,7 +12,7 @@
                     <tipoEmision>1</tipoEmision>
                     <razonSocial t-out="company.name[:300]"/>
                     <nombreComercial t-if="company.l10n_ec_commercial_name" t-out="company.l10n_ec_commercial_name[:300]"/>
-                    <ruc t-out="company.vat"/>
+                    <ruc t-out="ruc"/>
                     <claveAcceso t-out="access_key"/>
                     <codDoc>01</codDoc>
                     <estab t-out="access_key[24:27]"/>
@@ -51,6 +51,8 @@
                             <pago>
                                 <formaPago t-out="pago['code']"/>
                                 <total t-out="format_monetary(pago['amount'])"/>
+                                <plazo t-if="pago.get('plazo')" t-out="pago['plazo']"/>
+                                <unidadTiempo t-if="pago.get('unidad_tiempo')" t-out="pago['unidad_tiempo']"/>
                             </pago>
                         </t>
                     </pagos>
@@ -99,7 +101,7 @@
                     <tipoEmision>1</tipoEmision>
                     <razonSocial t-out="company.name[:300]"/>
                     <nombreComercial t-if="company.l10n_ec_commercial_name" t-out="company.l10n_ec_commercial_name[:300]"/>
-                    <ruc t-out="company.vat"/>
+                    <ruc t-out="ruc"/>
                     <claveAcceso t-out="access_key"/>
                     <codDoc>03</codDoc>
                     <estab t-out="access_key[24:27]"/>
@@ -136,6 +138,8 @@
                             <pago>
                                 <formaPago t-out="pago['code']"/>
                                 <total t-out="format_monetary(pago['amount'])"/>
+                                <plazo t-if="pago.get('plazo')" t-out="pago['plazo']"/>
+                                <unidadTiempo t-if="pago.get('unidad_tiempo')" t-out="pago['unidad_tiempo']"/>
                             </pago>
                         </t>
                     </pagos>
@@ -183,7 +187,7 @@
                     <tipoEmision>1</tipoEmision>
                     <razonSocial t-out="company.name[:300]"/>
                     <nombreComercial t-if="company.l10n_ec_commercial_name" t-out="company.l10n_ec_commercial_name[:300]"/>
-                    <ruc t-out="company.vat"/>
+                    <ruc t-out="ruc"/>
                     <claveAcceso t-out="access_key"/>
                     <codDoc>04</codDoc>
                     <estab t-out="access_key[24:27]"/>
@@ -262,7 +266,7 @@
                     <tipoEmision>1</tipoEmision>
                     <razonSocial t-out="company.name[:300]"/>
                     <nombreComercial t-if="company.l10n_ec_commercial_name" t-out="company.l10n_ec_commercial_name[:300]"/>
-                    <ruc t-out="company.vat"/>
+                    <ruc t-out="ruc"/>
                     <claveAcceso t-out="access_key"/>
                     <codDoc>05</codDoc>
                     <estab t-out="access_key[24:27]"/>
@@ -300,6 +304,8 @@
                             <pago>
                                 <formaPago t-out="pago['code']"/>
                                 <total t-out="format_monetary(pago['amount'])"/>
+                                <plazo t-if="pago.get('plazo')" t-out="pago['plazo']"/>
+                                <unidadTiempo t-if="pago.get('unidad_tiempo')" t-out="pago['unidad_tiempo']"/>
                             </pago>
                         </t>
                     </pagos>

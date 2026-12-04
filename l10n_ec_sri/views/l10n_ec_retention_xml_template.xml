@@ -1,41 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+<!--
+    Comprobante de Retención - SRI schema ComprobanteRetencion V2.0.0
+    ("versión ATS": bloque docsSustento/docSustento con
+    impuestosDocSustento y retenciones).
+
+    Ground truth: ComprobanteRetencion_V2.0.0.xsd (element order and
+    facets verified against the official schema):
+
+      comprobanteRetencion
+        infoTributaria
+        infoCompRetencion
+        docsSustento/docSustento
+        maquinaFiscal? / infoAdicional?
+
+    All values are precomputed by l10n_ec.sri.retention.xml (pure helpers
+    in l10n_ec_edi/models/sri_catalog.py): this template only renders
+    them.  NOTHING is fabricated here: optional fields are rendered only
+    when real data exists.
+-->
 <template id="xml_retention">
-<comprobanteRetencion id="comprobante" version="1.0.0">
+<comprobanteRetencion id="comprobante" version="2.0.0">
     <infoTributaria>
-        <ambiente><t t-esc="company.l10n_ec_sri_environment"/></ambiente>
+        <ambiente t-out="ambiente"/>
         <tipoEmision>1</tipoEmision>
-        <razonSocial><t t-esc="company.name"/></razonSocial>
-        <nombreComercial><t t-esc="company.name"/></nombreComercial>
-        <ruc><t t-esc="company.vat"/></ruc>
-        <claveAcceso><t t-esc="access_key"/></claveAcceso>
+        <razonSocial t-out="company.name[:300]"/>
+        <nombreComercial t-if="company.l10n_ec_commercial_name" t-out="company.l10n_ec_commercial_name[:300]"/>
+        <ruc t-out="ruc"/>
+        <claveAcceso t-out="access_key"/>
         <codDoc>07</codDoc>
-        <estab><t t-esc="record.name.split('-')[0]"/></estab>
-        <ptoEmi><t t-esc="record.name.split('-')[1]"/></ptoEmi>
-        <secuencial><t t-esc="record.name.split('-')[2]"/></secuencial>
-        <dirMatriz><t t-esc="company.street"/></dirMatriz>
+        <estab t-out="estab"/>
+        <ptoEmi t-out="pto_emision"/>
+        <secuencial t-out="secuencial"/>
+        <dirMatriz t-out="(company.street or '')[:300]"/>
+        <agenteRetencion t-if="company.l10n_ec_withhold_agent and company.l10n_ec_withhold_resolution" t-out="company.l10n_ec_withhold_resolution[:8]"/>
     </infoTributaria>
     <infoCompRetencion>
-        <fechaEmision><t t-esc="formatted_date"/></fechaEmision>
-        <dirEstablecimiento><t t-esc="company.street"/></dirEstablecimiento>
-        <obligadoContabilidad><t t-if="company.l10n_ec_forced_accounting">SI</t><t t-else="">NO</t></obligadoContabilidad>
-        <tipoIdentificacionSujetoRetenido>04</tipoIdentificacionSujetoRetenido> <!-- 04=RUC, 05=Cedula -->
-        <razonSocialSujetoRetenido><t t-esc="partner.name"/></razonSocialSujetoRetenido>
-        <identificacionSujetoRetenido><t t-esc="partner.vat"/></identificacionSujetoRetenido>
-        <periodoFiscal><t t-esc="periodo_fiscal"/></periodoFiscal>
+        <fechaEmision t-out="formatted_date"/>
+        <dirEstablecimiento t-if="company.street" t-out="company.street[:300]"/>
+        <contribuyenteEspecial t-if="company.l10n_ec_special_resolution" t-out="company.l10n_ec_special_resolution[:5]"/>
+        <obligadoContabilidad t-out="'SI' if company.l10n_ec_forced_accounting else 'NO'"/>
+        <tipoIdentificacionSujetoRetenido t-out="tipo_identificacion"/>
+        <parteRel t-out="parte_rel"/>
+        <razonSocialSujetoRetenido t-out="partner.name[:300]"/>
+        <identificacionSujetoRetenido t-out="identificacion"/>
+        <periodoFiscal t-out="periodo_fiscal"/>
     </infoCompRetencion>
-    <impuestos>
-        <impuesto t-foreach="record.tax_ids" t-as="line">
-            <codigo>2</codigo> <!-- 1=Renta, 2=IVA, 6=ISD -->
-            <codigoRetencion><t t-esc="line.tax_id.l10n_ec_code or '000'"/></codigoRetencion>
-            <baseImponible><t t-esc="'{:.2f}'.format(line.base_amount)"/></baseImponible>
-            <porcentajeRetener><t t-esc="line.tax_id.amount"/></porcentajeRetener>
-            <valorRetenido><t t-esc="'{:.2f}'.format(line.amount)"/></valorRetenido>
-            <codDocSustento>01</codDocSustento>
-            <numDocSustento><t t-esc="record.invoice_id.name.replace('-', '') or '001001000000001'"/></numDocSustento> <!-- Needs formatting -->
-            <fechaEmisionDocSustento><t t-esc="record.invoice_id.invoice_date.strftime('%d/%m/%Y')"/></fechaEmisionDocSustento>
-        </impuesto>
-    </impuestos>
+    <docsSustento>
+        <docSustento>
+            <codSustento t-out="cod_sustento"/>
+            <codDocSustento t-out="doc['cod_doc_sustento']"/>
+            <numDocSustento t-out="doc['num_doc_sustento']"/>
+            <fechaEmisionDocSustento t-out="doc['fecha_emision']"/>
+            <numAutDocSustento t-if="doc.get('num_aut')" t-out="doc['num_aut']"/>
+            <pagoLocExt>01</pagoLocExt>
+            <totalSinImpuestos t-out="format_amount(doc['total_sin_impuestos'])"/>
+            <importeTotal t-out="format_amount(doc['importe_total'])"/>
+            <impuestosDocSustento>
+                <impuestoDocSustento t-foreach="impuestos_doc" t-as="imp">
+                    <codImpuestoDocSustento t-out="imp['cod_impuesto']"/>
+                    <codigoPorcentaje t-out="imp['codigo_porcentaje']"/>
+                    <baseImponible t-out="format_amount(imp['base'])"/>
+                    <tarifa t-out="format_rate(imp['tarifa'])"/>
+                    <valorImpuesto t-out="format_amount(imp['valor'])"/>
+                </impuestoDocSustento>
+            </impuestosDocSustento>
+            <retenciones>
+                <retencion t-foreach="retenciones" t-as="ret">
+                    <codigo t-out="ret['codigo']"/>
+                    <codigoRetencion t-out="ret['codigo_retencion']"/>
+                    <baseImponible t-out="format_amount(ret['base'])"/>
+                    <porcentajeRetener t-out="format_rate(ret['porcentaje'])"/>
+                    <valorRetenido t-out="format_amount(ret['valor'])"/>
+                </retencion>
+            </retenciones>
+            <pagos>
+                <pago t-foreach="pagos" t-as="p">
+                    <formaPago t-out="p['code']"/>
+                    <total t-out="format_amount(p['amount'])"/>
+                </pago>
+            </pagos>
+        </docSustento>
+    </docsSustento>
 </comprobanteRetencion>
 </template>
 </odoo>

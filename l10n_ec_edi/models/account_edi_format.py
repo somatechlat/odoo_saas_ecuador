@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
 from odoo import models, _
+from odoo.exceptions import UserError
 from collections import defaultdict
 import base64
 import logging
+
+from . import sri_catalog
 
 _logger = logging.getLogger(__name__)
 
@@ -50,62 +53,99 @@ class AccountEdiFormat(models.Model):
         """
         Resolve (codigo, codigoPorcentaje) for an account.tax record.
 
-        * codigo         -> SRI Table 16 (2 = IVA, 3 = ICE)
+        * codigo         -> SRI Table 16 (2 = IVA, 3 = ICE, 5 = IRBPNR,
+                            6 = ISD)
         * codigoPorcentaje -> SRI Table 17 (4 = 15%, 5 = 5%, 6 = No Objeto,
                             7 = Exento, 0 = 0%, ...). These codes do NOT match
                             the Odoo tax amount, so they must be resolved from
-                            the l10n_ec.tax.code catalog or a rate fallback.
+                            the l10n_ec.tax.code catalog or the IVA rate
+                            fallback below.
 
-        ICE keeps its legacy per-product catalog code (3023).
+        ICE/ISD/IRBPNR codes are per-product/per-regime (ICE: 3011/3023/...):
+        they are resolved from the catalog (explicit tax_id link first, then
+        tax_type + rate) or from the l10n_ec_ice category field when that
+        module is installed.  When nothing resolves, a blocking UserError is
+        raised: SRI codes are never invented.
         """
         name = (tax.name or "").upper()
 
-        # ICE keeps the legacy catalog code (SRI Table for ICE products).
+        # Tax family from the tax nature (never from the amount).
         if "ICE" in name:
-            return "3", "3023"
+            family, codigo = "ice", "3"
+        elif "ISD" in name:
+            family, codigo = "isd", "6"
+        elif "IRBPNR" in name:
+            family, codigo = "irbpnr", "5"
+        else:
+            family, codigo = "iva", "2"
 
         TaxCode = self.env["l10n_ec.tax.code"].sudo()
 
         # 1. Explicit link tax -> catalog (manually maintained mapping).
         catalog = TaxCode.search([("tax_id", "=", tax.id), ("active", "=", True)], limit=1)
 
+        # 2. Catalog search by type + rate (IVA keeps its historical
+        #    behaviour incl. the ambiguous 0% codes).
         if not catalog:
-            # 2. Catalog search by type + rate. The 0% rate is ambiguous:
-            #    "0" (0%), "6" (No Objeto) and "7" (Exento) all share rate 0.
             rate = round(float(tax.amount or 0.0), 2)
-            domain = [
-                ("tax_type", "=", "iva"),
-                ("active", "=", True),
-                ("rate", "=", rate),
-            ]
-            if not rate:
-                # 0% is ambiguous: "0" (0%), "6" (No Objeto) and "7" (Exento)
-                # all share rate 0.0 in the catalog, so pin the code.
-                if "NO OBJETO" in name:
-                    domain.append(("code", "=", "6"))
-                elif "EXENT" in name:
-                    domain.append(("code", "=", "7"))
-                else:
-                    domain.append(("code", "=", "0"))
-            catalog = TaxCode.search(domain, limit=1)
+            domain = [("active", "=", True), ("rate", "=", rate)]
+            if family == "iva":
+                domain.append(("tax_type", "=", "iva"))
+                if not rate:
+                    # 0% is ambiguous: "0" (0%), "6" (No Objeto) and "7" (Exento)
+                    # all share rate 0.0 in the catalog, so pin the code.
+                    if "NO OBJETO" in name:
+                        domain.append(("code", "=", "6"))
+                    elif "EXENT" in name:
+                        domain.append(("code", "=", "7"))
+                    else:
+                        domain.append(("code", "=", "0"))
+                catalog = TaxCode.search(domain, limit=1)
+            elif family in ("ice", "isd"):
+                domain.append(("tax_type", "=", family))
+                catalog = TaxCode.search(domain, limit=1)
 
         if catalog:
-            codigo = "3" if catalog.tax_type == "ice" else "2"
+            if family in ("ice", "isd", "irbpnr"):
+                pass  # the family of the tax wins (catalog supplies the code)
+            else:
+                codigo = {"ice": "3", "isd": "6"}.get(catalog.tax_type, "2")
             return codigo, str(catalog.code)
 
-        # 3. Rate-based fallback when the catalog is empty/unavailable.
-        codigo_porcentaje = L10N_EC_SRI_CODIGO_PORCENTAJE_BY_RATE.get(
-            round(float(tax.amount or 0.0), 2)
-        )
-        if codigo_porcentaje is None:
+        if family == "iva":
+            # 3. IVA rate fallback when the catalog is empty/unavailable.
+            codigo_porcentaje = L10N_EC_SRI_CODIGO_PORCENTAJE_BY_RATE.get(
+                round(float(tax.amount or 0.0), 2)
+            )
+            if codigo_porcentaje is not None:
+                return "2", codigo_porcentaje
             _logger.warning(
                 "l10n_ec_edi: no SRI codigoPorcentaje found for tax %r "
                 "(amount=%s); falling back to 0%%.",
                 tax.name,
                 tax.amount,
             )
-            codigo_porcentaje = "0"
-        return "2", codigo_porcentaje
+            return "2", "0"
+
+        if family == "ice":
+            # Soft-check the per-product ICE category (l10n_ec_ice) whose
+            # SRI code is the codigoPorcentaje (3011/3023/3031...).
+            category = getattr(tax, "l10n_ec_ice_category_id", None)
+            if category:
+                for attr in ("sri_code", "code", "l10n_ec_code"):
+                    value = getattr(category, attr, None)
+                    if value and str(value).strip().isdigit():
+                        return "3", str(value).strip()
+
+        raise UserError(
+            _(
+                "No se pudo resolver el código SRI del impuesto %(tax)r "
+                "(tipo %(family)s). Vincule el impuesto a un código de "
+                "l10n_ec.tax.code (campo 'Impuesto Odoo') o configure la "
+                "categoría ICE correspondiente; no se inventan códigos SRI."
+            )
+            % {"tax": tax.name, "family": family}
+        )
 
     def _get_l10n_ec_line_taxes(self, invoice):
         """
@@ -188,32 +228,100 @@ class AccountEdiFormat(models.Model):
         """
         Values of the document modified by a Nota de Crédito (04) or
         Nota de Débito (05): codDocModificado, numDocModificado and
-        fechaEmisionDocSustento per the SRI XSDs.
+        fechaEmisionDocSustento per the SRI XSDs (numDocModificado pattern
+        XXX-XXX-XXXXXXXXX), plus the mandatory motivo.
+
+        NO fabricated data: a credit/debit note without a linked origin
+        document, or whose document number cannot be resolved, blocks with
+        a clear UserError.
         """
+        doc_code = invoice.l10n_latam_document_type_id.code
+        if not doc_code:
+            doc_code = "04" if invoice.move_type in ("out_refund", "in_refund") else "01"
+        if doc_code not in ("04", "05"):
+            return None
+
         original = invoice.reversed_entry_id or invoice.debit_origin_id
+        if not original:
+            raise UserError(
+                _(
+                    "La nota de crédito/débito %(move)s no tiene documento de "
+                    "origen vinculado (reverso de factura u origen de débito). "
+                    "Sin él no pueden declararse codDocModificado/"
+                    "numDocModificado reales."
+                )
+                % {"move": invoice.display_name}
+            )
 
-        cod_doc = "01"
-        num_doc = "001-001-000000000"
-        fecha = invoice.invoice_date
+        cod_doc = original.l10n_latam_document_type_id.code
+        if not cod_doc:
+            raise UserError(
+                _(
+                    "El documento de origen %s no tiene tipo de documento SRI "
+                    "(codDocModificado)."
+                )
+                % original.display_name
+            )
 
-        if original:
-            cod_doc = original.l10n_latam_document_type_id.code or "01"
-            key = original.l10n_ec_sri_access_key or ""
-            if len(key) == 49 and key.isdigit():
-                num_doc = "%s-%s-%s" % (key[24:27], key[27:30], key[30:39])
-            else:
-                seq = "".join(c for c in (original.name or "") if c.isdigit())[-9:]
-                num_doc = "001-001-%s" % seq.zfill(9)
-            fecha = original.invoice_date or fecha
+        num_doc = None
+        key = original.l10n_ec_sri_access_key or ""
+        if len(key) == 49 and key.isdigit():
+            num_doc = sri_catalog.format_doc_number(key[24:27], key[27:30], key[30:39])
+        else:
+            parsed = sri_catalog.parse_doc_number(
+                original.name
+            ) or sri_catalog.parse_doc_number(original.ref)
+            if parsed:
+                num_doc = sri_catalog.format_doc_number(*parsed)
+        if not num_doc:
+            raise UserError(
+                _(
+                    "No se pudo determinar el número del documento de origen "
+                    "%(move)s para numDocModificado (se espera XXX-XXX-"
+                    "XXXXXXXXX o una clave de acceso de 49 dígitos). Registre "
+                    "el número real del comprobante: no se inventan números "
+                    "de documentos."
+                )
+                % {"move": original.display_name}
+            )
 
-        motivo = (invoice.narration or "").strip() or _("Documento afectado")
+        if not original.invoice_date:
+            raise UserError(
+                _(
+                    "El documento de origen %s no tiene fecha de emisión "
+                    "(fechaEmisionDocSustento)."
+                )
+                % original.display_name
+            )
+
+        motivo = (invoice.narration or "").strip()
+        if not motivo:
+            raise UserError(
+                _(
+                    "Debe indicar el motivo de la nota de crédito/débito %s "
+                    "(campo obligatorio en los esquemas SRI NotaCredito/"
+                    "NotaDebito)."
+                )
+                % invoice.display_name
+            )
 
         return {
             "cod_doc_modificado": cod_doc,
             "num_doc_modificado": num_doc,
-            "fecha_emision_doc_sustento": fecha.strftime("%d/%m/%Y") if fecha else "",
+            "fecha_emision_doc_sustento": original.invoice_date.strftime("%d/%m/%Y"),
             "motivo": motivo[:300],
         }
+
+    def _get_l10n_ec_payment_info(self, invoice):
+        """
+        <pagos>/<pago> per the SRI payment catalog (Tabla 24): cash sales
+        use "01"; credit sales use "20" with plazo/unidadTiempo as the
+        Ficha Técnica requires for ventas a crédito.
+        """
+        info = sri_catalog.payment_info(
+            invoice.invoice_date, invoice.invoice_date_due, invoice.amount_total
+        )
+        return info
 
     def _get_l10n_ec_edi_values(self, invoice):
         """
@@ -246,15 +354,28 @@ class AccountEdiFormat(models.Model):
             for tax in line.tax_ids:
                 tax_map[tax.id] = self._get_sri_tax_codes(tax)[1]
 
+        try:
+            ruc = sri_catalog.normalize_ruc(invoice.company_id.vat)
+        except sri_catalog.CatalogError as exc:
+            raise UserError(
+                _(
+                    "No se puede emitir el comprobante %(move)s: %(reason)s"
+                )
+                % {"move": invoice.display_name, "reason": str(exc)}
+            )
+
         vals = {
             "move": invoice,
             "company": invoice.company_id,
             "partner": invoice.partner_id,
-            "environment": (
-                "1" if invoice.company_id.l10n_ec_sri_environment == "test" else "2"
+            "environment": sri_catalog.environment_digit(
+                invoice.company_id.l10n_ec_sri_environment
             ),
             "access_key": invoice.l10n_ec_sri_access_key,
-            "format_monetary": lambda x: "%.2f" % x,
+            "ruc": ruc,
+            # SRI monetary fields are decimalPositivo (>= 0): amounts are
+            # rendered with abs() (credit notes keep positive amounts).
+            "format_monetary": lambda x: "%.2f" % abs(x),
             "format_float": lambda x, p: ("%." + str(p) + "f") % x,
             "l10n_ec_identifier_code": self._get_l10n_ec_identifier_code(
                 invoice.partner_id
@@ -263,7 +384,7 @@ class AccountEdiFormat(models.Model):
                 "total_sin_impuestos": invoice.amount_untaxed,
                 "total_descuento": total_discount,
                 "taxes": taxes,
-                "pagos": [{"code": "20", "amount": invoice.amount_total}],
+                "pagos": [self._get_l10n_ec_payment_info(invoice)],
                 "modificado": self._get_l10n_ec_modified_doc(invoice),
             },
             "tax_map": tax_map,
@@ -340,20 +461,47 @@ class AccountEdiFormat(models.Model):
                 response_data = service.send_document(signed_xml_bytes, env_code)
 
                 # Process Response
-                if response_data.get("status") == "RECIBIDA":
+                classified = sri_catalog.classify_reception(
+                    response_data.get("status"), response_data.get("messages")
+                )
+                msgs = "\n".join(response_data.get("messages", []))
+                if classified["state"] in ("recibida", "registered"):
                     invoice.l10n_ec_sri_status = "sent"
-                    invoice.l10n_ec_sri_response = (
-                        "RECIBIDA. Waiting for Authorization..."
-                    )
+                    if classified["state"] == "recibida":
+                        invoice.l10n_ec_sri_response = (
+                            "RECIBIDA. Waiting for Authorization..."
+                        )
+                    else:
+                        # Error 43: clave de acceso ya registrada; el
+                        # comprobante existe en el SRI y solo falta la
+                        # autorización (se consulta por cron).
+                        invoice.l10n_ec_sri_response = (
+                            "Clave de acceso ya registrada en el SRI (error 43). "
+                            "Waiting for Authorization..."
+                        )
+                    invoice.l10n_ec_xml_data = base64.b64encode(signed_xml_bytes)
+                    res[invoice] = {
+                        "success": True,
+                        "attachment": invoice.l10n_ec_xml_data,
+                    }
                 else:
+                    # DEVUELTA/ERROR: the voucher was NOT accepted. This is a
+                    # failure with the SRI messages, not a success.
                     invoice.l10n_ec_sri_status = "rejected"
-                    msgs = "\n".join(response_data.get("messages", []))
                     invoice.l10n_ec_sri_response = (
                         f"{response_data.get('status')}: {msgs}"
                     )
-
-                invoice.l10n_ec_xml_data = base64.b64encode(signed_xml_bytes)
-                res[invoice] = {"success": True, "attachment": invoice.l10n_ec_xml_data}
+                    if "l10n_ec_sri_error" in invoice._fields:
+                        invoice.l10n_ec_sri_error = msgs
+                    res[invoice] = {
+                        "error": _(
+                            "SRI rechazó el comprobante (%(status)s): %(msgs)s"
+                        )
+                        % {
+                            "status": response_data.get("status"),
+                            "msgs": msgs or "-",
+                        }
+                    }
 
             except Exception as e:
                 _logger.error("EDI Logic Error: %s", str(e), exc_info=True)

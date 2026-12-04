@@ -141,8 +141,10 @@ class TestSRIService(unittest.TestCase):
                 transport=self.transport,
             )
 
-            # Use a fake but valid-format access key
-            fake_access_key = "2101202501179312521200110010010000000011234567813"
+            # Use a fake but valid-format access key (49 digits with a
+            # correct mod-11 check digit: ...8123456781 -> check digit 3,
+            # computed with the SRI mod-11 algorithm).
+            fake_access_key = "2101202501179312521200120010010000000011234567813"
 
             response = client.service.autorizacionComprobante(
                 claveAccesoComprobante=fake_access_key

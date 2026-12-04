@@ -1,15 +1,23 @@
 # -*- coding: utf-8 -*-
-from odoo import models, fields, _
-from odoo.exceptions import UserError
+"""
+account.move extensions owned by l10n_ec_sri.
+
+The ``action_send_sri`` orchestration (key gen -> XML -> sign -> send)
+lives in l10n_ec_edi: a shadowing copy that used to live here (with its
+own ``_sign_xml`` helper and a hand-rolled reception response handling)
+was removed so both modules share ONE implementation.  This module keeps
+the authorization polling side (``action_check_sri`` + cron).
+"""
 import base64
+
+from odoo import models, fields, api, _
+from odoo.exceptions import UserError
 
 
 class AccountMove(models.Model):
     """
-    Extends account.move with SRI integration logic.
+    Extends account.move with SRI authorization polling.
     Field definitions inherited from l10n_ec_edi.
-
-    Note: 2026 Consumidor Final validations are handled by l10n_ec_edi module.
     """
 
     _inherit = "account.move"
@@ -20,44 +28,13 @@ class AccountMove(models.Model):
     )
     l10n_ec_sri_error = fields.Text(string="SRI Error Message", copy=False)
 
-    def action_send_sri(self):
-        """
-        Orchestrator: Key Gen -> XML Gen -> Sign -> Send
-        """
-        for move in self:
-            if move.l10n_ec_sri_status in ["authorized", "sent"]:
-                continue
-
-            # 1. Generate Access Key
-            if not move.l10n_ec_sri_access_key:
-                move.l10n_ec_sri_access_key = self.env[
-                    "l10n_ec.sri.xml"
-                ].generate_access_key(move)
-
-            # 2. Render XML
-            xml_content = self.env["l10n_ec.sri.xml"].render_xml(move)
-            if not isinstance(xml_content, bytes):
-                xml_content = xml_content.encode("utf-8")
-
-            # 3. Sign XML
-            signed_xml = self._sign_xml(xml_content)
-            move.l10n_ec_xml_data = base64.b64encode(signed_xml)
-
-            # 4. Send to SRI (Real Call)
-            response = self.env["l10n_ec.sri.service"].send_document(
-                signed_xml, environment=move.company_id.l10n_ec_sri_environment
-            )
-
-            if response.get("status") == "RECIBIDA":
-                move.l10n_ec_sri_status = "sent"
-                move.l10n_ec_sri_error = False
-            else:
-                move.l10n_ec_sri_status = "rejected"
-                move.l10n_ec_sri_error = "\n".join(response.get("messages", []))
-
     def action_check_sri(self):
         """
-        Ping Check Status service (Real Implementation)
+        Check the SRI authorization status of the vouchers already sent.
+
+        'EN PROCESO' / 'PENDING' are retryable states: the voucher stays
+        "sent" and the cron polls again.  SRI messages are surfaced in
+        l10n_ec_sri_error instead of being swallowed.
         """
         for move in self:
             if not move.l10n_ec_sri_access_key:
@@ -66,9 +43,12 @@ class AccountMove(models.Model):
             response = self.env["l10n_ec.sri.service"].check_authorization(
                 move.l10n_ec_sri_access_key
             )
+            status = response.get("status")
+            msgs = "\n".join(response.get("messages", []))
 
-            if response.get("status") == "AUTORIZADO":
+            if status == "AUTORIZADO":
                 move.l10n_ec_sri_status = "authorized"
+                move.l10n_ec_sri_error = False
                 if response.get("date"):
                     move.l10n_ec_authorization_date = response["date"]
 
@@ -79,19 +59,34 @@ class AccountMove(models.Model):
                     if isinstance(authorized_xml, str):
                         authorized_xml = authorized_xml.encode("utf-8")
                     move.l10n_ec_xml_data = base64.b64encode(authorized_xml)
-            elif response.get("status") == "NO AUTORIZADO":
+            elif status == "NO AUTORIZADO":
                 move.l10n_ec_sri_status = "rejected"
-                move.l10n_ec_sri_error = "\n".join(response.get("messages", []))
+                move.l10n_ec_sri_error = msgs
+            elif status in ("EN PROCESO", "PENDING"):
+                # Retryable: still in flight at the SRI, keep polling.
+                pass
+            else:
+                move.l10n_ec_sri_error = msgs or status
 
-    def _sign_xml(self, xml_content):
+    @api.model
+    def _cron_check_sri_authorizations(self, limit=100):
         """
-        Internal helper to call the signer lib.
+        Poll the SRI authorization service for every voucher still "sent"
+        (received by the SRI, authorization pending).
         """
-        self.ensure_one()
-        certificate = self.company_id.l10n_ec_certificate_id
-        if not certificate:
-            raise UserError(_("No active Electronic Signature found for this company."))
-
-        return self.env["l10n_ec.sri.signer"].sign_xml(
-            xml_content, certificate.content, certificate.password
+        moves = self.search(
+            [("l10n_ec_sri_status", "=", "sent")],
+            limit=limit,
+            order="write_date asc",
         )
+        for move in moves:
+            try:
+                move.action_check_sri()
+                if not self.env.registry.in_test_mode():
+                    # progress survives a later failure
+                    self.env.cr.commit()
+            except Exception:
+                if not self.env.registry.in_test_mode():
+                    self.env.cr.rollback()
+                continue
+        return True

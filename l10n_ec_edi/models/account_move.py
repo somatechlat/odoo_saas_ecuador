@@ -2,6 +2,7 @@
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError, ValidationError
 from odoo.addons.l10n_ec_edi.models.access_key import AccessKey
+from . import sri_catalog
 import base64
 
 # =========================================================================
@@ -211,15 +212,59 @@ class AccountMove(models.Model):
 
         return True
 
+    def _l10n_ec_sri_estab_pto(self):
+        """
+        Establishment / emission point REALES: diario > compañía.
+        Sin fallback fabricado: un valor faltante o inválido bloquea el
+        comprobante con un mensaje claro.
+        """
+        self.ensure_one()
+        company = self.company_id
+        estab = self.journal_id.l10n_ec_establishment or company.l10n_ec_establishment
+        pto = self.journal_id.l10n_ec_emission_point or company.l10n_ec_emission_point
+        for value, label in (
+            (estab, "establecimiento"),
+            (pto, "punto de emisión"),
+        ):
+            value = str(value or "")
+            if not (value.isdigit() and len(value) == 3):
+                raise ValidationError(
+                    _(
+                        "No se puede generar la clave de acceso SRI de %(move)s: "
+                        "falta un %(label)s válido (3 dígitos) en el diario "
+                        "%(journal)s o en la compañía %(company)s."
+                    )
+                    % {
+                        "move": self.display_name,
+                        "label": label,
+                        "journal": self.journal_id.name,
+                        "company": company.name,
+                    }
+                )
+        return str(estab), str(pto)
+
     def _generate_access_key(self):
         for move in self:
             # Only for Ecuador
             if move.company_id.country_id.code != "EC":
                 continue
 
-            # Use AccessKey helper
+            # The access key identifies the voucher: generate it ONCE and
+            # never regenerate (the sequential must not be consumed twice).
+            if move.l10n_ec_sri_access_key:
+                continue
+
+            if not move.invoice_date:
+                raise ValidationError(
+                    _(
+                        "No se puede generar la clave de acceso SRI de %s sin "
+                        "fecha de emisión."
+                    )
+                    % move.display_name
+                )
+
             company = move.company_id
-            # Environment: 1=Test, 2=Prod
+            # Environment digit: 1 = pruebas, 2 = producción
             env = "2" if company.l10n_ec_sri_environment == "production" else "1"
 
             ruc = "".join(c for c in (company.vat or "") if c.isdigit())
@@ -232,20 +277,17 @@ class AccountMove(models.Model):
                     % company.name
                 )
 
-            # Get establishment/emission point from company or default
-            estab = str(getattr(company, "l10n_ec_establishment", "") or "001")
-            pto = str(getattr(company, "l10n_ec_emission_point", "") or "001")
-            estab = "".join(c for c in estab if c.isdigit()).zfill(3)[-3:]
-            pto = "".join(c for c in pto if c.isdigit()).zfill(3)[-3:]
-
-            # Sequential: digits only, last 9 (invoice names can be
-            # 'INV/2026/00001', 'FACT-001-001-000000001', '/ (Counter)', ...).
-            seq = "".join(c for c in (move.name or "") if c.isdigit())[-9:]
-            seq = seq.zfill(9)
+            # Establishment/emission point: journal override > company.
+            estab, pto = move._l10n_ec_sri_estab_pto()
 
             doc_type = move.l10n_latam_document_type_id.code
             if not doc_type:
                 doc_type = "04" if move.move_type in ("out_refund", "in_refund") else "01"
+
+            # Real per-(company, estab, pto, docType) ir.sequence: the
+            # sequential is NOT derived from the journal entry name (which
+            # is not a 9-digit SRI sequential).
+            seq = company._l10n_ec_sri_next_sequential(estab, pto, doc_type)
 
             key = AccessKey.generate(
                 invoice_date=move.invoice_date,
@@ -366,17 +408,32 @@ class AccountMove(models.Model):
             response = service.send_document(signed_xml_bytes, env_code)
 
             # 6. Process Response
-            if response.get("status") == "RECIBIDA":
+            classified = sri_catalog.classify_reception(
+                response.get("status"), response.get("messages")
+            )
+            msgs = "\n".join(response.get("messages", []))
+            if classified["state"] in ("recibida", "registered"):
                 move.l10n_ec_sri_status = "sent"
-                move.l10n_ec_sri_response = "RECIBIDA. Waiting for Authorization..."
+                if classified["state"] == "recibida":
+                    move.l10n_ec_sri_response = "RECIBIDA. Waiting for Authorization..."
+                else:
+                    # Error 43: la clave ya está registrada en el SRI; el
+                    # documento existe y solo falta la autorización.
+                    move.l10n_ec_sri_response = (
+                        "Clave de acceso ya registrada en el SRI (error 43). "
+                        "Waiting for Authorization..."
+                    )
+                if "l10n_ec_sri_error" in move._fields:
+                    move.l10n_ec_sri_error = False
 
                 # Store XML
                 move.l10n_ec_xml_data = base64.b64encode(signed_xml_bytes)
             else:
                 move.l10n_ec_sri_status = "rejected"
-                msgs = "\n".join(response.get("messages", []))
                 move.l10n_ec_sri_response = f"{response.get('status')}: {msgs}"
-                raise UserError(_("SRI Rechazado: %s") % msgs)
+                if "l10n_ec_sri_error" in move._fields:
+                    move.l10n_ec_sri_error = msgs
+                raise UserError(_("SRI Rechazado: %s") % (msgs or response.get("status")))
 
     # =========================================================================
     # AUTO-SEND TO SRI ON POST (2026 IMMEDIATE TRANSMISSION REQUIREMENT)

@@ -1,212 +1,282 @@
 # -*- coding: utf-8 -*-
 """
-E2E Test: XAdES-BES Digital Signature
-=====================================
-Tests the REAL signing flow using a self-signed test certificate.
+Standalone tests: XAdES-BES signing engine
+===========================================
 
-Test Certificate:
-    - File: tests/certificates/test_certificate.p12
-    - Password: test1234
-    - Validity: 365 days from creation
-    - CN: test.somatech.ec
+These tests load the REAL implementation module
+``l10n_ec_edi/models/xades.py`` via importlib and verify the produced
+signature against the SRI Ficha Técnica / ETSI TS 101 903 (XAdES-BES):
+
+* enveloped ``ds:Signature`` with exactly TWO ``ds:Reference`` entries
+  (``URI=""`` without Type + SignedProperties reference with
+  ``Type="http://uri.etsi.org/01903#SignedProperties"``);
+* ``xades:SigningCertificate`` (CertDigest SHA-1 over DER + IssuerSerial);
+* RSA-SHA1 over C14N(SignedInfo); SHA-1 digests; SigningTime UTC.
+
+The PKCS#12 container is generated at RUNTIME (self-signed, throwaway):
+nothing is committed.  Tests run OUTSIDE Odoo::
+
+    python3 l10n_ec_sri/tests/test_sri_signer.py
 """
-import unittest
 import base64
+import datetime
+import hashlib
+import importlib.util
+import unittest
 from pathlib import Path
 
-# These imports work outside Odoo context for unit testing
-from lxml import etree
-from cryptography.hazmat.primitives.serialization import pkcs12
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding
-import hashlib
+ROOT = Path(__file__).resolve().parents[2]
 
 
-class TestXAdESSigner(unittest.TestCase):
-    """
-    Unit tests for the XAdES-BES signing implementation.
-    These tests run OUTSIDE Odoo to verify the core cryptographic logic.
-    """
+def _load(name, *parts):
+    path = ROOT.joinpath(*parts)
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
+
+xades = _load("l10n_ec_xades", "l10n_ec_edi", "models", "xades.py")
+
+from lxml import etree  # noqa: E402
+
+from cryptography import x509  # noqa: E402
+from cryptography.hazmat.primitives import hashes, serialization  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
+from cryptography.hazmat.primitives.serialization import pkcs12  # noqa: E402
+from cryptography.x509.oid import NameOID  # noqa: E402
+
+DSIG_NS = "http://www.w3.org/2000/09/xmldsig#"
+XADES_NS = "http://uri.etsi.org/01903/v1.3.2#"
+
+SAMPLE_XML = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<factura id="comprobante" version="2.1.0">'
+    "<infoTributaria>"
+    "<ambiente>1</ambiente><tipoEmision>1</tipoEmision>"
+    "<razonSocial>DEMO SA</razonSocial><ruc>1793125212001</ruc>"
+    "<claveAcceso>2101202501179312521200120010010000000011234567813</claveAcceso>"
+    "<codDoc>01</codDoc><estab>001</estab><ptoEmi>001</ptoEmi>"
+    "<secuencial>000000001</secuencial><dirMatriz>Av. Siempre Viva</dirMatriz>"
+    "</infoTributaria>"
+    "</factura>"
+).encode("utf-8")
+
+
+def _make_pkcs12(password=b"demo-pass"):
+    """Self-signed throwaway certificate + PKCS#12, generated at runtime."""
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name(
+        [
+            x509.NameAttribute(NameOID.COUNTRY_NAME, "EC"),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "DEMO SA"),
+            x509.NameAttribute(NameOID.COMMON_NAME, "DEMO CERTIFICADO DE PRUEBA"),
+        ]
+    )
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(datetime.datetime(2026, 1, 1))
+        .not_valid_after(datetime.datetime(2027, 1, 1))
+        .sign(key, hashes.SHA256())
+    )
+    p12 = pkcs12.serialize_key_and_certificates(
+        b"demo", key, cert, None, serialization.BestAvailableEncryption(password)
+    )
+    return p12, cert
+
+
+class TestXadesBES(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        """Load the test certificate once for all tests."""
-        cert_path = Path(__file__).parent / "certificates" / "test_certificate.p12"
-        cls.p12_password = "test1234"
+        cls.password = b"demo-pass"
+        cls.p12, cls.cert = _make_pkcs12(cls.password)
+        cls.cert_der = cls.cert.public_bytes(serialization.Encoding.DER)
 
-        with open(cert_path, "rb") as f:
-            cls.p12_binary = f.read()
-
-        # Load certificate and key
-        cls.private_key, cls.certificate, _ = pkcs12.load_key_and_certificates(
-            cls.p12_binary, cls.p12_password.encode("utf-8")
+    def _sign(self, xml=SAMPLE_XML, password=None, **kw):
+        return xades.sign_xml(
+            xml, self.p12, self.password if password is None else password, **kw
         )
 
-    def test_01_certificate_loading(self):
-        """Verify the .p12 certificate loads correctly."""
-        self.assertIsNotNone(self.private_key, "Private key should load")
-        self.assertIsNotNone(self.certificate, "Certificate should load")
+    def _parse(self, signed_bytes):
+        return etree.fromstring(signed_bytes)
 
-        # Verify it's RSA
-        from cryptography.hazmat.primitives.asymmetric import rsa
+    # -- API contract --------------------------------------------
+    def test_01_sign_xml_stable_api_returns_bytes(self):
+        """sign_xml(xml_content_bytes, p12_binary, p12_password) -> bytes."""
+        signed = self._sign()
+        self.assertIsInstance(signed, bytes)
+        self.assertTrue(signed.startswith(b"<?xml"))
 
-        self.assertIsInstance(self.private_key, rsa.RSAPrivateKey, "Key should be RSA")
+    def test_02_load_pkcs12_accepts_raw_and_base64(self):
+        """Odoo Binary fields return base64 (str or bytes): all forms load."""
+        for form in (
+            self.p12,  # raw DER bytes
+            base64.b64encode(self.p12),  # base64 bytes
+            base64.b64encode(self.p12).decode("ascii"),  # base64 str
+        ):
+            key, cert = xades.load_pkcs12(form, self.password)
+            self.assertIsNotNone(key)
+            self.assertEqual(
+                cert.public_bytes(serialization.Encoding.DER), self.cert_der
+            )
 
-    def test_02_xml_canonicalization(self):
-        """Verify C14N canonicalization works on sample XML."""
-        sample_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
-        <factura id="comprobante" version="2.1.0">
-            <infoTributaria>
-                <ambiente>1</ambiente>
-                <razonSocial>Test Company</razonSocial>
-            </infoTributaria>
-        </factura>"""
+    def test_03_load_pkcs12_wrong_password_raises(self):
+        with self.assertRaises(xades.XadesError):
+            xades.load_pkcs12(self.p12, b"wrong")
 
-        root = etree.fromstring(sample_xml)
-        canonical = etree.tostring(
-            root, method="c14n", exclusive=False, with_comments=False
+    def test_04_load_pkcs12_garbage_raises(self):
+        with self.assertRaises(xades.XadesError):
+            xades.load_pkcs12(b"this is not a pkcs12 container", b"")
+
+    # -- XAdES-BES structure -------------------------------------
+    def test_10_signature_enveloped_with_two_references(self):
+        doc = self._parse(self._sign())
+        signature = doc.find("{%s}Signature" % DSIG_NS)
+        self.assertIsNotNone(signature, "ds:Signature missing")
+        self.assertIs(doc[-1], signature, "signature must be appended to root")
+
+        signed_info = signature.find("{%s}SignedInfo" % DSIG_NS)
+        refs = signed_info.findall("{%s}Reference" % DSIG_NS)
+        self.assertEqual(len(refs), 2, "XAdES-BES requires exactly 2 references")
+
+        # Reference 1: the document (enveloped), no Type attribute.
+        self.assertEqual(refs[0].get("URI"), "")
+        self.assertIsNone(refs[0].get("Type"))
+        algs = [t.get("Algorithm") for t in refs[0].find("{%s}Transforms" % DSIG_NS)]
+        self.assertIn(xades.ENVELOPED_SIGNATURE, algs)
+        self.assertIn(xades.C14N_ALGORITHM, algs)
+
+        # Reference 2: the SignedProperties.
+        self.assertEqual(
+            refs[1].get("Type"), "http://uri.etsi.org/01903#SignedProperties"
+        )
+        self.assertTrue(refs[1].get("URI", "").startswith("#SignedProperties-"))
+
+    def test_11_signature_value_verifies_over_c14n_signed_info(self):
+        doc = self._parse(self._sign())
+        signature = doc.find("{%s}Signature" % DSIG_NS)
+        signed_info = signature.find("{%s}SignedInfo" % DSIG_NS)
+        signature_value = signature.find("{%s}SignatureValue" % DSIG_NS)
+
+        from cryptography.hazmat.primitives.asymmetric import padding
+
+        self.cert.public_key().verify(
+            base64.b64decode(signature_value.text),
+            etree.tostring(signed_info, method="c14n", exclusive=False),
+            padding.PKCS1v15(),
+            hashes.SHA1(),
         )
 
-        # C14N should produce consistent output
-        self.assertIsInstance(canonical, bytes)
-        self.assertIn(b"<factura", canonical)
+    def test_12_document_digest_is_enveloped_hash(self):
+        """DigestValue[0] = SHA-1 of C14N(document WITHOUT the signature)."""
+        doc = self._parse(self._sign())
+        signature = doc.find("{%s}Signature" % DSIG_NS)
+        refs = signature.findall("{%s}SignedInfo/{%s}Reference" % (DSIG_NS, DSIG_NS))
 
-    def test_03_sha1_digest(self):
-        """Verify SHA1 digest generation matches expected."""
-        test_data = b"Hello SRI"
-        digest = hashlib.sha1(test_data).digest()
-        digest_b64 = base64.b64encode(digest).decode()
+        doc.remove(signature)
+        expected = base64.b64encode(
+            hashlib.sha1(
+                etree.tostring(doc, method="c14n", exclusive=False)
+            ).digest()
+        ).decode("ascii")
+        doc.append(signature)
 
-        # SHA1 of "Hello SRI" should be consistent
-        self.assertEqual(len(digest), 20, "SHA1 produces 20 bytes")
-        self.assertIsInstance(digest_b64, str)
+        self.assertEqual(refs[0].findtext("{%s}DigestValue" % DSIG_NS), expected)
 
-    def test_04_rsa_sha1_signature(self):
-        """Verify RSA-SHA1 signature generation."""
-        test_data = b"<SignedInfo>test data to sign</SignedInfo>"
-
-        signature = self.private_key.sign(test_data, padding.PKCS1v15(), hashes.SHA1())
-
-        signature_b64 = base64.b64encode(signature).decode()
-
-        # RSA-2048 produces 256-byte signature
-        self.assertEqual(len(signature), 256, "RSA-2048 signature is 256 bytes")
-        self.assertIsInstance(signature_b64, str)
-
-    def test_05_full_signing_flow(self):
-        """
-        CRITICAL E2E TEST: Full XAdES-BES signing flow.
-        This replicates the exact logic from sri_signer.py
-        """
-        # 1. Sample Invoice XML (minimal valid structure)
-        invoice_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
-        <factura id="comprobante" version="2.1.0">
-            <infoTributaria>
-                <ambiente>1</ambiente>
-                <tipoEmision>1</tipoEmision>
-                <razonSocial>EMPRESA DE PRUEBA</razonSocial>
-                <ruc>1793125212001</ruc>
-                <claveAcceso>2101202501179312521200110010010000000011234567813</claveAcceso>
-                <codDoc>01</codDoc>
-                <estab>001</estab>
-                <ptoEmi>001</ptoEmi>
-                <secuencial>000000001</secuencial>
-                <dirMatriz>Quito</dirMatriz>
-            </infoTributaria>
-            <infoFactura>
-                <fechaEmision>21/01/2025</fechaEmision>
-                <tipoIdentificacionComprador>04</tipoIdentificacionComprador>
-                <razonSocialComprador>CLIENTE PRUEBA</razonSocialComprador>
-                <identificacionComprador>1713488185001</identificacionComprador>
-                <totalSinImpuestos>100.00</totalSinImpuestos>
-                <totalDescuento>0.00</totalDescuento>
-                <importeTotal>115.00</importeTotal>
-                <moneda>DOLAR</moneda>
-            </infoFactura>
-        </factura>"""
-
-        # 2. Parse and Canonicalize
-        parser = etree.XMLParser(remove_blank_text=True)
-        root = etree.fromstring(invoice_xml, parser)
-
-        xml_to_hash = etree.tostring(
-            root, method="c14n", exclusive=False, with_comments=False
+    def test_13_signed_properties_digest(self):
+        """DigestValue[1] = SHA-1 of C14N(xades:SignedProperties)."""
+        doc = self._parse(self._sign())
+        signature = doc.find("{%s}Signature" % DSIG_NS)
+        refs = signature.findall("{%s}SignedInfo/{%s}Reference" % (DSIG_NS, DSIG_NS))
+        props = signature.find(
+            "{%s}Object/{%s}QualifyingProperties/{%s}SignedProperties"
+            % (DSIG_NS, XADES_NS, XADES_NS)
         )
-
-        # 3. Calculate Document Digest (SHA1)
-        document_digest = hashlib.sha1(xml_to_hash).digest()
-        document_digest_b64 = base64.b64encode(document_digest).decode()
-
-        self.assertEqual(len(document_digest), 20, "SHA1 digest is 20 bytes")
-
-        # 4. Build SignedInfo (simplified)
-        ns = "http://www.w3.org/2000/09/xmldsig#"
-        signed_info = etree.Element(f"{{{ns}}}SignedInfo", nsmap={None: ns})
-
-        c14n = etree.SubElement(signed_info, f"{{{ns}}}CanonicalizationMethod")
-        c14n.set("Algorithm", "http://www.w3.org/TR/2001/REC-xml-c14n-20010315")
-
-        sig_method = etree.SubElement(signed_info, f"{{{ns}}}SignatureMethod")
-        sig_method.set("Algorithm", "http://www.w3.org/2000/09/xmldsig#rsa-sha1")
-
-        reference = etree.SubElement(signed_info, f"{{{ns}}}Reference")
-        reference.set("URI", "#comprobante")
-
-        digest_method = etree.SubElement(reference, f"{{{ns}}}DigestMethod")
-        digest_method.set("Algorithm", "http://www.w3.org/2000/09/xmldsig#sha1")
-
-        digest_val = etree.SubElement(reference, f"{{{ns}}}DigestValue")
-        digest_val.text = document_digest_b64
-
-        # 5. Sign the SignedInfo
-        signed_info_c14n = etree.tostring(signed_info, method="c14n", exclusive=False)
-
-        signature = self.private_key.sign(
-            signed_info_c14n, padding.PKCS1v15(), hashes.SHA1()
+        self.assertIsNotNone(props)
+        self.assertEqual(
+            refs[1].get("URI"), "#%s" % props.get("Id"),
+            "Reference 2 must point at the SignedProperties Id",
         )
-        signature_b64 = base64.b64encode(signature).decode()
+        expected = base64.b64encode(
+            hashlib.sha1(
+                etree.tostring(props, method="c14n", exclusive=False)
+            ).digest()
+        ).decode("ascii")
+        self.assertEqual(refs[1].findtext("{%s}DigestValue" % DSIG_NS), expected)
 
-        self.assertEqual(len(signature), 256, "Signature should be 256 bytes")
-
-        # 6. Build KeyInfo
-        cert_der = self.certificate.public_bytes(serialization.Encoding.DER)
-        cert_b64 = base64.b64encode(cert_der).decode()
-
-        key_info = etree.Element(f"{{{ns}}}KeyInfo", nsmap={None: ns})
-        x509_data = etree.SubElement(key_info, f"{{{ns}}}X509Data")
-        x509_cert = etree.SubElement(x509_data, f"{{{ns}}}X509Certificate")
-        x509_cert.text = cert_b64
-
-        # 7. Assemble Signature Node
-        signature_node = etree.Element(
-            f"{{{ns}}}Signature", Id="Signature-SRI", nsmap={None: ns}
+    def test_14_signing_certificate_cert_digest_and_issuer_serial(self):
+        doc = self._parse(self._sign())
+        cert_el = doc.find(
+            "{%s}Signature/{%s}Object/{%s}QualifyingProperties/"
+            "{%s}SignedProperties/{%s}SignedSignatureProperties/"
+            "{%s}SigningCertificate/{%s}Cert"
+            % (
+                DSIG_NS,
+                DSIG_NS,
+                XADES_NS,
+                XADES_NS,
+                XADES_NS,
+                XADES_NS,
+                XADES_NS,
+            )
         )
-        signature_node.append(signed_info)
+        self.assertIsNotNone(cert_el, "xades:SigningCertificate/xades:Cert missing")
 
-        sig_val_node = etree.Element(f"{{{ns}}}SignatureValue")
-        sig_val_node.text = signature_b64
-        signature_node.append(sig_val_node)
-        signature_node.append(key_info)
-
-        # 8. Append to Root
-        root.append(signature_node)
-
-        # 9. Output Final Signed XML
-        signed_xml = etree.tostring(root, xml_declaration=True, encoding="UTF-8")
-
-        # ASSERTIONS
-        self.assertIn(
-            b"<ds:Signature",
-            signed_xml.replace(b"Signature", b"ds:Signature") or signed_xml,
+        digest = cert_el.find(
+            "{%s}CertDigest/{%s}DigestValue" % (XADES_NS, DSIG_NS)
         )
-        self.assertIn(b"SignatureValue", signed_xml)
-        self.assertIn(b"X509Certificate", signed_xml)
-        self.assertIn(document_digest_b64.encode(), signed_xml)
+        expected = base64.b64encode(
+            hashlib.sha1(self.cert_der).digest()
+        ).decode("ascii")
+        self.assertEqual(digest.text, expected)
 
-        print("\n✅ FULL SIGNING FLOW PASSED")
-        print(f"   Signed XML Size: {len(signed_xml)} bytes")
-        print(f"   Digest (SHA1): {document_digest_b64[:20]}...")
-        print(f"   Signature: {signature_b64[:30]}...")
+        serial = cert_el.find(
+            "{%s}IssuerSerial/{%s}X509SerialNumber" % (XADES_NS, DSIG_NS)
+        )
+        self.assertEqual(serial.text, str(self.cert.serial_number))
+
+        issuer = cert_el.find(
+            "{%s}IssuerSerial/{%s}X509IssuerName" % (XADES_NS, DSIG_NS)
+        )
+        self.assertIn("CN=DEMO CERTIFICADO DE PRUEBA", issuer.text)
+        self.assertIn("O=DEMO SA", issuer.text)
+
+    def test_15_signing_time_utc(self):
+        when = datetime.datetime(2026, 1, 15, 10, 30, 0)
+        doc = self._parse(self._sign(signing_time=when))
+        value = doc.findtext(
+            "{%s}Signature/{%s}Object/{%s}QualifyingProperties/"
+            "{%s}SignedProperties/{%s}SignedSignatureProperties/"
+            "{%s}SigningTime"
+            % (DSIG_NS, DSIG_NS, XADES_NS, XADES_NS, XADES_NS, XADES_NS)
+        )
+        self.assertEqual(value, "2026-01-15T10:30:00Z")
+
+    def test_16_data_object_format_text_xml(self):
+        doc = self._parse(self._sign())
+        mime = doc.findtext(
+            "{%s}Signature/{%s}Object/{%s}QualifyingProperties/"
+            "{%s}SignedProperties/{%s}SignedDataObjectProperties/"
+            "{%s}DataObjectFormat/{%s}MimeType"
+            % (
+                DSIG_NS,
+                DSIG_NS,
+                XADES_NS,
+                XADES_NS,
+                XADES_NS,
+                XADES_NS,
+                XADES_NS,
+            )
+        )
+        self.assertEqual(mime, "text/xml")
+
+    def test_17_bad_xml_raises(self):
+        with self.assertRaises(xades.XadesError):
+            self._sign(xml=b"<factura><unclosed>")
 
 
 if __name__ == "__main__":

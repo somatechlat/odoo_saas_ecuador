@@ -16,7 +16,8 @@ Ecuador Electronic Invoicing Module
 This module provides full SRI electronic invoicing:
 
 * XML Generation (Factura, Nota Crédito, Nota Débito, Guía Remisión)
-* XAdES-BES Digital Signature (SHA-256)
+* XAdES-BES Digital Signature (RSA-SHA1 / SHA-1, as mandated by the
+  SRI Ficha Técnica for comprobantes electrónicos)
 * Access Key generation (49 digits, Mod 11)
 * SRI SOAP transmission (Test/Production)
 * RIDE PDF generation

@@ -1,208 +1,319 @@
 # -*- coding: utf-8 -*-
 """
-E2E Test: XML Invoice Generator
-================================
-Tests the Access Key (Clave de Acceso) generation with Modulo 11 algorithm.
+Standalone tests: SRI catalog / format helpers and access key
+==============================================================
+
+These tests load the REAL implementation modules (not copies):
+
+* ``l10n_ec_edi/models/access_key.py``  (49-digit clave de acceso)
+* ``l10n_ec_edi/models/sri_catalog.py`` (catalog/format/response helpers)
+
+via importlib, exactly as ``tests/unit/test_access_key.py`` does, so they
+run OUTSIDE Odoo::
+
+    python3 l10n_ec_sri/tests/test_xml_generator.py
+
+Every assertion pins an EXACT expected string (ground truth: SRI Ficha
+Técnica and the official XSDs).
 """
+import importlib.util
 import unittest
 from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
-class TestXMLGenerator(unittest.TestCase):
-    """
-    Unit tests for the XML generation logic.
-    These tests run OUTSIDE Odoo to verify the core algorithms.
-    """
+def _load(name, *parts):
+    path = ROOT.joinpath(*parts)
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
-    def test_01_modulo_11_algorithm(self):
-        """
-        Verify the Modulo 11 check digit algorithm.
-        This is the EXACT algorithm required by SRI for the 49-digit Access Key.
-        """
 
-        def get_modulo_11(base_key):
-            """Calculate the check digit using Modulo 11 algorithm."""
-            factors = [2, 3, 4, 5, 6, 7]
-            total = 0
-            factor_index = 0
+access_key_mod = _load("l10n_ec_access_key", "l10n_ec_edi", "models", "access_key.py")
+catalog = _load("l10n_ec_sri_catalog", "l10n_ec_edi", "models", "sri_catalog.py")
 
-            # Iterate from right to left
-            for digit in reversed(base_key):
-                total += int(digit) * factors[factor_index]
-                factor_index = (factor_index + 1) % 6
+AccessKey = access_key_mod.AccessKey
 
-            remainder = total % 11
-            check_digit = 11 - remainder
 
-            if check_digit == 11:
-                return 0
-            elif check_digit == 10:
-                return 1
-            else:
-                return check_digit
+def _oracle_mod11(base_key):
+    """Independent re-implementation of the SRI mod-11 check digit."""
+    total, factor = 0, 2
+    for digit in reversed(base_key):
+        total += int(digit) * factor
+        factor = 2 if factor == 7 else factor + 1
+    remainder = total % 11
+    digit = 11 - remainder
+    return 0 if digit == 11 else (1 if digit == 10 else digit)
 
-        # Test Case 1: Known valid access key (without check digit)
-        # Format: DDMMAAAA + TT + RUC(13) + AMBIENTE + SERIE(6) + NUMERO(9) + CODIGO(8) + TIPO
-        base_key = "210120250117931252120011001001000000001123456781"
-        # This is 48 digits
 
+class TestAccessKey(unittest.TestCase):
+    """49-digit access keys: exact strings with asserted check digits."""
+
+    # base-48 literal -> expected full 49-digit key (check digit verified
+    # with the independent oracle below).
+    BASE_FACTURA = "210120250117931252120012001001000000001123456781"
+    KEY_FACTURA = "2101202501179312521200120010010000000011234567813"
+
+    BASE_RETENCION = "150120260709925067180011002003000000042876543211"
+    KEY_RETENCION = "1501202607099250671800110020030000000428765432112"
+
+    BASE_NC = "010320260417921048420011001001000000007000000011"
+    KEY_NC = "0103202604179210484200110010010000000070000000111"
+
+    def test_01_key_factura_exact_string(self):
+        key = AccessKey.generate(
+            invoice_date=date(2025, 1, 21),
+            doc_type="01",
+            ruc="1793125212001",
+            environment="2",
+            establishment="001",
+            emission_point="001",
+            sequential="000000001",
+            numeric_code="12345678",
+        )
+        self.assertEqual(key, self.KEY_FACTURA)
+        self.assertEqual(len(key), 49)
+        self.assertTrue(key.isdigit())
+
+    def test_02_key_retencion_coddoc_07_exact_string(self):
+        """Retención (codDoc 07) uses its own sequential slot."""
+        key = AccessKey.generate(
+            invoice_date=date(2026, 1, 15),
+            doc_type="07",
+            ruc="0992506718001",
+            environment="1",
+            establishment="002",
+            emission_point="003",
+            sequential="000000042",
+            numeric_code="87654321",
+        )
+        self.assertEqual(key, self.KEY_RETENCION)
+
+    def test_03_nota_credito_exact_string(self):
+        key = AccessKey.generate(
+            invoice_date=date(2026, 3, 1),
+            doc_type="04",
+            ruc="1792104842001",
+            environment="1",
+            establishment="001",
+            emission_point="001",
+            sequential="000000007",
+            numeric_code="00000001",
+        )
+        self.assertEqual(key, self.KEY_NC)
+
+    def test_04_check_digits_match_oracle(self):
+        for base, expected in (
+            (self.BASE_FACTURA, self.KEY_FACTURA[-1]),
+            (self.BASE_RETENCION, self.KEY_RETENCION[-1]),
+            (self.BASE_NC, self.KEY_NC[-1]),
+        ):
+            self.assertEqual(str(_oracle_mod11(base)), expected)
+            self.assertEqual(AccessKey.compute_check_digit(base), expected)
+
+    def test_05_key_segments_encode_estab_pto_sequential(self):
+        self.assertEqual(self.KEY_FACTURA[24:27], "001")  # estab
+        self.assertEqual(self.KEY_FACTURA[27:30], "001")  # ptoEmi
+        self.assertEqual(self.KEY_FACTURA[30:39], "000000001")  # secuencial
+        self.assertEqual(self.KEY_RETENCION[24:27], "002")
+        self.assertEqual(self.KEY_RETENCION[27:30], "003")
+        self.assertEqual(self.KEY_RETENCION[30:39], "000000042")
+
+    def test_06_ambiente_digit(self):
+        """Ambiente digit: 'test'/'1' -> 1 (pruebas); 'production'/'2' -> 2."""
+        self.assertEqual(catalog.environment_digit("test"), "1")
+        self.assertEqual(catalog.environment_digit("1"), "1")
+        self.assertEqual(catalog.environment_digit(""), "1")
+        self.assertEqual(catalog.environment_digit("production"), "2")
+        self.assertEqual(catalog.environment_digit("prod"), "2")
+        self.assertEqual(catalog.environment_digit("2"), "2")
+
+    def test_07_environment_digit_in_key(self):
+        # KEY_FACTURA was generated with environment "2": position 23 is 2.
+        self.assertEqual(self.KEY_FACTURA[23], "2")
+        self.assertEqual(self.KEY_RETENCION[23], "1")
+
+
+class TestSriCatalog(unittest.TestCase):
+    """Catalog/format helpers: exact strings per the official XSDs."""
+
+    # -- RUC / identificación -------------------------------------
+    def test_10_normalize_ruc(self):
+        self.assertEqual(catalog.normalize_ruc("1793125212001"), "1793125212001")
+        self.assertEqual(catalog.normalize_ruc("179312521-2001"), "1793125212001")
+        with self.assertRaises(catalog.CatalogError):
+            catalog.normalize_ruc("1793125212")  # too short
+        with self.assertRaises(catalog.CatalogError):
+            catalog.normalize_ruc(None)
+
+    def test_11_identifier_code(self):
+        self.assertEqual(catalog.identifier_code("1793125212001", "ruc"), "04")
+        self.assertEqual(catalog.identifier_code("1712345678", "cedula"), "05")
+        self.assertEqual(catalog.identifier_code("A01234567", "pasaporte"), "06")
+        # Consumidor final (default CF RUC 9999999999999)
+        self.assertEqual(catalog.identifier_code("9999999999999", "ruc"), "07")
+        # Without explicit type: 13 digits -> RUC, 10 -> cédula, else exterior
+        self.assertEqual(catalog.identifier_code("1793125212001", None), "04")
+        self.assertEqual(catalog.identifier_code("1712345678", None), "05")
+        self.assertEqual(catalog.identifier_code("A01234567", None), "08")
+
+    # -- Números de documento ------------------------------------
+    def test_20_format_doc_number(self):
+        # numDocModificado pattern: [0-9]{3}-[0-9]{3}-[0-9]{9}
         self.assertEqual(
-            len(base_key), 48, "Base key should be 48 digits before check digit"
+            catalog.format_doc_number("001", "001", "000000001"),
+            "001-001-000000001",
+        )
+        self.assertEqual(
+            catalog.format_doc_number("1", "2", "3"), "001-002-000000003"
         )
 
-        check_digit = get_modulo_11(base_key)
-        self.assertIn(check_digit, range(0, 10), "Check digit must be 0-9")
-
-        full_key = f"{base_key}{check_digit}"
-        self.assertEqual(len(full_key), 49, "Full access key should be 49 digits")
-
-        print("\n✅ Modulo 11 Algorithm Verified")
-        print(f"   Base Key (48): {base_key}")
-        print(f"   Check Digit: {check_digit}")
-        print(f"   Full Key (49): {full_key}")
-
-    def test_02_access_key_structure(self):
-        """
-        Verify the Access Key structure follows SRI specification.
-        """
-        # Components
-        invoice_date = date(2025, 1, 21)
-        doc_type = "01"  # Factura
-        ruc = "1793125212001"
-        environment = "1"  # Test
-        serie = "001001"
-        sequential = "000000001"
-        numeric_code = "12345678"
-        emission_type = "1"
-
-        date_str = invoice_date.strftime("%d%m%Y")
-        self.assertEqual(date_str, "21012025", "Date format should be DDMMAAAA")
-        self.assertEqual(len(date_str), 8)
-
-        base_key = f"{date_str}{doc_type}{ruc}{environment}{serie}{sequential}{numeric_code}{emission_type}"
-
-        # Verify structure
-        expected_length = 8 + 2 + 13 + 1 + 6 + 9 + 8 + 1  # = 48
+    def test_21_parse_doc_number(self):
+        # From a 49-digit access key: positions 24:27 / 27:30 / 30:39.
         self.assertEqual(
-            len(base_key), 48, f"Base key should be 48 digits, got {len(base_key)}"
+            catalog.parse_doc_number(TestAccessKey.KEY_FACTURA),
+            ("001", "001", "000000001"),
         )
+        self.assertEqual(
+            catalog.parse_doc_number("001-001-000000001"),
+            ("001", "001", "000000001"),
+        )
+        self.assertIsNone(catalog.parse_doc_number("INV/2026/00001"))
 
-        print("\n✅ Access Key Structure Verified")
-        print(f"   Date: {date_str} (8 digits)")
-        print(f"   Doc Type: {doc_type} (2 digits)")
-        print(f"   RUC: {ruc} (13 digits)")
-        print(f"   Environment: {environment} (1 digit)")
-        print(f"   Serie: {serie} (6 digits)")
-        print(f"   Sequential: {sequential} (9 digits)")
-        print(f"   Numeric Code: {numeric_code} (8 digits)")
-        print(f"   Emission Type: {emission_type} (1 digit)")
+    def test_22_num_doc_sustento_is_15_digits_without_separators(self):
+        """
+        ComprobanteRetencion 2.0.0 XSD: numDocSustento pattern [0-9]{15}
+        (NO dashes -- the dashed XXX-XXX-XXXXXXXXX pattern belongs to
+        numDocModificado in NotaCredito/NotaDebito).
+        """
+        self.assertEqual(
+            catalog.num_doc_sustento(TestAccessKey.KEY_FACTURA),
+            "001001000000001",
+        )
+        self.assertEqual(
+            catalog.num_doc_sustento("001-001-000000001"), "001001000000001"
+        )
+        self.assertEqual(len(catalog.num_doc_sustento("001-001-000000001")), 15)
+        self.assertTrue(catalog.num_doc_sustento("001-001-000000001").isdigit())
+        with self.assertRaises(catalog.CatalogError):
+            catalog.num_doc_sustento("INV/2026/00001")
 
-    def test_03_ruc_validation(self):
-        """
-        Verify RUC validation patterns (13 digits, check digit).
-        """
-        valid_rucs = [
-            "1793125212001",  # Approved company RUC (jurídica)
-            "1713488185001",  # Approved natural-person RUC
-            "9999999999999",  # Consumidor Final
+    def test_23_num_doc_modificado_dashed(self):
+        """numDocModificado (NC/ND) keeps the dashed XXX-XXX-XXXXXXXXX."""
+        num = catalog.format_doc_number(*catalog.parse_doc_number(TestAccessKey.KEY_NC))
+        self.assertEqual(num, "001-001-000000007")
+        self.assertRegex(num, r"^[0-9]{3}-[0-9]{3}-[0-9]{9}$")
+
+    def test_24_cod_doc_sustento(self):
+        self.assertEqual(catalog.cod_doc_sustento("01"), "01")
+        self.assertEqual(catalog.cod_doc_sustento("03"), "03")
+        with self.assertRaises(catalog.CatalogError):
+            catalog.cod_doc_sustento("07")  # retenciones are not sustento
+
+    # -- Código / codigoRetención (ComprobanteRetencion 2.0.0) ----
+    def test_30_retention_code_explicit_link_wins(self):
+        candidates = [
+            {"code": "303", "type": "ir", "rate": 10.0},
+            {"code": "304", "type": "ir", "rate": 2.0, "linked": True},
         ]
+        resolved = catalog.resolve_retention_code(candidates, expected_rate=10.0)
+        self.assertEqual(resolved["codigo"], "1")  # ir -> 1 (XSD [126])
+        self.assertEqual(resolved["codigo_retencion"], "304")
+        self.assertEqual(resolved["porcentaje_retener"], 2.0)
 
-        for ruc in valid_rucs:
-            self.assertEqual(len(ruc), 13, f"RUC {ruc} should be 13 digits")
-            self.assertTrue(ruc.isdigit(), f"RUC {ruc} should be all digits")
+    def test_31_retention_code_by_unique_rate(self):
+        candidates = [
+            {"code": "303", "type": "ir", "rate": 10.0},
+            {"code": "304", "type": "ir", "rate": 2.0},
+        ]
+        resolved = catalog.resolve_retention_code(candidates, expected_rate=2.0)
+        self.assertEqual(resolved["codigo"], "1")
+        self.assertEqual(resolved["codigo_retencion"], "304")
+        self.assertEqual(resolved["porcentaje_retener"], 2.0)
 
-        # Consumidor Final check
-        consumidor_final = "9999999999999"
-        self.assertEqual(consumidor_final, "9" * 13, "Consumidor Final RUC is all 9s")
+    def test_32_retention_code_by_type_mapping(self):
+        """codigo: ir -> '1', iva -> '2', isd -> '6' (XSD pattern [126])."""
+        for tipo, codigo in (("ir", "1"), ("iva", "2"), ("isd", "6")):
+            resolved = catalog.resolve_retention_code(
+                [{"code": "999", "type": tipo, "rate": 1.0}], expected_rate=1.0
+            )
+            self.assertEqual(resolved["codigo"], codigo)
 
-        print("\n✅ RUC Validation Patterns Verified")
+    def test_33_retention_code_ambiguous_blocks(self):
+        candidates = [
+            {"code": "310", "type": "ir", "rate": 10.0},
+            {"code": "320", "type": "ir", "rate": 10.0},
+        ]
+        with self.assertRaises(catalog.CatalogError):
+            catalog.resolve_retention_code(candidates, expected_rate=10.0)
 
-    def test_04_xml_template_structure(self):
+    def test_34_retention_code_missing_blocks(self):
+        with self.assertRaises(catalog.CatalogError):
+            catalog.resolve_retention_code([], expected_rate=10.0)
+        with self.assertRaises(catalog.CatalogError):
+            catalog.resolve_retention_code(
+                [{"code": "303", "type": "ir", "rate": 10.0}], expected_rate=8.0
+            )
+
+    def test_35_retention_code_length_limit(self):
+        # codigoRetencion maxLength=5 in the XSD.
+        with self.assertRaises(catalog.CatalogError):
+            catalog.resolve_retention_code(
+                [{"code": "123456", "type": "ir", "rate": 1.0}], expected_rate=1.0
+            )
+
+    # -- Importes / tasas ----------------------------------------
+    def test_40_format_amount(self):
+        self.assertEqual(catalog.format_amount(1234.5), "1234.50")
+        self.assertEqual(catalog.format_amount(-99.999), "-100.00")
+        self.assertEqual(catalog.format_amount(0), "0.00")
+
+    def test_41_format_rate_total_digits_3(self):
         """
-        Verify the XML template produces valid structure.
+        porcentajeRetener / tarifa: totalDigits=3 (XSD). The Ficha
+        example shows <porcentajeRetener>30</porcentajeRetener>.
         """
-        from lxml import etree
+        self.assertEqual(catalog.format_rate(30.0), "30")
+        self.assertEqual(catalog.format_rate(1.75), "1.75")
+        self.assertEqual(catalog.format_rate(100.0), "100")
+        self.assertEqual(catalog.format_rate(0.0), "0")
+        with self.assertRaises(catalog.CatalogError):
+            catalog.format_rate(1234.0)  # does not fit totalDigits=3
 
-        # Minimal valid invoice XML structure
-        xml_template = """<?xml version="1.0" encoding="UTF-8"?>
-        <factura id="comprobante" version="2.1.0">
-            <infoTributaria>
-                <ambiente>1</ambiente>
-                <tipoEmision>1</tipoEmision>
-                <razonSocial>EMPRESA PRUEBA</razonSocial>
-                <nombreComercial>EMPRESA PRUEBA</nombreComercial>
-                <ruc>1793125212001</ruc>
-                <claveAcceso>2101202501179312521200110010010000000011234567813</claveAcceso>
-                <codDoc>01</codDoc>
-                <estab>001</estab>
-                <ptoEmi>001</ptoEmi>
-                <secuencial>000000001</secuencial>
-                <dirMatriz>Quito</dirMatriz>
-            </infoTributaria>
-            <infoFactura>
-                <fechaEmision>21/01/2025</fechaEmision>
-                <dirEstablecimiento>Quito</dirEstablecimiento>
-                <obligadoContabilidad>SI</obligadoContabilidad>
-                <tipoIdentificacionComprador>04</tipoIdentificacionComprador>
-                <razonSocialComprador>CLIENTE PRUEBA</razonSocialComprador>
-                <identificacionComprador>1713488185001</identificacionComprador>
-                <totalSinImpuestos>100.00</totalSinImpuestos>
-                <totalDescuento>0.00</totalDescuento>
-                <totalConImpuestos>
-                    <totalImpuesto>
-                        <codigo>2</codigo>
-                        <codigoPorcentaje>4</codigoPorcentaje>
-                        <baseImponible>100.00</baseImponible>
-                        <valor>15.00</valor>
-                    </totalImpuesto>
-                </totalConImpuestos>
-                <propina>0.00</propina>
-                <importeTotal>115.00</importeTotal>
-                <moneda>DOLAR</moneda>
-            </infoFactura>
-            <detalles>
-                <detalle>
-                    <codigoPrincipal>001</codigoPrincipal>
-                    <descripcion>Producto de prueba</descripcion>
-                    <cantidad>1</cantidad>
-                    <precioUnitario>100.00</precioUnitario>
-                    <descuento>0.00</descuento>
-                    <precioTotalSinImpuesto>100.00</precioTotalSinImpuesto>
-                    <impuestos>
-                        <impuesto>
-                            <codigo>2</codigo>
-                            <codigoPorcentaje>4</codigoPorcentaje>
-                            <tarifa>15</tarifa>
-                            <baseImponible>100.00</baseImponible>
-                            <valor>15.00</valor>
-                        </impuesto>
-                    </impuestos>
-                </detalle>
-            </detalles>
-        </factura>"""
+    # -- formaPago (Tablas 22/24) --------------------------------
+    def test_50_payment_info_cash_is_01(self):
+        info = catalog.payment_info(date(2026, 1, 10), date(2026, 1, 10), 150.0)
+        self.assertEqual(info["code"], "01")
+        self.assertEqual(info["amount"], 150.0)
 
-        # Parse and validate structure
-        root = etree.fromstring(xml_template.encode())
+    def test_51_payment_info_credit_is_20_with_plazo(self):
+        info = catalog.payment_info(date(2026, 1, 10), date(2026, 2, 9), 150.0)
+        self.assertEqual(info["code"], "20")
+        self.assertEqual(info["plazo"], "30")
+        self.assertEqual(info["unidad_tiempo"], "dias")
+        self.assertEqual(info["amount"], 150.0)
 
-        # Check required elements
-        self.assertEqual(root.tag, "factura")
-        self.assertEqual(root.get("id"), "comprobante")
-        self.assertIsNotNone(root.find(".//infoTributaria"))
-        self.assertIsNotNone(root.find(".//infoFactura"))
-        self.assertIsNotNone(root.find(".//detalles"))
+    # -- Respuesta del WS Recepción ------------------------------
+    def test_60_classify_reception(self):
+        self.assertEqual(
+            catalog.classify_reception("RECIBIDA", [])["state"], "recibida"
+        )
+        self.assertEqual(
+            catalog.classify_reception("DEVUELTA", ["35: ERROR EN LA FIRMA"])["state"],
+            "devuelta",
+        )
+        self.assertEqual(catalog.classify_reception("ERROR", [])["state"], "error")
 
-        # Check 49-digit access key
-        clave = root.find(".//claveAcceso").text
-        self.assertEqual(len(clave), 49, "Access key should be 49 digits")
-
-        # Check 15% IVA (codigoPorcentaje 4 = 15%)
-        impuesto = root.find(".//totalImpuesto/valor")
-        self.assertEqual(impuesto.text, "15.00", "15% of 100 = 15.00")
-
-        print("\n✅ XML Template Structure Verified")
-        print(f"   Root Tag: {root.tag}")
-        print(f"   Access Key Length: {len(clave)}")
-        print(f"   IVA Amount: {impuesto.text}")
+    def test_61_error_43_is_registered(self):
+        """Error 43: the access key is already registered -> poll auth."""
+        msgs = ["43: CLAVE DE ACCESO REGISTRADA - ..."]
+        self.assertTrue(catalog.is_clave_acceso_registrada(msgs))
+        self.assertEqual(
+            catalog.classify_reception("DEVUELTA", msgs)["state"], "registered"
+        )
 
 
 if __name__ == "__main__":

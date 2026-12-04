@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
+import base64
+
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError
+
+from odoo.addons.l10n_ec_edi.models import sri_catalog
 
 
 class L10nEcRetention(models.Model):
@@ -50,6 +54,35 @@ class L10nEcRetention(models.Model):
     l10n_ec_authorization_date = fields.Datetime(
         string="Authorization Date", copy=False
     )
+    l10n_ec_sri_error = fields.Text(string="SRI Errors", copy=False, readonly=True)
+    l10n_ec_sri_response = fields.Text(
+        string="SRI Response", copy=False, readonly=True
+    )
+    l10n_ec_signed_xml = fields.Binary(
+        string="Signed XML", copy=False, readonly=True
+    )
+    l10n_ec_authorized_xml = fields.Binary(
+        string="Authorized XML", copy=False, readonly=True
+    )
+
+    # ComprobanteRetencion 2.0.0 fields with no Odoo counterpart (real
+    # user data, never fabricated in code):
+    l10n_ec_parte_rel = fields.Selection(
+        [("SI", "SI"), ("NO", "NO")],
+        string="Partes Relacionadas",
+        default="NO",
+        help="parteRel del ComprobanteRetencion 2.0.0: declara si el sujeto "
+        "retenido es una parte relacionada.",
+    )
+    l10n_ec_cod_sustento = fields.Char(
+        string="Código de Sustento Tributario",
+        size=2,
+        default="01",
+        help="codSustento del documento sustento (Tabla 5 del ATS): "
+        "01 = compras de bienes y servicios con derecho a crédito "
+        "tributario, 02 = activos fijos con derecho a crédito tributario, "
+        "... (dos dígitos).",
+    )
 
     company_id = fields.Many2one(
         "res.company",
@@ -57,6 +90,19 @@ class L10nEcRetention(models.Model):
         required=True,
         default=lambda self: self.env.company,
     )
+
+    @api.constrains("l10n_ec_cod_sustento")
+    def _check_l10n_ec_cod_sustento(self):
+        for ret in self:
+            value = ret.l10n_ec_cod_sustento or ""
+            if not (value.isdigit() and len(value) == 2):
+                raise UserError(
+                    _(
+                        "El código de sustento tributario %r debe tener "
+                        "exactamente 2 dígitos (Tabla 5 del ATS)."
+                    )
+                    % value
+                )
 
     @api.model
     def create(self, vals):
@@ -78,8 +124,7 @@ class L10nEcRetention(models.Model):
             if ret.l10n_ec_sri_status in ["authorized", "sent"]:
                 continue
 
-            # 1. Generate Access Key & XML
-            # render_xml returns bytes
+            # 1. Generate Access Key & XML (key generated ONCE, stored).
             xml_content = self.env["l10n_ec.sri.retention.xml"].render_xml(ret)
             if not isinstance(xml_content, bytes):
                 xml_content = xml_content.encode("utf-8")
@@ -92,22 +137,44 @@ class L10nEcRetention(models.Model):
             signed_xml = self.env["l10n_ec.sri.signer"].sign_xml(
                 xml_content, certificate.content, certificate.password
             )
+            ret.l10n_ec_signed_xml = base64.b64encode(signed_xml)
 
             # 3. Send to SRI
             response = self.env["l10n_ec.sri.service"].send_document(
                 signed_xml, environment=ret.company_id.l10n_ec_sri_environment
             )
 
-            if response.get("status") == "RECIBIDA":
+            classified = sri_catalog.classify_reception(
+                response.get("status"), response.get("messages")
+            )
+            msgs = "\n".join(response.get("messages", []))
+            if classified["state"] in ("recibida", "registered"):
                 ret.l10n_ec_sri_status = "sent"
-                # Optional: Schedule check
+                ret.l10n_ec_sri_error = False
+                if classified["state"] == "registered":
+                    # Error 43: la clave ya está registrada en el SRI; el
+                    # comprobante existe y solo falta la autorización.
+                    ret.l10n_ec_sri_response = (
+                        "Clave de acceso ya registrada en el SRI (error 43). "
+                        "Waiting for Authorization..."
+                    )
+                else:
+                    ret.l10n_ec_sri_response = "RECIBIDA. Waiting for Authorization..."
             else:
                 ret.l10n_ec_sri_status = "rejected"
-                # ret.l10n_ec_sri_error = ... (Add field if needed)
+                ret.l10n_ec_sri_error = msgs
+                ret.l10n_ec_sri_response = "%s: %s" % (
+                    response.get("status"),
+                    msgs,
+                )
+                raise UserError(_("SRI Rechazado: %s") % (msgs or response.get("status")))
 
     def action_check_sri(self):
         """
-        Check Status for Retention
+        Check Status for Retention.
+
+        'EN PROCESO' / 'PENDING' are retryable: the retention stays "sent"
+        and the cron polls again.  Messages from the SRI are surfaced.
         """
         for ret in self:
             if not ret.l10n_ec_sri_access_key:
@@ -116,13 +183,42 @@ class L10nEcRetention(models.Model):
             response = self.env["l10n_ec.sri.service"].check_authorization(
                 ret.l10n_ec_sri_access_key
             )
+            status = response.get("status")
+            msgs = "\n".join(response.get("messages", []))
 
-            if response.get("status") == "AUTORIZADO":
+            if status == "AUTORIZADO":
                 ret.l10n_ec_sri_status = "authorized"
+                ret.l10n_ec_sri_error = False
                 if response.get("date"):
                     ret.l10n_ec_authorization_date = response["date"]
-            elif response.get("status") == "NO AUTORIZADO":
+                authorized = response.get("xml")
+                if authorized:
+                    if isinstance(authorized, str):
+                        authorized = authorized.encode("utf-8")
+                    ret.l10n_ec_authorized_xml = base64.b64encode(authorized)
+                ret.l10n_ec_sri_response = "AUTORIZADO"
+            elif status == "NO AUTORIZADO":
                 ret.l10n_ec_sri_status = "rejected"
+                ret.l10n_ec_sri_error = msgs
+                ret.l10n_ec_sri_response = "NO AUTORIZADO: %s" % msgs
+            elif status in ("EN PROCESO", "PENDING"):
+                # Retryable states: still in flight at the SRI.
+                ret.l10n_ec_sri_response = "%s. Waiting for Authorization..." % status
+            else:
+                ret.l10n_ec_sri_error = msgs
+                ret.l10n_ec_sri_response = "%s: %s" % (status, msgs)
+
+
+class AccountTax(models.Model):
+    _inherit = "account.tax"
+
+    l10n_ec_retention_code_id = fields.Many2one(
+        "l10n_ec.retention.code",
+        string="Código de Retención SRI",
+        help="Código del catálogo SRI (l10n_ec.retention.code) que este "
+        "impuesto retiene. Si se deja vacío se resuelve por tasa; la "
+        "ambigüedad bloquea la emisión del comprobante de retención.",
+    )
 
 
 class L10nEcRetentionLine(models.Model):

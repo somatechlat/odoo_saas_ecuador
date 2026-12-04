@@ -76,14 +76,19 @@ class SriService(models.AbstractModel):
 
             result = {"status": state, "messages": []}
 
-            if state == "DEVUELTA":
-                # Extract error messages
-                if hasattr(response, "comprobantes") and response.comprobantes:
-                    for comp in response.comprobantes.comprobante:
-                        for msg in comp.mensajes.mensaje:
-                            result["messages"].append(
-                                f"{msg.identificador}: {msg.mensaje} - {msg.informacionAdicional or ''}"
-                            )
+            # Extract the SRI messages (DEVUELTA carries the rejection
+            # reasons).  Guarded: an absent/empty <mensajes> is NOT an
+            # error condition and must not be masked as a connection
+            # failure.
+            comprobantes = getattr(response, "comprobantes", None)
+            for comp in getattr(comprobantes, "comprobante", None) or []:
+                mensajes = getattr(comp, "mensajes", None)
+                for msg in getattr(mensajes, "mensaje", None) or []:
+                    result["messages"].append(
+                        f"{getattr(msg, 'identificador', '') or ''}: "
+                        f"{getattr(msg, 'mensaje', '') or ''} - "
+                        f"{getattr(msg, 'informacionAdicional', '') or ''}"
+                    )
 
             return result
 
@@ -99,7 +104,13 @@ class SriService(models.AbstractModel):
         :param access_key: 49-digit key
         :param environment: '1'/'test' or '2'/'production' (defaults to the
                             company's configured environment)
-        :return: Dict {status, date, xml}
+        :return: Dict {status, date, xml, messages}. status is one of
+                 'AUTORIZADO', 'NO AUTORIZADO', 'EN PROCESO', 'PENDING'
+                 (no authorization recorded yet) or 'ERROR'.
+
+        'EN PROCESO' and 'PENDING' are retryable states: they are returned
+        as such and NEVER masked as connection failures.  Parsing issues
+        are reported explicitly instead of being swallowed.
         """
         if environment is None:
             environment = self.env.company.l10n_ec_sri_environment
@@ -113,31 +124,42 @@ class SriService(models.AbstractModel):
             response = client.service.autorizacionComprobante(
                 claveAccesoComprobante=access_key
             )
+        except Fault as e:
+            return {"status": "ERROR", "messages": [f"SOAP Fault: {str(e)}"]}
+        except Exception as e:
+            _logger.exception("SRI Connection Error")
+            return {"status": "ERROR", "messages": [f"Connection Fail: {str(e)}"]}
 
-            # SRI returns a list of authorizations (usually 1)
-            if not response.autorizaciones or not response.autorizaciones.autorizacion:
-                return {
-                    "status": "PENDING",
-                    "messages": ["No matching authorization found yet."],
-                }
+        # Parse the response OUTSIDE the connection error handling so
+        # structural problems are not mislabeled as network failures.
+        autorizaciones = getattr(response, "autorizaciones", None)
+        autorizacion = getattr(autorizaciones, "autorizacion", None) if autorizaciones else None
 
-            auth = response.autorizaciones.autorizacion[0]
-            state = auth.estado  # 'AUTORIZADO', 'NO AUTORIZADO', 'EN PROCESO'
-
-            result = {
-                "status": state,
-                "date": auth.fechaAutorizacion,  # Check if this is datetime or str
-                "xml": auth.comprobante,  # The authorized XML (with authorization tag)
-                "messages": [],
+        # SRI returns a list of authorizations (usually 1)
+        if not autorizacion:
+            return {
+                "status": "PENDING",
+                "messages": ["No matching authorization found yet."],
             }
 
-            if state != "AUTORIZADO":
-                for msg in auth.mensajes.mensaje:
-                    result["messages"].append(
-                        f"{msg.mensaje} - {msg.informacionAdicional or ''}"
-                    )
+        auth = autorizacion[0]
+        state = auth.estado  # 'AUTORIZADO', 'NO AUTORIZADO', 'EN PROCESO'
 
-            return result
+        result = {
+            "status": state,
+            "date": getattr(auth, "fechaAutorizacion", None),
+            "xml": getattr(auth, "comprobante", None),
+            "messages": [],
+        }
 
-        except Exception as e:
-            return {"status": "ERROR", "messages": [f"Connection Fail: {str(e)}"]}
+        # 'EN PROCESO' typically has NO <mensajes> node: guard it instead
+        # of crashing into the generic exception handler.
+        mensajes = getattr(auth, "mensajes", None)
+        lista_mensajes = getattr(mensajes, "mensaje", None) if mensajes else None
+        for msg in lista_mensajes or []:
+            result["messages"].append(
+                f"{getattr(msg, 'mensaje', '') or ''} - "
+                f"{getattr(msg, 'informacionAdicional', '') or ''}"
+            )
+
+        return result

@@ -6,17 +6,12 @@ class ResCompany(models.Model):
     """
     Extends res.company with additional SRI fields not in l10n_ec_edi.
     The l10n_ec_sri_environment field is inherited from l10n_ec_edi.
+
+    NOTE: the old WSDL URL fields (l10n_ec_sri_reception_url /
+    l10n_ec_sri_authorization_url) were removed: they were dead code (the
+    URL resolution goes through ir.config_parameter with official SRI
+    fallbacks in l10n_ec_edi/models/sri_endpoints.py) and their defaults
+    forced test traffic even in production.
     """
 
     _inherit = "res.company"
-
-    # Additional fields not in l10n_ec_edi - URLs can be overridden
-    l10n_ec_sri_reception_url = fields.Char(
-        string="Reception WSDL",
-        default="https://celcer.sri.gob.ec/comprobantes-electronicos-ws/RecepcionComprobantesOffline?wsdl",
-    )
-
-    l10n_ec_sri_authorization_url = fields.Char(
-        string="Authorization WSDL",
-        default="https://celcer.sri.gob.ec/comprobantes-electronicos-ws/AutorizacionComprobantesOffline?wsdl",
-    )

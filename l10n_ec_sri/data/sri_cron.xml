@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Polls the SRI authorization service for vouchers already received
+        ("sent"): the SRI authorizes asynchronously after reception and
+        'EN PROCESO' answers must be retried until AUTORIZADO / NO
+        AUTORIZADO.
+    -->
+    <record id="ir_cron_l10n_ec_sri_check_authorizations" model="ir.cron">
+        <field name="name">SRI: Check Pending Authorizations</field>
+        <field name="model_id" ref="account.model_account_move"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_check_sri_authorizations()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

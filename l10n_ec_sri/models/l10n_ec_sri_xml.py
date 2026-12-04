@@ -26,44 +26,62 @@ class L10nEcSriXml(models.AbstractModel):
         [39:47] Random Number (8 digits)
         [47:48] Emission Type (1)
         [48:49] Verifier Digit (Mod 11)
+
+        Real data only: establishment/emission point come from the journal
+        override or the company fields (validated, 3 digits) and the
+        sequential comes from the real per-(company, estab, pto, docType)
+        sequence.  A document that already carries an access key keeps it:
+        keys are generated ONCE so the sequential is never consumed twice.
         """
         # 1. Extraction
+        if getattr(record, "l10n_ec_sri_access_key", False):
+            return record.l10n_ec_sri_access_key
+
+        if not record.invoice_date:
+            raise ValidationError(
+                "Cannot generate the SRI access key without an invoice date."
+            )
         date_inv = record.invoice_date.strftime("%d%m%Y")
         doc_type = record.l10n_latam_document_type_id.code
         if not doc_type:
             doc_type = "04" if record.move_type in ("out_refund", "in_refund") else "01"
 
-        ruc = "".join(c for c in (record.company_id.vat or "") if c.isdigit())
+        company = record.company_id
+        ruc = "".join(c for c in (company.vat or "") if c.isdigit())
         if len(ruc) != 13:
             raise ValidationError(
                 "Company %s has no valid 13-digit RUC configured; "
-                "cannot generate the SRI access key." % record.company_id.name
+                "cannot generate the SRI access key." % company.name
             )
 
         # Environment: the access key digit is 1 (test) or 2 (production),
         # NOT the company selection value ("test"/"production").
-        env = "2" if record.company_id.l10n_ec_sri_environment == "production" else "1"
+        env = "2" if company.l10n_ec_sri_environment == "production" else "1"
 
-        # Split Journal code: 001-001 (establecimiento-punto de emisión)
-        entity = emission = ""
-        journal_code = record.journal_id.code or ""
-        if "-" in journal_code:
-            entity, emission = [p.strip() for p in journal_code.split("-")[:2]]
-        else:
-            # Optional account.journal extension fields (not always present)
-            entity = str(getattr(record.journal_id, "l10n_ec_entity", "") or "")
-            emission = str(getattr(record.journal_id, "l10n_ec_emission", "") or "")
+        # Establishment / emission point: journal override > company.
+        # No digit-stripping fallback and no fabricated "001": an invalid
+        # value blocks the document with a clear message.
+        journal = record.journal_id
+        entity = (
+            getattr(journal, "l10n_ec_establishment", None)
+            or company.l10n_ec_establishment
+        )
+        emission = (
+            getattr(journal, "l10n_ec_emission_point", None)
+            or company.l10n_ec_emission_point
+        )
+        for value, label in ((entity, "establecimiento"), (emission, "punto de emisión")):
+            value = str(value or "")
+            if not (value.isdigit() and len(value) == 3):
+                raise ValidationError(
+                    "Cannot generate the SRI access key: missing a valid "
+                    "3-digit %s on journal %s or company %s."
+                    % (label, journal.display_name, company.name)
+                )
+        serie = "%s%s" % (entity, emission)
 
-        entity = "".join(c for c in entity if c.isdigit()).zfill(3)[-3:]
-        emission = "".join(c for c in emission if c.isdigit()).zfill(3)[-3:]
-        if entity == "000" and emission == "000":
-            # Fallback: default establishment/emission point 001-001
-            entity, emission = "001", "001"
-        serie = f"{entity}{emission}"
-
-        # Sequential: digits only, last 9
-        sequential = "".join(c for c in (record.name or "") if c.isdigit())[-9:]
-        sequential = sequential.zfill(9)
+        # Real per-(company, estab, pto, docType) ir.sequence.
+        sequential = company._l10n_ec_sri_next_sequential(entity, emission, doc_type)
 
         # Random 8 digits
         code_numeric = f"{random.randint(1, 99999999):08d}"

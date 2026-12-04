@@ -30,62 +30,107 @@ class TestInvoiceEmission(TransactionCase):
         # Get Ecuador
         cls.ecuador = cls.env.ref("base.ec")
 
-        # Get or create test company for Ecuador
-        cls.company = cls.env["res.company"].search(
-            [("country_id", "=", cls.ecuador.id)], limit=1
+        # Repo idiom for TransactionCase (see tests/unit/test_liquidacion_compra):
+        # use the environment company — a bare res.company schedules
+        # account.chart.template.try_loading on cr.precommit and its
+        # flush-time record unlink breaks the pending recomputes.
+        cls.company = cls.env.company
+        cls.company.write(
+            {
+                "country_id": cls.ecuador.id,
+                # account.tax.country_id derives from the FISCAL country.
+                "account_fiscal_country_id": cls.ecuador.id,
+                "vat": "1793125212001",
+                # dirMatriz is mandatory in every SRI schema.
+                "street": "Av. Siempre Viva 742",
+            }
         )
-
-        if not cls.company:
-            cls.company = cls.env["res.company"].create(
-                {
-                    "name": "Test Company Ecuador",
-                    "country_id": cls.ecuador.id,
-                    "currency_id": cls.env.ref("base.USD").id,
-                    "vat": "1793125212001",
-                }
-            )
 
         # Set SRI environment from config (not hardcoded)
         cls.env["ir.config_parameter"].sudo().set_param(
             "l10n_ec.sri_environment", "test"
         )
 
-        # Create test partner (client)
+        # Minimal accounting scaffold: the test company has no chart of
+        # accounts and no sale journal (core resolves the default sale
+        # journal on create and raises without one); invoice moves also
+        # need income + receivable/payable accounts.
+        cls.account_income = cls.env["account.account"].create(
+            {
+                "name": "Test Income IE",
+                "code": "TINEC3",
+                "account_type": "income",
+                "company_ids": [(6, 0, [cls.company.id])],
+            }
+        )
+        cls.account_receivable = cls.env["account.account"].create(
+            {
+                "name": "Test Receivable IE",
+                "code": "TRECEI",
+                "account_type": "asset_receivable",
+                "company_ids": [(6, 0, [cls.company.id])],
+            }
+        )
+        cls.account_payable = cls.env["account.account"].create(
+            {
+                "name": "Test Payable IE",
+                "code": "TPAYEI",
+                "account_type": "liability_payable",
+                "company_ids": [(6, 0, [cls.company.id])],
+            }
+        )
+        cls.journal_sale = cls.env["account.journal"].create(
+            {
+                "name": "Test Sales IE",
+                "code": "TSIEC",
+                "type": "sale",
+                "company_id": cls.company.id,
+                # Legal invoicing journals (enabled by the CoA setup via
+                # _localization_use_documents; set explicitly here).
+                "l10n_latam_use_documents": True,
+            }
+        )
+
+        # Taxes with an explicit group (Odoo 18: tax_group_id required).
+        cls.tax_group = cls.env["account.tax.group"].create(
+            {
+                "name": "IVA Test IE",
+                "company_id": cls.company.id,
+                "country_id": cls.ecuador.id,
+            }
+        )
+        cls.tax_iva_15 = cls.env["account.tax"].create(
+            {
+                "name": "IVA 15% Ventas (test)",
+                "amount": 15.0,
+                "amount_type": "percent",
+                "type_tax_use": "sale",
+                "company_id": cls.company.id,
+                "tax_group_id": cls.tax_group.id,
+            }
+        )
+        cls.tax_iva_0 = cls.env["account.tax"].create(
+            {
+                "name": "IVA 0% Ventas (test)",
+                "amount": 0.0,
+                "amount_type": "percent",
+                "type_tax_use": "sale",
+                "company_id": cls.company.id,
+                "tax_group_id": cls.tax_group.id,
+            }
+        )
+
+        # Create test partner (client) with real receivable/payable
+        # properties (invoice moves require the payment-term line account).
         cls.partner = cls.env["res.partner"].create(
             {
                 "name": "Cliente Prueba Ecuador",
                 "vat": "1713488185001",
                 "country_id": cls.ecuador.id,
                 "l10n_ec_identifier_type": "ruc",
+                "property_account_receivable_id": cls.account_receivable.id,
+                "property_account_payable_id": cls.account_payable.id,
             }
-        )
-
-        # Get taxes from chart template (not hardcoded)
-        cls.tax_iva_15 = cls.env["account.tax"].search(
-            [
-                ("company_id", "=", cls.company.id),
-                ("type_tax_use", "=", "sale"),
-                ("amount", "=", 15.0),
-            ],
-            limit=1,
-        )
-
-        cls.tax_iva_0 = cls.env["account.tax"].search(
-            [
-                ("company_id", "=", cls.company.id),
-                ("type_tax_use", "=", "sale"),
-                ("amount", "=", 0.0),
-            ],
-            limit=1,
-        )
-
-        # Get income account
-        cls.account_income = cls.env["account.account"].search(
-            [
-                ("company_id", "=", cls.company.id),
-                ("account_type", "=", "income"),
-            ],
-            limit=1,
         )
 
     def _create_invoice(self, partner=None, amount=100.0, tax=None):
@@ -185,25 +230,35 @@ class TestInvoiceEmission(TransactionCase):
     # =========================================================================
 
     def test_06_invoice_requires_partner(self):
-        """Test factura requiere cliente."""
-        with self.assertRaises((ValidationError, UserError)):
-            self.env["account.move"].with_company(self.company).create(
-                {
-                    "move_type": "out_invoice",
-                    "invoice_date": date.today(),
-                    "invoice_line_ids": [
-                        (
-                            0,
-                            0,
-                            {
-                                "name": "Test",
-                                "quantity": 1,
-                                "price_unit": 100.0,
-                            },
-                        )
-                    ],
-                }
-            )
+        """Test factura requiere cliente.
+
+        Contrato real (verificado contra el runtime de Odoo 18): un move
+        borrador SIN partner se crea sin error (partner queda vacío); la
+        validación del partner ocurre al CONFIRMAR (``action_post``), que
+        es donde core exige 'Customer'. Un ``assertRaises`` sobre el create
+        fallaba porque el create no levanta nada.
+        """
+        invoice = self.env["account.move"].with_company(self.company).create(
+            {
+                "move_type": "out_invoice",
+                "invoice_date": date.today(),
+                "invoice_line_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": "Test",
+                            "quantity": 1,
+                            "price_unit": 100.0,
+                            "account_id": self.account_income.id,
+                        },
+                    )
+                ],
+            }
+        )
+        self.assertFalse(invoice.partner_id, "draft move created without partner")
+        with self.assertRaises(UserError):
+            invoice.action_post()
 
     def test_07_invoice_date_required(self):
         """Test factura requiere fecha."""

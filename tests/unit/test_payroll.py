@@ -36,19 +36,20 @@ class TestPayroll(TransactionCase):
     def test_sbu_cites_mdt_2025_195(self):
         """[PAY-10] The SBU param record cites MDT-2025-195 (repo consensus).
 
-        An earlier revision of l10n_ec_payroll_data.xml cited the wrong
-        resolution (MDT-2025-227); CUMPLIMIENTO_REGULATORIO, README and
-        KB_MASTER all use MDT-2025-195.
+        The SBU ``ir.config_parameter`` record is owned by ``l10n_ec_base``
+        (single source; ``l10n_ec_hr_payroll`` consumes it). An earlier
+        revision of the data cited the wrong resolution (MDT-2025-227);
+        CUMPLIMIENTO_REGULATORIO, README and KB_MASTER all use MDT-2025-195.
         """
         record = self.env["ir.model.data"].search(
             [
-                ("module", "=", "l10n_ec_hr_payroll"),
+                ("module", "=", "l10n_ec_base"),
                 ("model", "=", "ir.config_parameter"),
             ]
         )
-        sbu_param = record.filtered(
-            lambda r: r.name and "sbu" in r.name
-        ).mapped("record_id")
+        sbu_param = self.env["ir.config_parameter"].browse(
+            record.filtered(lambda r: r.name and "sbu" in r.name).mapped("res_id")
+        )
         self.assertTrue(sbu_param, "SBU ir.config_parameter record exists")
         for param in sbu_param:
             # The XMLID noupdate record stores the citation in the XML; the

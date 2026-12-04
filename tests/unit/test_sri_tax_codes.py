@@ -134,9 +134,12 @@ class TestSriTaxCodes(TransactionCase):
         if "l10n_ec.ice.category" not in self.env:
             self.skipTest("l10n_ec_ice is not installed")
         category = self.env["l10n_ec.ice.category"].create(
-            {"code": "3023", "name": "Cigarrillos (test)", "type": "ad_valorem"}
+            {"code": "3023", "name": "Cigarrillos (test)", "type": "ad_valorem",
+             "year": 2026, "resolution": "Res. NAC-DGERCGC-TEST"}
         )
-        tax = self._new_tax("ICE Cigarrillos", 10.0)
+        # Unique name: "ICE Cigarrillos" is taken by the shipped
+        # l10n_ec.tax_ice_cigarrillos (tax names are unique per company).
+        tax = self._new_tax("ICE Cigarrillos (test cat)", 10.0)
         tax.l10n_ec_ice_category_id = category
         self.assertEqual(self.edi_format._get_sri_tax_codes(tax), ("3", "3023"))
 

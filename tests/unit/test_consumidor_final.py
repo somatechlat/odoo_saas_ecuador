@@ -25,12 +25,20 @@ class TestConsumidorFinal(TransactionCase):
 
         cls.ecuador = cls.env.ref("base.ec")
 
-        cls.company = cls.env["res.company"].search(
-            [("country_id", "=", cls.ecuador.id)], limit=1
+        # Repo idiom for TransactionCase (see tests/unit/test_liquidacion_compra):
+        # use the environment company — a bare res.company schedules
+        # account.chart.template.try_loading on cr.precommit and its
+        # flush-time record unlink breaks the pending recomputes.
+        cls.company = cls.env.company
+        cls.company.write(
+            {
+                "country_id": cls.ecuador.id,
+                "account_fiscal_country_id": cls.ecuador.id,
+                "vat": "1793125212001",
+                # dirMatriz is mandatory in every SRI schema.
+                "street": "Av. Siempre Viva 742",
+            }
         )
-
-        if not cls.company:
-            cls.company = cls.env.user.company_id
 
         # Get CF RUC from config (not hardcoded)
         cls.cf_ruc = (
@@ -46,23 +54,56 @@ class TestConsumidorFinal(TransactionCase):
             .get_param("l10n_ec.consumidor_final_limit", "50")
         )
 
-        # Create Consumidor Final partner
+        # Minimal accounting scaffold (no chart of accounts in the test
+        # company): income + receivable/payable accounts and a sale journal
+        # — core resolves the default sale journal on move create and
+        # raises without one.
+        cls.account_income = cls.env["account.account"].create(
+            {
+                "name": "Test Income CF",
+                "code": "TINECF",
+                "account_type": "income",
+                "company_ids": [(6, 0, [cls.company.id])],
+            }
+        )
+        cls.account_receivable = cls.env["account.account"].create(
+            {
+                "name": "Test Receivable CF",
+                "code": "TRECCF",
+                "account_type": "asset_receivable",
+                "company_ids": [(6, 0, [cls.company.id])],
+            }
+        )
+        cls.account_payable = cls.env["account.account"].create(
+            {
+                "name": "Test Payable CF",
+                "code": "TPAYCF",
+                "account_type": "liability_payable",
+                "company_ids": [(6, 0, [cls.company.id])],
+            }
+        )
+        cls.journal_sale = cls.env["account.journal"].create(
+            {
+                "name": "Test Sales CF",
+                "code": "TSCFC",
+                "type": "sale",
+                "company_id": cls.company.id,
+                "l10n_latam_use_documents": True,
+            }
+        )
+
+        # Create Consumidor Final partner (vat = SRI placeholder 999...9;
+        # l10n_ec_base's identity constraint exempts it explicitly) with
+        # real receivable/payable properties for the invoice moves.
         cls.consumidor_final = cls.env["res.partner"].create(
             {
                 "name": "CONSUMIDOR FINAL",
                 "vat": cls.cf_ruc,
                 "country_id": cls.ecuador.id,
                 "l10n_ec_identifier_type": "ruc",
+                "property_account_receivable_id": cls.account_receivable.id,
+                "property_account_payable_id": cls.account_payable.id,
             }
-        )
-
-        # Get income account
-        cls.account_income = cls.env["account.account"].search(
-            [
-                ("company_id", "=", cls.company.id),
-                ("account_type", "=", "income"),
-            ],
-            limit=1,
         )
 
     def _create_cf_invoice(self, amount):

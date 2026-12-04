@@ -211,12 +211,25 @@ class ResPartner(models.Model):
         Validates the Tax ID (vat) based on the Identifier Type for Ecuador.
         Algorithms: Modulo 10 (Cedula/RUC Natural) and Modulo 11 (RUC Private/Public).
         """
+        # Placeholder del Consumidor Final del SRI ("9999999999999", Ficha
+        # Técnica de Comprobantes Electrónicos): NO es un RUC real — no puede
+        # pasar módulo 10/11 y debe quedar exento de la validación de
+        # identidad. Sin esta exención el sistema rechaza crear el partner
+        # estándar "CONSUMIDOR FINAL". Configurable por ir.config_parameter.
+        cf_ruc = (
+            self.env["ir.config_parameter"]
+            .sudo()
+            .get_param("l10n_ec.consumidor_final_ruc", "9999999999999")
+        )
         for partner in self:
             if partner.country_id.code != "EC" or not partner.l10n_ec_identifier_type:
                 continue
 
             vat = partner.vat or ""
             if not vat:
+                continue
+
+            if vat == cf_ruc:
                 continue
 
             if partner.l10n_ec_identifier_type == "pasaporte":

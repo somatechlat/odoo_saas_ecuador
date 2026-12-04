@@ -74,9 +74,12 @@ requieren ORM). La trazabilidad a requisitos está en ISO-EC-10 §5.
 
 ### 3.2 Módulos Odoo (tests/unit + l10n_ec*/tests)
 
-> **Nota CHG-2026-006:** los tests de `l10n_ec_sri/tests/*` heredan `unittest.TestCase`
-> (no los recoge el cargador de Odoo — se ejecutan directos, §6 e):
-> `test_xml_generator` 4 OK · `test_sri_service` OK (transporte mockeado) ·
+> **Nota (actualizada 2026-12-04):** todas las suites de `l10n_ec*/tests/*` corren hoy
+> bajo `--test-enable` (registradas con `test_tags/test_module/test_class/test_sequence/
+> __unittest_skip__` y base `BaseCase` cuando Odoo es importable).
+> `test_sri_service.py` (`TestSRIService`) fue **ELIMINADO por decisión del dueño**:
+> sus 4 pruebas hacían llamadas de red reales a `celcer.sri.gob.ec`; la cobertura del
+> loop real emisión→recepción→autorización es la certificación viva (PHASE D, D2).
 > `test_sri_signer` requiere fixture ausente (§5). `l10n_ec_reports/tests/__init__.py`
 > no importa nada a propósito: su suite es la standalone `tests/unit/test_reports_ats.py`.
 
@@ -186,7 +189,8 @@ PY
 #     baseline congelado: run=275 fail=8 err=24 skip=15
 #     2026-10-16 post-purge: run=275 fail=6 err=22 skip=15 (0 nuevos, 4 corregidos)
 
-# (e) Suites de l10n_ec_sri (unittest.TestCase puro, fuera del cargador de Odoo)
+# (e) Suites de l10n_ec_sri (standalone; bajo --test-enable corren registradas)
 python3 l10n_ec_sri/tests/test_xml_generator.py   # Ran 4 … OK
-python3 l10n_ec_sri/tests/test_sri_service.py     # OK (transporte mockeado)
+# test_sri_service.py ELIMINADO (decisión del dueño 2026-12-04): hacía
+# llamadas de red reales a celcer.sri.gob.ec; la cobertura real es D2
 ```

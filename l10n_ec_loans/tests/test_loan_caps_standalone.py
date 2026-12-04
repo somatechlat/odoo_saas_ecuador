@@ -38,8 +38,22 @@ for path in (_MODELS_DIR, _PAYROLL_MODELS_DIR):
     if path not in sys.path:
         sys.path.insert(0, path)
 
-import l10n_ec_payroll_calc as calc  # noqa: E402
-import loan_deduction_caps as caps  # noqa: E402
+# Mismo orden de importación que loan_deduction_caps: bajo el runtime de
+# Odoo --test-enable ambos nombres deben resolver POR odoo.addons (que es
+# como el propio loan_deduction_caps obtiene `calc`); si no, `calc` y
+# `caps.calc` son DOS objetos módulo con DOS funciones check_deduction_caps
+# distintas y assertIs falla. En standalone (sin odoo) cae al import bare
+# por sys.path, idéntico a como lo hace loan_deduction_caps.
+try:  # Odoo runtime
+    from odoo.addons.l10n_ec_hr_payroll.models import (
+        l10n_ec_payroll_calc as calc,
+    )
+    from odoo.addons.l10n_ec_loans.models import (
+        loan_deduction_caps as caps,
+    )
+except ImportError:  # standalone: direct file-path import
+    import l10n_ec_payroll_calc as calc  # noqa: E402
+    import loan_deduction_caps as caps  # noqa: E402
 
 _PARAMS_XML = os.path.join(
     os.path.dirname(os.path.dirname(_HERE)),

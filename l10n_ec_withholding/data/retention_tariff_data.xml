@@ -109,5 +109,80 @@
             <field name="withholding_tax_id" ref="tax_ret_iva_729"/>
         </record>
 
+        <!-- Arrendamiento: IVA 70% obligados (Art. 3.b) / 100% no obligados
+             (Art. 3.b); IR 2% (Tabla 19, código 302). -->
+        <record id="tariff_renta_arrendamiento_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">renta</field>
+            <field name="activity">arrendamiento</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_ir_302"/>
+        </record>
+        <record id="tariff_iva_arrendamiento_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">arrendamiento</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_729"/>
+        </record>
+
+        <!-- Construcción: IVA 30% SIEMPRE (Art. 3.d / Res.
+             NAC-DGERCGC23-00000026); IR 3% (mano de obra, código 307). -->
+        <record id="tariff_renta_construccion_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">renta</field>
+            <field name="activity">construccion</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_ir_307"/>
+        </record>
+        <record id="tariff_iva_construccion_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">construccion</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_725"/>
+        </record>
+
+        <!-- Consultoría: IVA 70% (Art. 3.b, servicios intelectuales); IR
+             10% (servicios intelectuales, código 304). -->
+        <record id="tariff_renta_consultoria_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">renta</field>
+            <field name="activity">consultoria</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_ir_304"/>
+        </record>
+        <record id="tariff_iva_consultoria_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">consultoria</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_729"/>
+        </record>
+
+        <!-- Importación de servicios: IVA 100% (Art. 3.c); IR 10%
+             (honorarios profesionales, código 303). -->
+        <record id="tariff_renta_importacion_servicios_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">renta</field>
+            <field name="activity">importacion_servicios</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_ir_303"/>
+        </record>
+        <record id="tariff_iva_importacion_servicios_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">importacion_servicios</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_731"/>
+        </record>
+
+        <!-- Combustibles: IVA 100% (Art. 3.c); IR 2% (bienes muebles,
+             código 312). -->
+        <record id="tariff_renta_combustibles_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">renta</field>
+            <field name="activity">combustibles</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_ir_312"/>
+        </record>
+        <record id="tariff_iva_combustibles_any" model="l10n_ec.retention.tariff">
+            <field name="tax_type">iva</field>
+            <field name="activity">combustibles</field>
+            <field name="sequence">10</field>
+            <field name="withholding_tax_id" ref="tax_ret_iva_731"/>
+        </record>
+
     </data>
 </odoo>

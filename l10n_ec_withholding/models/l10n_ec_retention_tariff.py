@@ -52,6 +52,11 @@ ACTIVITY_TO_CATEGORY = {
     "professional": "honorarios",
     "transport": "servicios",
     "liquidacion": "liquidacion_compra",
+    "arrendamiento": "arrendamiento",
+    "construccion": "construccion",
+    "consultoria": "consultoria",
+    "importacion_servicios": "importacion_servicios",
+    "combustibles": "combustibles",
 }
 
 
@@ -126,6 +131,11 @@ class L10nEcRetentionTariff(models.Model):
             ("professional", "Honorarios profesionales"),
             ("transport", "Transporte"),
             ("liquidacion", "Liquidación de compra"),
+            ("arrendamiento", "Arrendamiento de bienes"),
+            ("construccion", "Contratos de construcción"),
+            ("consultoria", "Consultoría"),
+            ("importacion_servicios", "Importación de servicios"),
+            ("combustibles", "Combustibles"),
         ],
         required=True,
     )

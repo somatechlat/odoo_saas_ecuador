@@ -26,7 +26,7 @@ class TestCompanySetupWizard(common.TransactionCase):
 
     def _make_wizard(self, **overrides):
         vals = {
-            "company_ruc": "1793125212001",
+            "company_ruc": "1792088887001",
             "company_name": "PRUEBA SRI S.A.",
             "sri_environment": "test",
             "obligado_contabilidad": True,
@@ -123,7 +123,7 @@ class TestCompanySetupWizard(common.TransactionCase):
         self.assertEqual(wizard._guess_regimen(), "contribuyente_especial")
 
     def test_person_type_from_ruc(self):
-        wizard = self._make_wizard(company_ruc="1713488185001")
+        wizard = self._make_wizard(company_ruc="1710888882001")
         wizard._onchange_company_ruc()  # sin red: sólo deduce tipo de persona
         # 3er dígito '1' → persona natural
         self.assertEqual(wizard.person_type, "natural")
@@ -201,7 +201,7 @@ class TestCompanySetupWizard(common.TransactionCase):
     def test_ruc_search_result_select_fills_wizard(self):
         wizard = self._make_wizard()
         row = {
-            "ruc": "1793125212001",
+            "ruc": "1792088887001",
             "razon_social": "PRUEBA SRI S.A.",
             "nombre_comercial": "PRUEBA",
             "estado": "ACTIVO",
@@ -219,7 +219,7 @@ class TestCompanySetupWizard(common.TransactionCase):
             }
         )
         action = result.action_select()
-        self.assertEqual(wizard.company_ruc, "1793125212001")
+        self.assertEqual(wizard.company_ruc, "1792088887001")
         self.assertEqual(wizard.company_name, "PRUEBA SRI S.A.")
         self.assertEqual(wizard.commercial_name, "PRUEBA")
         self.assertEqual(wizard.sri_estado, "ACTIVO")
@@ -233,7 +233,7 @@ class TestCompanySetupWizard(common.TransactionCase):
         wizard = self._make_wizard()
         wizard._fill_from_sri_data(
             {
-                "ruc": "1793125212001",
+                "ruc": "1792088887001",
                 "razon_social": "ACME CIA. LTDA.",
                 "estado": "ACTIVO",
                 "regimen_rimpe": "RIMPE NEGOCIO POPULAR",

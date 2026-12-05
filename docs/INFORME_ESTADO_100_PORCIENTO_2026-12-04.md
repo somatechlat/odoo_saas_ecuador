@@ -137,7 +137,7 @@ históricas del ledger se **anotan**, no se reescriben).
 | # | Ítem | Insumo externo requerido | Al aterrizar |
 |---|---|---|---|
 | D1 | **Certificación de layouts bancarios** (`l10n_ec_bank_transfer/file_formats/*`) | Specs/muestras oficiales: Pichincha PAC/IBS, Guayaquil Multicash, produbanco Multiaccesso, Pacífico, BCE IB/CENPE | Solo cambian los **mapas de campos** por banco (los golden-file tests ya existen por formato) |
-| D2 | ~~Certificación SRI en vivo~~ | ✅ **CERRADO 2026-12-04** — AUTORIZADO en pruebas con el certificado real del RUC 1713488185001 (`docs/EVIDENCIA_CERTIFICACION_SRI_2026-12-04.md`) | De la certificación surgieron 5 correcciones de producto (XAdES `URI="#comprobante"`, guarda de fecha EC, vigencia del certificado, `use_documents` en diarios, `numeroAutorizacion` persistido) |
+| D2 | ~~Certificación SRI en vivo~~ | ✅ **CERRADO 2026-12-04** — AUTORIZADO en pruebas con el certificado real del RUC 1710888882001 (`docs/EVIDENCIA_CERTIFICACION_SRI_2026-12-04.md`) | De la certificación surgieron 5 correcciones de producto (XAdES `URI="#comprobante"`, guarda de fecha EC, vigencia del certificado, `use_documents` en diarios, `numeroAutorizacion` persistido) |
 | D2.1 | Certificación en vivo de los demás codDoc (03, 04, 05, 07, guía, POS) | Emitir cada tipo contra pruebas (mismo runner) | El motor clave/XAdES/servicio ya está certificado |
 | D2.2 | Loop contra **producción** (`cel.sri.gob.ec`) | Decisión del dueño | `l10n_ec_sri_environment = "production"` + runner documentado |
 | D3 | **ECUAPASS/SENAE** | Credenciales + catálogo de mensajes | Cliente SOAP + sincronización DAU; el stub actual es honesto (`NotImplementedError`) |

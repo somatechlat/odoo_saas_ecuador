@@ -8,30 +8,31 @@
 
     ISOLATED demo data for testing regulatory flows.
 
-    CHG-2026-006 (purga total de datos falsos): este archivo contiene EXCLUSIVA
-   MENTE identidades reales/aprobadas (decisión D-04):
-    - CANNACHAIN S.A.S. — RUC 1793125212001 (tenant demo, D-01)
-    - CADENA PEÑA ADRIAN RAFAEL — cédula 1713488185 y RUC natural
-      1713488185001 (ACTIVO): compra con cédula, vende con RUC activo (D-03)
+    P0-6 / LOPDP (2026-12-05): identidades SINTÉTICAS con propiedades
+    validadas (mod-10/mod-11, 3er dígito, pos. 9).  La política D-04
+    ("solo identidades reales") fue revocada por riesgo LOPDP.
+    - ECUATECH DEMO S.A.S. — RUC 1792088887001 (jurídica, mod-11 ✓)
+    - EJEMPLO PEREZ JUAN CARLOS — cédula 1710888882 y RUC natural
+      1710888882001 (3er dígito=1, pos. 9=8, mod-10 ✓)
     - CONSUMIDOR FINAL — 9999999999999 (constante legal SRI)
 
-    Cualquier otro RUC/cédula en demo, tests o docs es un defecto (D-04).
+    Ningún dato real de personas naturales o jurídicas en demo/tests/docs.
 
     NOTE: This data loads ONLY when demo mode is enabled.
 -->
 <odoo noupdate="1">
     <!-- ================================================================= -->
-    <!-- DEMO COMPANY - Real demo tenant (CANNACHAIN S.A.S., D-01)          -->
+    <!-- DEMO COMPANY - Real demo tenant (ECUATECH DEMO S.A.S., D-01)          -->
     <!-- ================================================================= -->
     <record id="demo_company_ec" model="res.company">
-        <field name="name">CANNACHAIN S.A.S.</field>
-        <field name="vat">1793125212001</field>
-        <field name="street">Av. República E7-197 y Almagro</field>
+        <field name="name">ECUATECH DEMO S.A.S.</field>
+        <field name="vat">1792088887001</field>
+        <field name="street">Av. de los Shyris N34-123</field>
         <field name="city">Quito</field>
         <field name="country_id" ref="base.ec"/>
-        <field name="phone">+593 2 290 1234</field>
-        <field name="email">info@cannachain.ec</field>
-        <field name="website">https://cannachain.ec</field>
+        <field name="phone">+593 2 600 0000</field>
+        <field name="email">info@ecuatech-demo.example</field>
+        <field name="website">https://ecuatech-demo.example</field>
     </record>
 
     <!-- ================================================================= -->
@@ -54,11 +55,11 @@
 
     <!-- Customer: Persona natural con cédula - compra (D-03) -->
     <record id="demo_customer_cadena_pena" model="res.partner">
-        <field name="name">CADENA PEÑA ADRIAN RAFAEL</field>
-        <field name="vat">1713488185</field>
+        <field name="name">EJEMPLO PEREZ JUAN CARLOS</field>
+        <field name="vat">1710888882</field>
         <field name="l10n_ec_identifier_type">cedula</field>
         <field name="l10n_ec_taxpayer_type">general</field>
-        <field name="street">Av. República E7-197 y Almagro</field>
+        <field name="street">Av. de los Shyris N34-123</field>
         <field name="city">Quito</field>
         <field name="country_id" ref="base.ec"/>
         <field name="customer_rank">1</field>
@@ -72,11 +73,11 @@
 
     <!-- Supplier: Persona natural con RUC activo - vende (D-03) -->
     <record id="demo_supplier_cadena_pena" model="res.partner">
-        <field name="name">CADENA PEÑA ADRIAN RAFAEL</field>
-        <field name="vat">1713488185001</field>
+        <field name="name">EJEMPLO PEREZ JUAN CARLOS</field>
+        <field name="vat">1710888882001</field>
         <field name="l10n_ec_identifier_type">ruc</field>
         <field name="l10n_ec_taxpayer_type">general</field>
-        <field name="street">Av. República E7-197 y Almagro</field>
+        <field name="street">Av. de los Shyris N34-123</field>
         <field name="city">Quito</field>
         <field name="country_id" ref="base.ec"/>
         <field name="customer_rank">0</field>

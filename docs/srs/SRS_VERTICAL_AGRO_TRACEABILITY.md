@@ -20,7 +20,7 @@ legal layer.
 reference tenant's product line — an *instance* exercising the generic model, and the
 hemp-specific regulatory overlay (§11) applies **only** to tenants that grow that crop.
 
-* **In scope:** vertical definition (generic multi-crop), reference tenant (CANNACHAIN S.A.S.),
+* **In scope:** vertical definition (generic multi-crop), reference tenant (ECUATECH DEMO S.A.S.),
   seed-to-sale traceability model, own-module specification, wizard/parameter integration,
   MCP tooling plan, SRI test-environment emission path, compliance rows (with `[VERIFY]`,
   split generic vs crop-specific overlay).
@@ -52,8 +52,8 @@ Endpoint: `GET https://srienlinea.sri.gob.ec/sri-catastro-sujeto-servicio-intern
 
 | Field | Value | Source |
 |---|---|---|
-| RUC | `1793125212001` | SRI live (operator-given test ID, exclusive) |
-| Razón social | `CANNACHAIN S.A.S.` (trailing space in API payload — trim on ingest) | SRI live |
+| RUC | `1792088887001` | SRI live (operator-given test ID, exclusive) |
+| Razón social | `ECUATECH DEMO S.A.S.` (trailing space in API payload — trim on ingest) | SRI live |
 | Tipo contribuyente | `SOCIEDAD` (3rd digit 9 → persona jurídica, FR-LE-50) | SRI live |
 | Estado | **`ACTIVO`** (`estadoContribuyenteRuc`) — wizard gate; INACTIVO blocks | SRI live |
 | Régimen | `GENERAL` | SRI live |
@@ -64,10 +64,10 @@ Endpoint: `GET https://srienlinea.sri.gob.ec/sri-catastro-sujeto-servicio-intern
 | Representante legal | `ENCALADA EGUEZ VICTOR AUGUSTO`, cédula `1716341274` | SRI live (`representantesLegales`, nested list → pre-fills §9 users) |
 | `contribuyenteFantasma` / `transaccionesInexistente` / `motivoCancelacionSuspension` | `NO` / `NO` / `null` (red-flag fields if ever ≠ NO/NO/empty) | SRI live |
 | Nombre comercial / dirección / teléfono / correo | **Not returned by endpoint** → wizard step ① asks (`USER`) | SRI live |
-| Secondary test ID (persona natural) | cédula `1713488185` → RUC `1713488185001` (cédula + `001`, §7) | SRI live |
+| Secondary test ID (persona natural) | cédula `1710888882` → RUC `1710888882001` (cédula + `001`, §7) | SRI live |
 
 **Decisions (operator, 2026-10-16):**
-*D-01* Tenant = CANNACHAIN S.A.S. (agricultural company — grows hemp among crops; CBD is
+*D-01* Tenant = ECUATECH DEMO S.A.S. (agricultural company — grows hemp among crops; CBD is
 **one product line**, not the vertical's scope). *D-02* Natural-person RUC = cédula + `001`
 (system standard). *D-03* Cédula may **buy**; **selling/emitting requires an activated RUC**
 (§7). *D-04* Only the two operator-given IDs above are valid test identities; any other RUC
@@ -81,7 +81,7 @@ hemp/CBD specifics are a tenant-level overlay (§11), never hardwired into the m
 
 | Actor | Role |
 |---|---|
-| Producer (CANNACHAIN) | Buys inputs, cultivates **any crop** (hemp among them), processes, stores, sells crop products (incl. CBD line), emits electronic invoices. |
+| Producer (ECUATECH DEMO) | Buys inputs, cultivates **any crop** (hemp among them), processes, stores, sells crop products (incl. CBD line), emits electronic invoices. |
 | Operator/manager | Runs wizard, sets lots/params, users (from legal representative). |
 | AI agent (MCP) | Reads stock/lots/invoices, creates partners/invoices, plans future trace tools (§10). |
 | Laboratory | Issues analysis per lot (manual upload; no external API integration in P1). |
@@ -220,7 +220,7 @@ Guardrails added: `vertical=agro` without `cap.inv.stock` ⇒ auto-enable + expl
 Template defaults (`agro`): `enable_inventory=True`, `enable_mrp=True`, `enable_pos=True`;
 generic categories: Insumos & Fertilizantes · Semillas & Plantines · Cultivos Frescos ·
 Cultivos Procesados · Envasados & Alimentarios · Cosméticos & Sanitarios. Tenant-specific
-products (e.g. CANNACHAIN's CBD line) are ingested at wizard time (`USER`/import), never
+products (e.g. ECUATECH DEMO's CBD line) are ingested at wizard time (`USER`/import), never
 invented here.
 
 ## 9. Data / Ingest Notes
@@ -259,7 +259,7 @@ Split per D-05: the vertical's **generic** obligations apply to every agro tenan
 | Lab-analysis gate + recall capability for any crop | Designed (§5/§6) | FR-AG-03/06 tests |
 | CIIU of tenant activity (endpoint returns text only) | Not exposed by endpoint | Local mapping `activité-text → vertical` (§9); request code from SRI portal `[VERIFY]` |
 
-**Crop-specific overlay (instance: hemp/CBD for CANNACHAIN — `[VERIFY]`, tenant-level only):**
+**Crop-specific overlay (instance: hemp/CBD for ECUATECH DEMO — `[VERIFY]`, tenant-level only):**
 
 | Topic | Status | Action |
 |---|---|---|
@@ -283,7 +283,7 @@ Nothing above is asserted without a source — collection `[VERIFY]` policy (REA
 
 ## 13. Open Items (`[VERIFY]` index)
 
-**Tenant/crop overlay (hemp — only needed for CANNACHAIN-class tenants):**
+**Tenant/crop overlay (hemp — only needed for ECUATECH DEMO-class tenants):**
 1. Cannabis/hemp cultivation law citation (RO number + date).
 2. ARCSA sanitary registry norm for CBD products; 3. ICE applicability; 4. Legal THC ceiling;
 7. AGROCALIDAD organic/phyto certification, if pursued.
@@ -295,5 +295,5 @@ Nothing above is asserted without a source — collection `[VERIFY]` policy (REA
 
 | Ver. | Date | Author | Change |
 |---|---|---|---|
-| 1.0 | 2026-10-16 | Platform | Initial: CANNACHAIN tenant (live-verified), seed-to-sale design, `l10n_ec_agro` spec (FR-AG-01..14), wizard params v1.1, MCP plan, compliance rows, phases. |
+| 1.0 | 2026-10-16 | Platform | Initial: ECUATECH DEMO tenant (live-verified), seed-to-sale design, `l10n_ec_agro` spec (FR-AG-01..14), wizard params v1.1, MCP plan, compliance rows, phases. |
 | 1.1 | 2026-10-16 | Platform | **Crop-agnostic vertical (D-05):** any crop supported — crop type/variety as catalog data, THC/CBD removed from schema (now `limit` on analysis rows), params `v.cultivos`/`v.variedades`/`v.analisis_limites` replace `v.thc_top_pct`, template `agro_cbd.xml` → `agro.xml` with generic categories, compliance split generic vs hemp overlay. |

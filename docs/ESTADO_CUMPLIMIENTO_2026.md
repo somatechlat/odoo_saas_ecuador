@@ -58,7 +58,7 @@
 1. 3 data files muertos en `l10n_ec_sri` (chart/tax CSV) — borrar/migrar
 2. codDoc 07 duplicado (v1.0.0 en `l10n_ec_sri` vs v2.0.0 en `l10n_ec_withholding`) — consolidar
 3. `action_send_sri` definido en 2 módulos sin `super()` — consolidar
-4. Vats inválidos en tests compartidos (RUCs inventados — regla D-04: sólo `1713488185`/`1793125212001`) — cruzar con Agent C
+4. Vats inválidos en tests compartidos (RUCs inventados — regla D-04: sólo `1710888882`/`1792088887001`) — cruzar con Agent C
 5. Posible doble-codificación b64 del certificado — verificar en runtime
 6. Línea ICE en liquidación de compra pasaría inválida al SRI — añadir guard
 

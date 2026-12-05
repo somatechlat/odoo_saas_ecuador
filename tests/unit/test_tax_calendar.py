@@ -25,8 +25,8 @@ class TestTaxCalendar(TransactionCase):
 
     def test_extract_9th_digit_ruc(self):
         """[CAL-01] Extract 9th digit from RUC."""
-        digit = self.Calendar.get_9th_digit("1793125212001")
-        self.assertEqual(digit, "1", "9th digit of 1793125212001 should be 1")
+        digit = self.Calendar.get_9th_digit("1792088887001")
+        self.assertEqual(digit, "1", "9th digit of 1792088887001 should be 1")
 
     def test_extract_9th_digit_various(self):
         """[CAL-02] Various 9th digit extractions."""
@@ -34,7 +34,7 @@ class TestTaxCalendar(TransactionCase):
         # plazo se cubren con entradas sintéticas GENERADAS (no son
         # identidades): get_9th_digit sólo depende del carácter pos. 9.
         test_cases = [
-            ("1713488185001", "8"),  # RUC natural aprobado (pos. 9 = 8)
+            ("1710888882001", "8"),  # RUC natural aprobado (pos. 9 = 8)
             ("9999999999999", "9"),  # CONSUMIDOR FINAL (pos. 9 = 9)
         ]
         test_cases += [

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    CANNACHAIN S.A.S. - Ecuador Demo Data
+    ECUATECH DEMO S.A.S. - Ecuador Demo Data
     =====================================
-    RUC: 1793125212001
+    RUC: 1792088887001
     Provincia: Pichincha
     Estado: ACTIVO
 
@@ -12,21 +12,21 @@
     <data noupdate="0">
 
         <!-- ================================================================
-             COMPANY CONFIGURATION - CANNACHAIN S.A.S.
+             COMPANY CONFIGURATION - ECUATECH DEMO S.A.S.
              ================================================================ -->
 
         <!-- Update main company -->
         <function model="res.company" name="write">
             <value eval="[ref('base.main_company')]"/>
             <value eval="{
-                'name': 'CANNACHAIN S.A.S.',
-                'vat': '1793125212001',
-                'street': 'Av. República E7-197 y Almagro',
+                'name': 'ECUATECH DEMO S.A.S.',
+                'vat': '1792088887001',
+                'street': 'Av. de los Shyris N34-123',
                 'city': 'Quito',
                 'zip': '170135',
-                'phone': '+593 2 290 1234',
-                'email': 'info@cannachain.ec',
-                'website': 'https://cannachain.ec',
+                'phone': '+593 2 600 0000',
+                'email': 'info@ecuatech-demo.example',
+                'website': 'https://ecuatech-demo.example',
             }"/>
         </function>
 

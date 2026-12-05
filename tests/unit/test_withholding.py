@@ -1062,11 +1062,11 @@ class TestCodDoc07Transmission(TransactionCase):
         if not cls.company.vat:
             # Valid Ecuadorian RUC (modulo 11) in case the company partner
             # triggers the base VAT constraint.
-            cls.company.vat = "1793125212001"
+            cls.company.vat = "1792088887001"
         cls.partner_ruc = cls.env["res.partner"].create(
             {
                 "name": "Sujeto Retenido RUC",
-                "vat": "1713488185001",
+                "vat": "1710888882001",
                 "l10n_ec_identifier_type": "ruc",
             }
         )

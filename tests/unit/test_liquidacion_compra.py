@@ -42,10 +42,10 @@ except ImportError as _odoo_import_error:
     raise
 
 # Vats validated against l10n_ec_base's _validate_ec_document:
-CEDULA = "1713488185"  # natural person (cédula) -> NOT obligated
-RUC_NATURAL = "1713488185001"  # natural-person RUC (3rd digit 1) -> NOT obligated
-RUC_COMPANY = "1793125212001"  # private-company RUC (3rd digit 9) -> obligated
-COMPANY_RUC = "1793125212001"
+CEDULA = "1710888882"  # natural person (cédula) -> NOT obligated
+RUC_NATURAL = "1710888882001"  # natural-person RUC (3rd digit 1) -> NOT obligated
+RUC_COMPANY = "1792088887001"  # private-company RUC (3rd digit 9) -> obligated
+COMPANY_RUC = "1792088887001"
 
 
 @tagged("post_install", "-at_install", "l10n_ec")
@@ -321,7 +321,7 @@ class TestLiquidacionDeCompra(TransactionCase):
     # A real 49-digit access key (verified mod-11 check digit): estab "001" /
     # ptoEmi "001" / secuencial "000000001" live at positions 24:27 /
     # 27:30 / 30:39.
-    ORIGIN_ACCESS_KEY = "2101202501179312521200120010010000000011234567813"
+    ORIGIN_ACCESS_KEY = "2101202501179208888700120010010000000011234567813"
 
     def _customer_invoice(self, access_key=None):
         invoice = (

@@ -30,7 +30,7 @@ responsable, fecha de emisión y próxima revisión. Los controles se cruzan ent
 
 | Archivo | Código | Contenido principal |
 |---|---|---|
-| `docs/srs/SRS_VERTICAL_AGRO_TRACEABILITY.md` | SRS-VERT-AGRO-2026-001 (v1.1) | Vertical **agro multi-crop** (cualquier cultivo, D-05): tenant CANNACHAIN `1793125212001`, diseño seed-to-sale, módulo propio `l10n_ec_agro`, FR-AG-01..14, parámetros N-01 v1.1, plan MCP |
+| `docs/srs/SRS_VERTICAL_AGRO_TRACEABILITY.md` | SRS-VERT-AGRO-2026-001 (v1.1) | Vertical **agro multi-crop** (cualquier cultivo, D-05): tenant ECUATECH DEMO `1792088887001`, diseño seed-to-sale, módulo propio `l10n_ec_agro`, FR-AG-01..14, parámetros N-01 v1.1, plan MCP |
 | `docs/srs/RESEARCH_TRACEABILITY_FEATURE_CATALOG.md` | RES-VERT-2026-001 (v1.0) | Investigación: 29 módulos OpenTHC + catálogo trazabilidad agroalimentaria (Verdnt/FSMA-204) → mapa de 28 features → Odoo-core vs capa propia (D-06) |
 | `docs/srs/SRS_SOMATECH_ODOO_BRIDGE.md` | SRS-BRIDGE-2026-001 (v1.0) | Capa **SOMATECH-ODOO-BRIDGE** (D-08) + UI/UX de verticalización encima (D-09): arquitectura L0–L3, FR-BR-01..12, lecciones del demo FAME/YACHAQ, plan P1–P5 |
 

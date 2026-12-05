@@ -81,7 +81,7 @@ templates. Report table + REMAINING BLOCKERS at the end.
   no-objeto->"6", exento->"7", ICE, fallbacks, aggregates, tax_map),
   `test_liquidacion_compra.py` (detection, bill doc type 03/01, LC/factura/NC
   XML structure). Valid partner vats (sólo IDs aprobados D-04, CHG-2026-006):
-  cedula "1713488185", natural RUC "1713488185001", company RUC "1793125212001".
+  cedula "1710888882", natural RUC "1710888882001", company RUC "1792088887001".
 
 ## Verification evidence (all run this session)
 - `python3 -m py_compile` on every touched/new .py: OK.

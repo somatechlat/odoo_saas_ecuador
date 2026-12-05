@@ -106,7 +106,7 @@ class TestMultiQuotaScheduleLayout(_TestCaseBase):
         ana = self.loans[0]
         luis = self.loans[1]
         self.assertEqual(ana["identification"], "1710034065")
-        self.assertEqual(luis["identification"], "1712163649")
+        self.assertEqual(luis["identification"], "1712163656")
 
     def test_all_quotas_become_real_installments(self):
         ana = self.loans[0]

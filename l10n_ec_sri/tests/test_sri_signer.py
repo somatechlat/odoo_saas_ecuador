@@ -55,8 +55,8 @@ SAMPLE_XML = (
     '<factura id="comprobante" version="2.1.0">'
     "<infoTributaria>"
     "<ambiente>1</ambiente><tipoEmision>1</tipoEmision>"
-    "<razonSocial>DEMO SA</razonSocial><ruc>1793125212001</ruc>"
-    "<claveAcceso>2101202501179312521200120010010000000011234567813</claveAcceso>"
+    "<razonSocial>DEMO SA</razonSocial><ruc>1792088887001</ruc>"
+    "<claveAcceso>2101202501179208888700120010010000000011234567813</claveAcceso>"
     "<codDoc>01</codDoc><estab>001</estab><ptoEmi>001</ptoEmi>"
     "<secuencial>000000001</secuencial><dirMatriz>Av. Siempre Viva</dirMatriz>"
     "</infoTributaria>"

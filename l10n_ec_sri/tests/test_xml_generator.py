@@ -63,8 +63,8 @@ class TestAccessKey(_TestCaseBase):
 
     # base-48 literal -> expected full 49-digit key (check digit verified
     # with the independent oracle below).
-    BASE_FACTURA = "210120250117931252120012001001000000001123456781"
-    KEY_FACTURA = "2101202501179312521200120010010000000011234567813"
+    BASE_FACTURA = "210120250117920888870012001001000000001123456781"
+    KEY_FACTURA = "2101202501179208888700120010010000000011234567813"
 
     BASE_RETENCION = "150120260709925067180011002003000000042876543211"
     KEY_RETENCION = "1501202607099250671800110020030000000428765432112"
@@ -76,7 +76,7 @@ class TestAccessKey(_TestCaseBase):
         key = AccessKey.generate(
             invoice_date=date(2025, 1, 21),
             doc_type="01",
-            ruc="1793125212001",
+            ruc="1792088887001",
             environment="2",
             establishment="001",
             emission_point="001",
@@ -151,21 +151,21 @@ class TestSriCatalog(_TestCaseBase):
 
     # -- RUC / identificación -------------------------------------
     def test_10_normalize_ruc(self):
-        self.assertEqual(catalog.normalize_ruc("1793125212001"), "1793125212001")
-        self.assertEqual(catalog.normalize_ruc("179312521-2001"), "1793125212001")
+        self.assertEqual(catalog.normalize_ruc("1792088887001"), "1792088887001")
+        self.assertEqual(catalog.normalize_ruc("179312521-2001"), "1792088887001")
         with self.assertRaises(catalog.CatalogError):
-            catalog.normalize_ruc("1793125212")  # too short
+            catalog.normalize_ruc("1792088887")  # too short
         with self.assertRaises(catalog.CatalogError):
             catalog.normalize_ruc(None)
 
     def test_11_identifier_code(self):
-        self.assertEqual(catalog.identifier_code("1793125212001", "ruc"), "04")
+        self.assertEqual(catalog.identifier_code("1792088887001", "ruc"), "04")
         self.assertEqual(catalog.identifier_code("1712345678", "cedula"), "05")
         self.assertEqual(catalog.identifier_code("A01234567", "pasaporte"), "06")
         # Consumidor final (default CF RUC 9999999999999)
         self.assertEqual(catalog.identifier_code("9999999999999", "ruc"), "07")
         # Without explicit type: 13 digits -> RUC, 10 -> cédula, else exterior
-        self.assertEqual(catalog.identifier_code("1793125212001", None), "04")
+        self.assertEqual(catalog.identifier_code("1792088887001", None), "04")
         self.assertEqual(catalog.identifier_code("1712345678", None), "05")
         self.assertEqual(catalog.identifier_code("A01234567", None), "08")
 

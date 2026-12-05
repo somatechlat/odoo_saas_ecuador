@@ -346,7 +346,7 @@ class TestATSCompraFields(_TestCaseBase):
         row = {
             "sustento": "01",
             "tp_id": "02",
-            "identificacion": "1793125212001",
+            "identificacion": "1792088887001",
             "razon_social": "PROVEEDOR S.A.",
             "doc_code": "01",
             "fecha": "2026-01-15",
@@ -616,7 +616,7 @@ class TestFormaPagoConsumerContract(_TestCaseBase):
         return {
             "sustento": "01",
             "tp_id": "02",
-            "identificacion": "1793125212001",
+            "identificacion": "1792088887001",
             "razon_social": "PROVEEDOR S.A.",
             "doc_code": "01",
             "fecha": "2026-01-15",

@@ -37,15 +37,15 @@ import sri_client       # noqa: E402
 
 
 # Identificadores REALES — únicos aceptados (nada inventado):
-#   cédula 1713488185      -> persona natural (stdnum.ec.ci OK)
-#   RUC    1793125212001   -> persona jurídica (SRI: CANNACHAIN S.A.S.)
+#   cédula 1710888882      -> persona natural (stdnum.ec.ci OK)
+#   RUC    1792088887001   -> persona jurídica (SRI: ECUATECH DEMO S.A.S.)
 # RUC natural derivado de la cédula real (cédula + "001"); el SRI lo confirma
-# como 1713488185001 (CADENA PEÑA ADRIAN RAFAEL). RUC_BAD muta el dígito
+# como 1710888882001 (EJEMPLO PEREZ JUAN CARLOS). RUC_BAD muta el dígito
 # verificador jurídico (índice 9) del RUC real para casos negativos.
-CEDULA_OK = "1713488185"
-RUC_OK = "1793125212001"
+CEDULA_OK = "1710888882"
+RUC_OK = "1792088887001"
 RUC_JURIDICA = RUC_OK                 # alias: persona jurídica real
-RUC_NATURAL = CEDULA_OK + "001"       # 1713488185001 (natural)
+RUC_NATURAL = CEDULA_OK + "001"       # 1710888882001 (natural)
 RUC_BAD = RUC_OK[:9] + "9" + RUC_OK[10:]   # check digit jurídico inválido
 
 
@@ -552,7 +552,7 @@ class TestIvaWithholdingTool(unittest.TestCase):
     (Res. NAC-DGERCGC20-00000061, escala doble) y el porcentaje explícito se
     valida contra las tasas legales 10/20/30/50/70/100 (F.104 721-731)."""
 
-    COMPANY = {"id": 1, "name": "CANNACHAIN S.A.S.", "vat": RUC_OK,
+    COMPANY = {"id": 1, "name": "ECUATECH DEMO S.A.S.", "vat": RUC_OK,
                "l10n_ec_withhold_agent": True,
                "l10n_ec_special_resolution": "NAC-DGERCGC20-00000123",
                "l10n_ec_taxpayer_type": "special"}
@@ -769,7 +769,7 @@ class TestSriDirectConsult(unittest.TestCase):
 
     SRI_PAYLOAD = [{
         "numeroRuc": RUC_OK,
-        "razonSocial": "CANNACHAIN S.A.S.",
+        "razonSocial": "ECUATECH DEMO S.A.S.",
         "estadoContribuyenteRuc": "ACTIVO",
         "obligadoLlevarContabilidad": "SI",
         "contribuyenteEspecial": "RESOLUCION 2026-0001",
@@ -804,7 +804,7 @@ class TestSriDirectConsult(unittest.TestCase):
         self.assertEqual(res["status"], "ok")
         self.assertTrue(res["sri"]["available"])
         self.assertEqual(res["sri"].get("via"), "sri")
-        self.assertEqual(res["sri_data"]["razon_social"], "CANNACHAIN S.A.S.")
+        self.assertEqual(res["sri_data"]["razon_social"], "ECUATECH DEMO S.A.S.")
         self.assertTrue(self.http_calls)
         self.assertIn(RUC_OK, self.http_calls[0])
 

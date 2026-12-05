@@ -565,8 +565,8 @@ const BridgeApp = {
     const input = document.getElementById("chat-text");
     const quick = document.getElementById("chat-quick");
     quick.innerHTML = [
-      "validar RUC 1793125212001",
-      "validar cédula 1713488185",
+      "validar RUC 1792088887001",
+      "validar cédula 1710888882",
       "stock lote CAF-SMOKE-01",
       "¿qué puedo hacer?",
     ].map(q => `<button class="btn ghost" type="button"

@@ -34,7 +34,7 @@ class TestConsumidorFinal(TransactionCase):
             {
                 "country_id": cls.ecuador.id,
                 "account_fiscal_country_id": cls.ecuador.id,
-                "vat": "1793125212001",
+                "vat": "1792088887001",
                 # dirMatriz is mandatory in every SRI schema.
                 "street": "Av. Siempre Viva 742",
             }

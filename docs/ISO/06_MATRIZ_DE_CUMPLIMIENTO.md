@@ -120,7 +120,7 @@ vertical (SRI + trazabilidad) ya están cubiertas en §3.1–3.3. Referencia: `S
 
 | ID | Obligación | Implementación actual | Control | Estado | Brecha / próxima acción |
 |---|---|---|---|---|---|
-| CM-40 | Registro sanitario de productos agroalimentarios procesados (ARCSA) — instancia del overlay: línea CBD del tenant CANNACHAIN [VERIFY: norma aplicable] | — (parámetro diseñado: `v.registro_sanitario` + guardrail, N-01 v1.1) | FR-AG-14 | **Pendiente** | Operator aporta la norma/certificado; guardrail a implementar en P2 |
+| CM-40 | Registro sanitario de productos agroalimentarios procesados (ARCSA) — instancia del overlay: línea CBD del tenant ECUATECH DEMO [VERIFY: norma aplicable] | — (parámetro diseñado: `v.registro_sanitario` + guardrail, N-01 v1.1) | FR-AG-14 | **Pendiente** | Operator aporta la norma/certificado; guardrail a implementar en P2 |
 | CM-41 | Permisos/certificación de cultivo de especies reguladas (AGROCALIDAD/MSP) — instancia: cáñamo/CBD [VERIFY: ley + RO + vigencia] | — | CHG-09/CHG-10 | **Pendiente** | Sin cita oficial no se afirma nada; ruta regulatoria al recibirla |
 | CM-42 | ICE — Impuesto a los Consumos Especiales aplicable a productos del vertical (catálogo de categorías) [VERIFY: disparadores por producto] | Parcial: catálogo `l10n_ec_ice/data/l10n_ec.ice.category.csv` | CHG-09/CHG-10 | **Parcial** | Definir qué productos del vertical disparan ICE (tenant-overlay) |
 

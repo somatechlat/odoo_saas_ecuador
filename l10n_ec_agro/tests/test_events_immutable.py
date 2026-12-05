@@ -32,7 +32,7 @@ class TestAgroEventsImmutable(common.TransactionCase):
                 "lot_id": cls.lot.id,
                 "stage": "harvest",
                 "qty": 250.0,
-                "comprobante": "2201202601179312521200120010010000000011",
+                "comprobante": "2201202601179208888700120010010000000011",
             }
         )
 

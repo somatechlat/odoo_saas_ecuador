@@ -32,7 +32,7 @@ class TestSriServiceAuthorizationNumber(common.TransactionCase):
             estado="AUTORIZADO",
             fechaAutorizacion="2026-12-04 21:59:10-05:00",
             comprobante="<factura/>",
-            numeroAutorizacion="0412202601171348818500110010010000000038470116219",
+            numeroAutorizacion="0412202601171088888200110010010000000038470116219",
             mensajes=None,
         )
         response = types.SimpleNamespace(
@@ -44,7 +44,7 @@ class TestSriServiceAuthorizationNumber(common.TransactionCase):
         self.assertEqual(result["status"], "AUTORIZADO")
         self.assertEqual(
             result["authorization_number"],
-            "0412202601171348818500110010010000000038470116219",
+            "0412202601171088888200110010010000000038470116219",
         )
         self.assertEqual(result["date"], "2026-12-04 21:59:10-05:00")
         self.assertEqual(result["xml"], "<factura/>")

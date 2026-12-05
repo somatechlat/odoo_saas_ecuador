@@ -107,7 +107,7 @@ reglas enseñadas por el operador (D-02/D-03, SRS-VERT-AGRO §7).
 | FR-LE-50.2 | **RUC**: 13 dígitos con despacho por 3er dígito — `0–5` natural (valida como cédula + establecimiento ≠ `000`), `6` público (mod-11 primeros 9, pesos 3,2,7,6,5,4,3,2,1 con fallback natural), `9` jurídica (mod-11 primeros 10, pesos 4,3,2,7,6,5,4,3,2,1), `7/8` inválidos | `rules.ruc_check_digit_ok` |
 | FR-LE-50.3 | **Equivalencia stdnum**: el puerto produce idéntico resultado a `stdnum` — verificación cruzada **20,195 casos → 0 diferencias** (contenedor, stdnum 1.19, 2026-10-16: IDs reales, mutaciones dígito a dígito, rejillas de provincia/3er dígito/establecimiento, 20,000 fuzz) | evidencia de corrida; test permanente `TestStdnumEquivalence` **pendiente** (hueco ISO-EC-11 §5) |
 | FR-LE-50.4 | **RUC natural = cédula + `001`** (D-02, siempre); **comprar con cédula permitido, vender/emitir exige RUC ACTIVO** (D-03): `sri.status=INACTIVO` bloquea el wizard | guardrails N-01 §Guardrails |
-| FR-LE-50.5 | Solo IDs de prueba del operador son válidos en tests/docs: `1713488185` (cédula) y `1793125212001` (RUC) — D-04; cualquier otro RUC es un bug | suite MCP 54/54 (IDs reales) |
+| FR-LE-50.5 | Solo IDs de prueba del operador son válidos en tests/docs: `1710888882` (cédula) y `1792088887001` (RUC) — D-04; cualquier otro RUC es un bug | suite MCP 54/54 (IDs reales) |
 
 ## 4. Requisitos No Funcionales (NFR-NN)
 

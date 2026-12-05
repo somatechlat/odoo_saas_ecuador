@@ -149,7 +149,7 @@ service gets a hard memory budget carved from the cap (P2 sizing task).
 | seed script (15 products, 9 users, BOM) | `agro` template + wizard ingest (N-01 §⑧) |
 | 16-scenario acceptance list | our §8 |
 
-## 8. Acceptance scenarios (adapted, CANNACHAIN tenant)
+## 8. Acceptance scenarios (adapted, ECUATECH DEMO tenant)
 
 1. Login as `gerente` → agro dashboard KPIs in <2 s.
 2. Drill-down: KPI → lot list → lot detail with genealogy links.

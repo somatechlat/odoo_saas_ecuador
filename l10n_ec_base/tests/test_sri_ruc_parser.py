@@ -16,8 +16,8 @@ Antes de este cambio el parser leía las llaves viejas => estado siempre "",
 obligado_contabilidad siempre False y fechas siempre vacías, lo que rompía
 el guard WIZ-07 (estado ACTIVO) en validar_y_cargar_ruc.
 
-IDs de prueba exclusivos (D-04): 1793125212001 (CANNACHAIN S.A.S.) y
-1713488185001 (RUC natural de la cédula aprobada 1713488185).
+IDs de prueba exclusivos (D-04): 1792088887001 (ECUATECH DEMO S.A.S.) y
+1710888882001 (RUC natural de la cédula aprobada 1710888882).
 """
 from unittest import mock
 
@@ -25,9 +25,9 @@ from odoo.tests import common, tagged
 
 # Payload RAW real, 16 claves exactas, capturado en vivo 2026-10-16
 # (misma captura documentada en SRS_WIZARD_COMPANY_EC.md §2.4).
-RAW_CANNACHAIN = {
-    "numeroRuc": "1793125212001",
-    "razonSocial": "CANNACHAIN S.A.S. ",
+RAW_ECUATECH DEMO = {
+    "numeroRuc": "1792088887001",
+    "razonSocial": "ECUATECH DEMO S.A.S. ",
     "estadoContribuyenteRuc": "ACTIVO",
     "actividadEconomicaPrincipal": "CULTIVO DE LINO Y CÁÑAMO.",
     "tipoContribuyente": "SOCIEDAD",
@@ -53,8 +53,8 @@ RAW_CANNACHAIN = {
 
 # Esquema VIEJO del SRI (por si revierte): llaves planas y otros nombres.
 RAW_LEGACY = {
-    "numeroRuc": "1713488185001",
-    "razonSocial": "CADENA PEÑA ADRIAN RAFAEL",
+    "numeroRuc": "1710888882001",
+    "razonSocial": "EJEMPLO PEREZ JUAN CARLOS",
     "estadoContribuyente": "ACTIVO",
     "tipoContribuyente": "PERSONA NATURAL",
     "obligadoContabilidad": "NO",
@@ -75,10 +75,10 @@ class TestSriRucParser(common.TransactionCase):
 
     # ------------------------------------------------------------------ esquema real
     def test_real_schema_core(self):
-        data = self._parse(RAW_CANNACHAIN)
-        self.assertEqual(data["ruc"], "1793125212001")
+        data = self._parse(RAW_ECUATECH DEMO)
+        self.assertEqual(data["ruc"], "1792088887001")
         # trim: razonSocial viene con espacio final
-        self.assertEqual(data["razon_social"], "CANNACHAIN S.A.S.")
+        self.assertEqual(data["razon_social"], "ECUATECH DEMO S.A.S.")
         self.assertEqual(data["estado"], "ACTIVO")          # llave nueva
         self.assertEqual(data["tipo_contribuyente"], "SOCIEDAD")
         self.assertEqual(data["regimen"], "GENERAL")
@@ -87,7 +87,7 @@ class TestSriRucParser(common.TransactionCase):
                          "CULTIVO DE LINO Y CÁÑAMO.")
 
     def test_real_schema_nested_dates(self):
-        data = self._parse(RAW_CANNACHAIN)
+        data = self._parse(RAW_ECUATECH DEMO)
         self.assertEqual(data["fecha_inicio_actividades"],
                          "2021-02-26 00:00:00.0")           # anidado
         self.assertEqual(data["fecha_actualizacion"],
@@ -96,7 +96,7 @@ class TestSriRucParser(common.TransactionCase):
         self.assertEqual(data["fecha_reinicio_actividades"], "")
 
     def test_real_schema_flags_and_reps(self):
-        data = self._parse(RAW_CANNACHAIN)
+        data = self._parse(RAW_ECUATECH DEMO)
         self.assertEqual(data["contribuyente_especial"], "NO")
         self.assertEqual(data["agente_retencion"], "NO")
         self.assertEqual(data["contribuyente_fantasma"], "NO")
@@ -110,7 +110,7 @@ class TestSriRucParser(common.TransactionCase):
 
     def test_real_schema_missing_fields_default_empty(self):
         # El consolidado NO devuelve dirección/teléfono/CIIU: contrato estable
-        data = self._parse(RAW_CANNACHAIN)
+        data = self._parse(RAW_ECUATECH DEMO)
         for key in ("nombre_comercial", "direccion", "calle", "telefono",
                     "email", "provincia", "canton", "codigo_actividad",
                     "estado_establecimiento", "clase_contribuyente"):
@@ -136,20 +136,20 @@ class TestSriRucParser(common.TransactionCase):
         with mock.patch.object(
             type(service), "consultar_ruc", autospec=True,
             return_value={"success": True,
-                          "data": self._parse(RAW_CANNACHAIN)},
+                          "data": self._parse(RAW_ECUATECH DEMO)},
         ):
-            result = service.validar_y_cargar_ruc("1793125212001")
+            result = service.validar_y_cargar_ruc("1792088887001")
         self.assertTrue(result.get("success"))
         self.assertNotIn("warning", result)
 
     def test_validar_y_cargar_ruc_gate_no_activo(self):
-        raw = dict(RAW_CANNACHAIN, estadoContribuyenteRuc="SUSPENDIDO")
+        raw = dict(RAW_ECUATECH DEMO, estadoContribuyenteRuc="SUSPENDIDO")
         service = self.env["l10n_ec.sri.ruc.service"]
         with mock.patch.object(
             type(service), "consultar_ruc", autospec=True,
             return_value={"success": True, "data": self._parse(raw)},
         ):
-            result = service.validar_y_cargar_ruc("1793125212001")
+            result = service.validar_y_cargar_ruc("1792088887001")
         self.assertFalse(result.get("success"))
         self.assertTrue(result.get("warning"))
         self.assertIn("SUSPENDIDO", result.get("error", ""))

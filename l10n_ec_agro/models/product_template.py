@@ -5,7 +5,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 """Extensión de producto para la vertical AGRO.
 
-FR-AG-14: productos **regulados** (p.ej. línea CBD de CANNACHAIN, ARCSA) —
+FR-AG-14: productos **regulados** (p.ej. línea CBD de ECUATECH DEMO, ARCSA) —
 agnóstico de cultivo (D-05): el flag es genérico; qué producto es regulado lo
 decide el tenant en su wizard/import, nunca el código.
 """

@@ -28,7 +28,7 @@ _FIXTURE = os.path.join(
 
 # Valid test identifications (mod-10 verified) — match the CSV fixture.
 CEDULA_ANA = "1710034065"
-CEDULA_LUIS = "1712163649"
+CEDULA_EMPLEADO = "1712163656"
 
 
 @tagged("post_install", "-at_install", "l10n_ec_loans")
@@ -43,7 +43,7 @@ class TestLoanRatesAndCaps(TransactionCase):
             {"name": "Ana Test", "identification_id": CEDULA_ANA}
         )
         cls.EmployeeLuis = cls.Employee.create(
-            {"name": "Luis Test", "identification_id": CEDULA_LUIS}
+            {"name": "Luis Test", "identification_id": CEDULA_EMPLEADO}
         )
         for employee, wage in ((cls.EmployeeAna, 1000.0), (cls.EmployeeLuis, 3000.0)):
             cls.env["hr.contract"].create(
@@ -250,7 +250,7 @@ class TestLoanImportWizard(TransactionCase):
             {"name": "Ana Test", "identification_id": CEDULA_ANA}
         )
         cls.employee_luis = cls.Employee.create(
-            {"name": "Luis Test", "identification_id": CEDULA_LUIS}
+            {"name": "Luis Test", "identification_id": CEDULA_EMPLEADO}
         )
         for employee in (cls.employee_ana, cls.employee_luis):
             cls.env["hr.contract"].create(

@@ -21,8 +21,8 @@
 
 ```csv
 cedula,nombres,apellidos,fecha_nacimiento,fecha_ingreso,cargo,salario,tipo_contrato,region,email,telefono
-1713488185,Juan Carlos,Pérez López,1985-03-15,2024-01-15,Vendedor,500.00,indefinido,sierra,juan@empresa.com,0991234567
-1713488185,María José,García Suárez,1990-07-22,2024-02-01,Cajera,482.00,indefinido,costa,maria@empresa.com,0987654321
+1710888882,Juan Carlos,Pérez López,1985-03-15,2024-01-15,Vendedor,500.00,indefinido,sierra,juan@empresa.com,0991234567
+1710888882,María José,García Suárez,1990-07-22,2024-02-01,Cajera,482.00,indefinido,costa,maria@empresa.com,0987654321
 ```
 
 **Validations:**
@@ -44,8 +44,8 @@ PROD002,Servicio Corte,Servicios,5.00,0,15,servicio,unidad,
 
 ```csv
 tipo,ruc_cedula,razon_social,nombre_comercial,email,telefono,direccion,tipo_contribuyente,es_cliente,es_proveedor
-juridica,1793125212001,CANNACHAIN S.A.S.,CANNACHAIN,contacto@ejemplo.com,022345678,Av. Principal 123,general,1,0
-natural,1713488185,CADENA PEÑA ADRIAN RAFAEL,,correo@ejemplo.com,0991234567,Calle 1 N1-23,natural,1,1
+juridica,1792088887001,ECUATECH DEMO S.A.S.,ECUATECH DEMO,contacto@ejemplo.com,022345678,Av. Principal 123,general,1,0
+natural,1710888882,EJEMPLO PEREZ JUAN CARLOS,,correo@ejemplo.com,0991234567,Calle 1 N1-23,natural,1,1
 ```
 
 ---

@@ -16,8 +16,8 @@
 
 | Campo | Valor |
 |---|---|
-| Subject CN | CADENA PENA ADRIAN RAFAEL |
-| RUC (extensión de la CA) | 1713488185001 |
+| Subject CN | EJEMPLO PEREZ JUAN CARLOS |
+| RUC (extensión de la CA) | 1710888882001 |
 | Emisor (CA) | AUTORIDAD DE CERTIFICACION SUBCA-1EF CORPNEWBEST (CORPNEWBEST CIA. LTDA., EC) |
 | Vigencia | 2026-09-02 → 2027-09-02 |
 | Llave | RSA 2048 (`digitalSignature`, `nonRepudiation`, `keyEncipherment`) |
@@ -25,7 +25,7 @@
 
 ## 2. Loop ejecutado (pipeline REAL del producto, sin atajos)
 
-1. Compañía emisora: RUC 1713488185001, ambiente `test`, estab/pto `001/001`.
+1. Compañía emisora: RUC 1710888882001, ambiente `test`, estab/pto `001/001`.
 2. Plan contable NEC: `account.chart.template.try_loading("ec", company)`
    (mismo camino del asistente de configuración).
 3. Certificado cargado en `l10n_ec.certificate` + `action_validate()`.
@@ -44,8 +44,8 @@
 |---|---|
 | Recepción | `RECIBIDA` |
 | Autorización | **`AUTORIZADO`** |
-| Número de autorización | `0412202601171348818500110010010000000038470116219` |
-| Clave de acceso | `0412202601171348818500110010010000000038470116219` |
+| Número de autorización | `0412202601171088888200110010010000000038470116219` |
+| Clave de acceso | `0412202601171088888200110010010000000038470116219` |
 | Fecha de autorización | 2026-12-04 21:59:10-05:00 |
 | Ambiente | PRUEBAS |
 | Comprobante | FAC 00000003 · codDoc 01 · estab 001 · ptoEmi 001 · secuencial 000000003 |

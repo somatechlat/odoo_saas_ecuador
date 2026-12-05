@@ -215,13 +215,13 @@ class TestSriTaxAggregates(TransactionCase):
         cls.company.write(
             {
                 "country_id": cls.env.ref("base.ec").id,
-                "vat": "1793125212001",
+                "vat": "1792088887001",
             }
         )
         cls.partner = cls.env["res.partner"].create(
             {
                 "name": "Cliente Aggregates",
-                "vat": "1713488185",
+                "vat": "1710888882",
                 "country_id": cls.env.ref("base.ec").id,
                 "l10n_ec_identifier_type": "cedula",
             }

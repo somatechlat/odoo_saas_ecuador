@@ -56,7 +56,7 @@ class FakeOdoo:
         lot_fields = ("id", "name", "l10n_ec_lab_state")
         self.dbs = {
             "odooec": {
-                "res.company": [{"name": "CANNACHAIN S.A.S.", "vat": "1793125212001"}],
+                "res.company": [{"name": "ECUATECH DEMO S.A.S.", "vat": "1792088887001"}],
                 "stock.lot": [
                     {"id": 1, "name": "LOTE-1", "l10n_ec_lab_state": "none",
                      "product_id": "Cafe", "l10n_ec_variety": "Typica",
@@ -542,15 +542,15 @@ class TestHttpLayer(unittest.TestCase):
 
     def test_chat_validates_ruc(self):
         status, out = self._req("/api/chat", token=self._login(), body={
-            "message": "validar RUC 1793125212001"})
+            "message": "validar RUC 1792088887001"})
         self.assertEqual(status, 200, out)
         self.assertIn("VÁLIDO", out["reply"])
-        self.assertIn("1793125212001", out["reply"])
+        self.assertIn("1792088887001", out["reply"])
         self.assertIn("validate_vat", out["attribution"])
 
     def test_chat_validates_cedula_bare_number(self):
         status, out = self._req("/api/chat", token=self._login(), body={
-            "message": "1713488185"})
+            "message": "1710888882"})
         self.assertEqual(status, 200, out)
         self.assertIn("CEDULA", out["reply"])
         self.assertIn("VÁLIDO", out["reply"])
@@ -882,7 +882,7 @@ class TestChatTools(unittest.TestCase):
         self.assertIn("LOTE-1", out["reply"])
 
     def test_id_validation_still_works(self):
-        out = self.core.chat(self.token, "validar RUC 1793125212001")
+        out = self.core.chat(self.token, "validar RUC 1792088887001")
         self.assertEqual(out["engine"], "rules")
         self.assertIn("VÁLIDO", out["reply"])
 

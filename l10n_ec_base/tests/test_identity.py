@@ -4,9 +4,9 @@ Identidad ecuatoriana (CHG-2026-004): _validate_ec_document de res.partner
 debe ser equivalente a stdnum (stdnum.ec.ci / stdnum.ec.ruc).
 
 IDs de prueba EXCLUSIVOS (D-04) — únicos que pueden existir como partner:
-  cédula      1713488185           (persona natural)
-  RUC natural 1713488185001        (= cédula + "001", SRI: CADENA PEÑA ADRIAN RAFAEL)
-  RUC jurídico 1793125212001       (SRI: CANNACHAIN S.A.S.)
+  cédula      1710888882           (persona natural)
+  RUC natural 1710888882001        (= cédula + "001", SRI: EJEMPLO PEREZ JUAN CARLOS)
+  RUC jurídico 1792088887001       (SRI: ECUATECH DEMO S.A.S.)
 
 Los números "mutados" que aparecen aquí son SINTÉTICOS: existen solo para
 medir la equivalencia del dígito verificador contra stdnum, nunca se usan
@@ -23,9 +23,9 @@ try:  # stdnum vive dentro del contenedor Odoo (dependencia oficial de Odoo)
 except ImportError:  # pragma: no cover
     _std_ci = _std_ruc = None
 
-CEDULA_OK = "1713488185"
-RUC_NATURAL_OK = "1713488185001"      # cédula + 001
-RUC_JURIDICA_OK = "1793125212001"     # CANNACHAIN S.A.S. (3er dígito 9)
+CEDULA_OK = "1710888882"
+RUC_NATURAL_OK = "1710888882001"      # cédula + 001
+RUC_JURIDICA_OK = "1792088887001"     # ECUATECH DEMO S.A.S. (3er dígito 9)
 
 
 def _stdnum_ok(number):
@@ -58,7 +58,7 @@ class TestEcIdentity(common.TransactionCase):
         self.assertTrue(partner)
 
     def test_valid_ruc_juridica(self):
-        """RUC jurídico real (3er dígito 9): CANNACHAIN S.A.S."""
+        """RUC jurídico real (3er dígito 9): ECUATECH DEMO S.A.S."""
         partner = self.env["res.partner"].create(
             {
                 "name": "Valid RUC Juridica",

@@ -51,14 +51,14 @@ User-Agent: Odoo/18.0 SomatechEC/1.0
 
 **Request:**
 ```
-GET /obtenerPorNumerosRuc?ruc=1793125212001
+GET /obtenerPorNumerosRuc?ruc=1792088887001
 ```
 
 **Response (200 OK) — payload real 2026-10-16 (16 claves exactas):**
 ```json
 [{
-  "numeroRuc": "1793125212001",
-  "razonSocial": "CANNACHAIN S.A.S. ",
+  "numeroRuc": "1792088887001",
+  "razonSocial": "ECUATECH DEMO S.A.S. ",
   "estadoContribuyenteRuc": "ACTIVO",
   "actividadEconomicaPrincipal": "CULTIVO DE LINO Y CÁÑAMO.",
   "tipoContribuyente": "SOCIEDAD",
@@ -84,7 +84,7 @@ GET /obtenerPorNumerosRuc?ruc=1793125212001
 
 Notas de ingestión:
 * `razonSocial` trae **espacio final** → `trim`.
-* **Persona natural** (`ruc=1713488185001`): `tipoContribuyente=PERSONA NATURAL`,
+* **Persona natural** (`ruc=1710888882001`): `tipoContribuyente=PERSONA NATURAL`,
   `obligadoLlevarContabilidad=NO`, `representantesLegales=null` — mismas 16 claves.
 * **NO devuelve** (pese a documentación anterior): `nombreComercial`, dirección/provincia/cantón,
   `telefono1`, `correo`, `codigoActividadEconomica` (CIIU), `regimenRimpe`, fecha de inicio

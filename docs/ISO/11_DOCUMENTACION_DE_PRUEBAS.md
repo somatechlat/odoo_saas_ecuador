@@ -37,7 +37,7 @@ requieren ORM). La trazabilidad a requisitos está en ISO-EC-10 §5.
 |---|---|---|
 | TestWithholdingMath | IR defaults/overrides, **IVA full→SRI (sin split IESS)**, **buckets IVA dual-scale** | OK |
 | TestPayrollMath | Impuesto progresivo, liquidación, décimos, IESS | OK |
-| TestValidation | RUC/cédula dígito verificador (despacho stdnum), perfil contribuyente, **IDs reales exclusivos** (`1713488185`, `1793125212001`) | OK |
+| TestValidation | RUC/cédula dígito verificador (despacho stdnum), perfil contribuyente, **IDs reales exclusivos** (`1710888882`, `1792088887001`) | OK |
 | TestAccessKey | Clave acceso 49 dígitos, validación, ambiente | OK |
 | TestSRIRules | Transmisión mismo-día, anulación día-7, CF no anulable | OK |
 | TestBusinessDays | Días hábiles, feriados Ecuador, plazo 5 días | OK |
@@ -68,9 +68,9 @@ requieren ORM). La trazabilidad a requisitos está en ISO-EC-10 §5.
 > **Smoke live (2026-10-16, CHG-2026-010):** `bridge_http.py` contra `odooec` real por JSON-RPC:
 > login admin → `role=admin, entities=[lotes,ciclos,analisis]` · `kpis` lotes `{"total":1,"por_estado_lab":{"passed":1},"bloqueados":0}` ·
 > `list` con whitelist real · **`detail/lotes/45` con sub-drill `analisis`** · filtro `lab_state=failed` → 0 · 401 sin token · 404 entidad desconocida ·
-> sin `needs_data` (CANNACHAIN `1793125212001` presente). Suite conjunta: **54 + 42 = 96 OK** (host).
+> sin `needs_data` (ECUATECH DEMO `1792088887001` presente). Suite conjunta: **54 + 42 = 96 OK** (host).
 >
-> **Smoke live P2 (2026-10-16, CHG-2026-012):** `GET /` sirve el login (`SOMATECH · Ingreso`, tokens D-10 `--brand: #ff4d00`), `GET /../../etc/passwd` ⇒ **404** (whitelist anti-traversal), chat live con token real: «validar RUC 1793125212001» ⇒ `VÁLIDO (mod-11/mod-10)` con pie `via validate_vat · bridge → rules`, ayuda sin ID. **Sizing D-06: proceso bridge completo = 22.3 MB RSS** (vs +150-400 MB de un servicio propio Option B) ⇒ gate P2 a favor de Option A.
+> **Smoke live P2 (2026-10-16, CHG-2026-012):** `GET /` sirve el login (`SOMATECH · Ingreso`, tokens D-10 `--brand: #ff4d00`), `GET /../../etc/passwd` ⇒ **404** (whitelist anti-traversal), chat live con token real: «validar RUC 1792088887001» ⇒ `VÁLIDO (mod-11/mod-10)` con pie `via validate_vat · bridge → rules`, ayuda sin ID. **Sizing D-06: proceso bridge completo = 22.3 MB RSS** (vs +150-400 MB de un servicio propio Option B) ⇒ gate P2 a favor de Option A.
 
 ### 3.2 Módulos Odoo (tests/unit + l10n_ec*/tests)
 
@@ -172,7 +172,7 @@ docker compose exec -T odoo /opt/odoo/odoo-bin -d odooec --db_host=db --db_port=
 # (c) Pureza de IDs fiscales (CHG-2026-006) — espera: RESIDUAL = 0
 python3 - <<'PY'
 import re, pathlib
-A = {"1713488185","1713488185001","1793125212001","9999999999999","1716341274"}
+A = {"1710888882","1710888882001","1792088887001","9999999999999","1716341274"}
 L = {"0123456789","1234567890","123456789","9876543210","0000000000000","1234567890123","1111111111111"}
 J = {"0000000000","9999999999","4294967296","3221225472","7890123456789","0991234567","0987654321"}
 pat = re.compile(r"(?<!\d)(\d{13}|\d{10})(?!\d)"); n = 0

@@ -633,7 +633,7 @@ class BridgeCore:
 
         # sin tool aplicable: nunca inventar
         return {"reply": "Puedo validar RUC/cédula o leer stock real de un "
-                         "lote. Ej: «validar RUC 1793125212001» o «stock lote "
+                         "lote. Ej: «validar RUC 1792088887001» o «stock lote "
                          "CAF-SMOKE-01».",
                 "engine": "rules", "attribution": "sin tool aplicable",
                 "context": context}

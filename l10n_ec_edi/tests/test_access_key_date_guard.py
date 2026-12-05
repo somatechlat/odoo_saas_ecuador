@@ -35,7 +35,7 @@ class TestAccessKeyDateGuard(common.TransactionCase):
         cls.company.write(
             {
                 "country_id": cls.env.ref("base.ec").id,
-                "vat": "1793125212001",
+                "vat": "1792088887001",
                 "l10n_ec_establishment": "001",
                 "l10n_ec_emission_point": "001",
             }

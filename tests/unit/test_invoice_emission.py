@@ -40,7 +40,7 @@ class TestInvoiceEmission(TransactionCase):
                 "country_id": cls.ecuador.id,
                 # account.tax.country_id derives from the FISCAL country.
                 "account_fiscal_country_id": cls.ecuador.id,
-                "vat": "1793125212001",
+                "vat": "1792088887001",
                 # dirMatriz is mandatory in every SRI schema.
                 "street": "Av. Siempre Viva 742",
             }
@@ -125,7 +125,7 @@ class TestInvoiceEmission(TransactionCase):
         cls.partner = cls.env["res.partner"].create(
             {
                 "name": "Cliente Prueba Ecuador",
-                "vat": "1713488185001",
+                "vat": "1710888882001",
                 "country_id": cls.ecuador.id,
                 "l10n_ec_identifier_type": "ruc",
                 "property_account_receivable_id": cls.account_receivable.id,

@@ -20,6 +20,7 @@ Regulatory references:
 """
 import datetime
 import re
+import secrets
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -315,7 +316,8 @@ def generate_access_key(invoice_date, doc_type, ruc, environment,
     estab = str(establishment).zfill(3)
     pto = str(emission_point).zfill(3)
     seq = str(sequential).zfill(9)
-    num = (str(numeric_code).zfill(8) if numeric_code else "99999999")
+    num = (str(numeric_code).zfill(8) if numeric_code
+           else "%08d" % (secrets.randbelow(99999999) + 1))
     emission_type = "1"
     base = f"{date_str}{doc_type}{ruc}{env}{estab}{pto}{seq}{num}{emission_type}"
     check = compute_check_digit_48(base)

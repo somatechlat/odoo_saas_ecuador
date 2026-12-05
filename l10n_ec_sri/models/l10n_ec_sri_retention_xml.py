@@ -11,6 +11,7 @@ NO fabricated data anywhere: every value that cannot be produced (missing
 retention code, unresolvable source document number, ...) raises a
 blocking UserError.
 """
+import secrets
 import random
 
 from odoo import models, _
@@ -73,7 +74,7 @@ class L10nEcSriRetentionXml(models.AbstractModel):
             establishment=estab,
             emission_point=pto,
             sequential=sequential,
-            numeric_code="%08d" % random.randint(1, 99999999),
+            numeric_code="%08d" % secrets.randbelow(99999999) + 1,
         )
         if len(key) != 49 or not key.isdigit():
             raise UserError(

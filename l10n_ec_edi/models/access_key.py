@@ -4,6 +4,7 @@ SRI Access Key Generator (Shared Utility)
 This file is designed to be imported as a python module, NOT as an Odoo Model.
 Usage: from odoo.addons.l10n_ec_edi.models.access_key import AccessKey
 """
+import secrets
 import random
 from datetime import datetime
 
@@ -69,7 +70,7 @@ class AccessKey:
         seq = str(sequential).zfill(9)  # 9
 
         if not numeric_code:
-            numeric_code = str(random.randint(10000000, 99999999))
+            numeric_code = str(secrets.randbelow(90000000) + 10000000)
         else:
             numeric_code = str(numeric_code).zfill(8)  # 8
 

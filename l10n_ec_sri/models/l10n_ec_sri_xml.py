@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import secrets
 from odoo import models, api
 from odoo.exceptions import ValidationError
 import random
@@ -84,7 +85,7 @@ class L10nEcSriXml(models.AbstractModel):
         sequential = company._l10n_ec_sri_next_sequential(entity, emission, doc_type)
 
         # Random 8 digits
-        code_numeric = f"{random.randint(1, 99999999):08d}"
+        code_numeric = f"{secrets.randbelow(99999999) + 1:08d}"
         emission_type = "1"  # Normal
 
         # 2. Construction (Pre-Verifier)

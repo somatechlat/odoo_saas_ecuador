@@ -236,8 +236,15 @@ class TestForm104(unittest.TestCase):
         # 1000 (inv1) - 300 (NC) = 700  -> 411
         self.assertAlmostEqual(self._line("411")["amount"], 700.0, places=2)
 
-    def test_casillero_411b_sales_5(self):
-        self.assertAlmostEqual(self._line("411b")["amount"], 500.0, places=2)
+    def test_casillero_411_sales_5(self):
+        # 5% rate line shares casillero 411 (P2-6); find by label
+        for section in self.result["sections"]:
+            for line_ in section.get("lines", []):
+                if (line_["code"] == "411"
+                        and "tarifa 5%" in line_.get("label", "")):
+                    self.assertAlmostEqual(line_["amount"], 500.0, places=2)
+                    return
+        self.fail("casillero 411 (5%) not found in Form 104")
 
     def test_casillero_412_sales_0(self):
         self.assertAlmostEqual(self._line("412")["amount"], 100.0, places=2)

@@ -911,8 +911,9 @@ def form104_calculate(ventas_raw, compras_raw, iva_rate=DEFAULT_IVA_RATE):
 
     grav = [
         _line("411", "Ventas locales grabadas tarifa 15%", ventas_grav_15),
-        _line("411b", "Ventas locales grabadas tarifa 5%", ventas_grav_5,
-              "Construccion / materiales (tarifa reducida)"),
+        _line("411", "Ventas locales grabadas tarifa 5%", ventas_grav_5,
+              "Construccion / materiales (tarifa reducida) — mismo casillero "
+              "411 en F104 (la tarifa distingue, no el casillero)"),
         _line("412", "Ventas locales tarifa 0%", ventas_tarifa_0),
         _line("415", "Exportaciones de bienes y servicios", exportaciones),
     ]
@@ -924,20 +925,22 @@ def form104_calculate(ventas_raw, compras_raw, iva_rate=DEFAULT_IVA_RATE):
     debito_lines = [
         _line("480", "IVA generado en ventas (debito)", iva_ventas,
               "Suma IVA cobrado del periodo"),
-        _line("ICE-D", "ICE por ventas", ice_ventas,
-              "Consumos especiales facturados"),
+        _line("F104-info", "ICE por ventas", ice_ventas,
+              "Informativo: consumos especiales facturados (no es casillero "
+              "F104)"),
     ]
     compras_lines = [
         _line("421", "Adquisiciones locales grabadas 15%", compras_grav_15),
-        _line("421b", "Adquisiciones locales grabadas 5%", compras_grav_5),
+        _line("421", "Adquisiciones locales grabadas 5%", compras_grav_5,
+              "Tarifa reducida — mismo casillero 421 en F104"),
         _line("422", "Adquisiciones locales tarifa 0%", compras_tarifa_0),
         _line("423", "Adquisiciones exentas", compras_exentas),
         _line("424", "Adquisiciones no objeto de IVA", compras_no_objeto),
     ]
     credito_lines = [
         _line("520", "IVA pagado en compras (credito)", iva_compras),
-        _line("ICE-C", "ICE pagado en compras", ice_compras,
-              "Credito tributario ICE"),
+        _line("F104-info", "ICE pagado en compras", ice_compras,
+              "Informativo: crédito tributario ICE (no es casillero F104)"),
         _line("601", "Retenciones de IVA recibidas", ret_iva_recibidas,
               "Practicadas por clientes sobre nuestras ventas (depositadas "
               "a nuestro favor)"),
@@ -945,8 +948,10 @@ def form104_calculate(ventas_raw, compras_raw, iva_rate=DEFAULT_IVA_RATE):
     info_lines = [
         _line("605", "Retenciones de IVA practicadas en compras",
               ret_iva_practicadas, "Depositadas como agente - Formulario 103"),
-        _line("RET-IR", "Retenciones en la fuente practicadas en ventas",
-              ret_ir_practicadas, "Informativo (Formulario 103)"),
+        _line("F104-info", "Retenciones en la fuente de IR recibidas en ventas",
+              ret_ir_practicadas,
+              "Informativo: IR que NOS retuvieron clientes sobre ventas "
+              "(no es casillero F104 — ver Formulario 103)"),
     ]
     saldo_lines = [
         _line("699", "Saldo del periodo (%s)" % saldo_tipo, saldo,

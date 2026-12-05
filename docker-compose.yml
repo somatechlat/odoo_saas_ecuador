@@ -11,11 +11,11 @@ name: odoo-ec
 x-odoo-env: &odoo-env
   HOST: db
   USER: ${POSTGRES_USER:-odoo}
-  PASSWORD: ${POSTGRES_PASSWORD:-change-me-pg}
+  PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
   ODOO_DB: ${ODOO_DB:-odooec}
   ODOO_USER: ${ODOO_USER:-admin}
-  ODOO_PASSWORD: ${ODOO_PASSWORD:-change-me-admin}
-  ODOO_ADMIN_PASSWD: ${ODOO_ADMIN_PASSWD:-change-me-master}
+  ODOO_PASSWORD: ${ODOO_PASSWORD:?ODOO_PASSWORD must be set in .env}
+  ODOO_ADMIN_PASSWD: ${ODOO_ADMIN_PASSWD:?ODOO_ADMIN_PASSWD must be set in .env}
   ODOO_URL: http://odoo:8069
   TZ: ${TZ:-America/Guayaquil}
 
@@ -40,7 +40,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
       POSTGRES_USER: ${POSTGRES_USER:-odoo}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-pg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       TZ: ${TZ:-America/Guayaquil}
     command:
       - postgres
@@ -150,7 +150,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      PGPASSWORD: ${POSTGRES_PASSWORD:-change-me-pg}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       PGUSER: ${POSTGRES_USER:-odoo}
       PGHOST: db
       KEEP_DAYS: "14"

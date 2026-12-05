@@ -341,3 +341,14 @@ class StockPicking(models.Model):
                 record.l10n_ec_sri_status = "rejected"
                 record.l10n_ec_sri_response = "\n".join(response.get("messages") or [])
         return True
+
+    @api.model
+    def _l10n_ec_cron_poll_guia(self):
+        """P2-5: cron entry point — poll all sent guías."""
+        import logging
+        _logger = logging.getLogger(__name__)
+        for rec in self.search([("l10n_ec_sri_status", "=", "sent")]):
+            try:
+                rec.action_check_guia_authorization()
+            except Exception:
+                _logger.warning("SRI poll error for picking %s", rec.id)

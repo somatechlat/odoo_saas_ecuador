@@ -64,7 +64,7 @@ class TestAccessKey(_TestCaseBase):
     # base-48 literal -> expected full 49-digit key (check digit verified
     # with the independent oracle below).
     BASE_FACTURA = "210120250117920888870012001001000000001123456781"
-    KEY_FACTURA = "2101202501179208888700120010010000000011234567813"
+    KEY_FACTURA = "2101202501179208888700120010010000000011234567810"
 
     BASE_RETENCION = "150120260709925067180011002003000000042876543211"
     KEY_RETENCION = "1501202607099250671800110020030000000428765432112"
@@ -152,7 +152,7 @@ class TestSriCatalog(_TestCaseBase):
     # -- RUC / identificación -------------------------------------
     def test_10_normalize_ruc(self):
         self.assertEqual(catalog.normalize_ruc("1792088887001"), "1792088887001")
-        self.assertEqual(catalog.normalize_ruc("179312521-2001"), "1792088887001")
+        self.assertEqual(catalog.normalize_ruc("179312521-2001"), "1793125212001")
         with self.assertRaises(catalog.CatalogError):
             catalog.normalize_ruc("1792088887")  # too short
         with self.assertRaises(catalog.CatalogError):

@@ -708,3 +708,14 @@ class AccountRetention(models.Model):
                     environment=record.company_id.l10n_ec_sri_environment,
                 )
             record._l10n_ec_process_authorization(response)
+    @api.model
+    def _l10n_ec_cron_poll_sri(self):
+        """P2-5: cron entry point — poll all sent retentions."""
+        import logging
+        _logger = logging.getLogger(__name__)
+        for rec in self.search([("state", "=", "sent")]):
+            try:
+                rec.action_check_sri()
+            except Exception:
+                _logger.warning("SRI poll error for retention %s", rec.id)
+

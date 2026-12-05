@@ -10,6 +10,7 @@ Metadatos del certificado digital (evidencia en vivo, celcer 2026-12-04):
 """
 import base64
 import datetime
+import os
 
 from odoo.exceptions import ValidationError
 from odoo.tests import common, tagged
@@ -48,6 +49,14 @@ def _make_pkcs12(password=b"demo-pass"):
 
 @tagged("post_install", "-at_install")
 class TestCertificateMetadata(common.TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        # Provide Fernet key for tests (32-byte urlsafe-base64)
+        os.environ.setdefault(
+            "ODOO_L10N_EC_SECRET_KEY",
+            base64.urlsafe_b64encode(b"test-secret-key-for-certs-32bytes!").decode(),
+        )
 
     def _make_cert(self, name, password):
         return self.env["l10n_ec.certificate"].create(

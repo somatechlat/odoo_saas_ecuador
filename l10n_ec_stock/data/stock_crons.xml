@@ -5,16 +5,9 @@
         <field name="name">l10n_ec: Poll Guía SRI Authorization</field>
         <field name="model_id" ref="model_stock_picking"/>
         <field name="state">code</field>
-        <field name="code">
-for rec in model.search([('l10n_ec_sri_status', '=', 'sent')]):
-    try:
-        rec.action_check_guia_authorization()
-    except Exception:
-        import logging; logging.getLogger(__name__).warning('poll error %s', rec.id)
-        </field>
+        <field name="code">model._l10n_ec_cron_poll_guia()</field>
         <field name="interval_number">30</field>
         <field name="interval_type">minutes</field>
-        <field name="numbercall">-1</field>
         <field name="active">True</field>
     </record>
 </odoo>

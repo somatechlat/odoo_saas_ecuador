@@ -5,16 +5,9 @@
         <field name="name">l10n_ec: Poll Retention SRI Authorization</field>
         <field name="model_id" ref="model_account_retention"/>
         <field name="state">code</field>
-        <field name="code">
-for rec in model.search([('state', '=', 'sent')]):
-    try:
-        rec.action_check_sri()
-    except Exception:
-        import logging; logging.getLogger(__name__).warning('poll error %s', rec.id)
-        </field>
+        <field name="code">model._l10n_ec_cron_poll_sri()</field>
         <field name="interval_number">30</field>
         <field name="interval_type">minutes</field>
-        <field name="numbercall">-1</field>
         <field name="active">True</field>
     </record>
 </odoo>

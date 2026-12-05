@@ -276,8 +276,9 @@ def taxpayer_profile(vat, sri_data=None):
             profile["errors"].append(
                 "contribuyente SRI en estado %s (no activo)" % profile["sri_estado"])
     if profile["id_type"] == "ruc" and not profile["valid_checksum"]:
-        # A RUC with a broken checksum must never be invoiced.
-        pass
+        # A RUC with a broken checksum must never be invoiced (P2-8).
+        profile["errors"].append(
+            "RUC con dígito verificador inválido — no facturable")
     return profile
 
 

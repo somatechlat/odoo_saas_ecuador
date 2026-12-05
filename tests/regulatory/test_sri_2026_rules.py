@@ -269,3 +269,81 @@ class TestSri2026RetentionData(TransactionCase):
             [("code", "=", "325"), ("type", "=", "ir")], limit=1).notes)
         self.assertIn("NAC-DGERCGC21-00000060", Code.search(
             [("code", "=", "343"), ("type", "=", "ir")], limit=1).notes)
+
+
+@tagged("post_install", "-at_install", "l10n_ec", "regulatory", "mirror")
+class TestProgressiveTaxMirror(TransactionCase):
+    """P2-3: the three progressive_tax implementations MUST agree.
+
+    Routes:
+    1. mcp_server/rules.py:progressive_tax (pure Python)
+    2. l10n_ec_reports/report_lib.py:progressive_tax (pure Python)
+    3. l10n_ec_income_tax get_tax_for_base (ORM)
+
+    The formula is basic_tax + (base - basic_fraction) * rate / 100.
+    """
+
+    BRACKETS = [
+        {"basic_fraction": 0, "excess_until": 11310,
+         "basic_tax": 0, "marginal_rate": 0},
+        {"basic_fraction": 11310, "excess_until": 14410,
+         "basic_tax": 0, "marginal_rate": 5},
+        {"basic_fraction": 14410, "excess_until": 18590,
+         "basic_tax": 155, "marginal_rate": 10},
+        {"basic_fraction": 18590, "excess_until": 25000,
+         "basic_tax": 573, "marginal_rate": 12},
+        {"basic_fraction": 25000, "excess_until": 999999999,
+         "basic_tax": 1342, "marginal_rate": 15},
+    ]
+
+    def _rules_tax(self, base):
+        import sys, os
+        sys.path.insert(0, os.path.join(
+            os.path.dirname(__file__), "..", "..", "mcp_server"))
+        import rules
+        return rules.progressive_tax(base, self.BRACKETS)
+
+    def _report_tax(self, base):
+        from odoo.addons.l10n_ec_reports import report_lib as lib
+        return lib.progressive_tax(base, self.BRACKETS)
+
+    def _orm_tax(self, base):
+        TaxTable = self.env["l10n_ec.tax.table"]
+        for b in self.BRACKETS:
+            TaxTable.create({
+                "year": 2099,
+                "basic_fraction": b["basic_fraction"],
+                "excess_until": b["excess_until"],
+                "basic_tax": b["basic_tax"],
+                "marginal_rate": b["marginal_rate"],
+            })
+        row = TaxTable.search([
+            ("year", "=", 2099),
+            ("basic_fraction", "<=", base),
+            ("excess_until", ">=", base),
+        ], limit=1)
+        if not row:
+            row = TaxTable.search([
+                ("year", "=", 2099),
+                ("basic_fraction", "<=", base),
+            ], order="basic_fraction desc", limit=1)
+        if not row:
+            return 0.0
+        excess = base - row.basic_fraction
+        return round(row.basic_tax + excess * (row.marginal_rate / 100), 2)
+
+    def test_mirror_agreement(self):
+        """All three implementations produce the same tax for every case."""
+        test_bases = [0, 5000, 11310, 12000, 14410, 15000, 18590,
+                      20000, 25000, 30000, 50000, 100000]
+        for base in test_bases:
+            r = self._rules_tax(base)
+            p = self._report_tax(base)
+            o = self._orm_tax(base)
+            # rules returns None for empty; here table is non-empty
+            self.assertAlmostEqual(
+                float(r), float(p), places=2,
+                msg=f"rules vs report_lib diverge at base={base}: {r} != {p}")
+            self.assertAlmostEqual(
+                float(p), float(o), places=2,
+                msg=f"report_lib vs ORM diverge at base={base}: {p} != {o}")

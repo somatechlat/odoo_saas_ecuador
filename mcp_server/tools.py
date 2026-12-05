@@ -1176,8 +1176,49 @@ def tool_calculate_liquidation(client, args):
                                   ["basic_fraction", "excess_until", "basic_tax",
                                    "marginal_rate"])
         if rows:
-            taxable_annual = (float(wage) - float(wage) * pers / 100.0) * 12
-            annual = rules.progressive_tax(taxable_annual, rows)
+            # P1-5: taxable base includes extra_income (total_income, not
+            # just base wage).
+            total_income = float(wage) + float(args.get("extra_income") or 0)
+            taxable_annual = (total_income - total_income * pers / 100.0) * 12
+            # P1-5: LORTI rebate (art. 10) — 18% of min(projected expenses,
+            # N * basket cost).  Read from Odoo when available.
+            rebate = 0.0
+            if employee_id:
+                try:
+                    emp = client.search_read(
+                        "hr.employee", [("id", "=", int(employee_id))],
+                        ["l10n_ec_family_loads",
+                         "l10n_ec_catastrophic_disease"], limit=1)
+                    loads = int(emp[0].get("l10n_ec_family_loads") or 0) if emp else 0
+                    cat_disease = bool(
+                        emp[0].get("l10n_ec_catastrophic_disease")) if emp else False
+                    basket = client.search_read(
+                        "l10n_ec.family.basket", [("year", "=", year)],
+                        ["basket_cost"], limit=1)
+                    basket_cost = float(
+                        basket[0].get("basket_cost") or 0) if basket else 0.0
+                    if basket_cost > 0:
+                        if cat_disease:
+                            n = 100.0
+                        else:
+                            n = {0: 7, 1: 9, 2: 11, 3: 14, 4: 17}.get(loads, 20)
+                        projected = 0.0
+                        if contracts:
+                            exp = client.search_read(
+                                "hr.contract",
+                                [("id", "=", contracts[0]["id"])],
+                                ["l10n_ec_projected_expenses"], limit=1)
+                            projected = float(
+                                exp[0].get("l10n_ec_projected_expenses")
+                                or 0) if exp else 0.0
+                        base_rebate = min(projected, n * basket_cost)
+                        rebate = base_rebate * 0.18
+                except Exception:
+                    warnings.append(
+                        "no se pudo calcular la rebaja LORTI: datos de "
+                        "cargas familiares/canasta no disponibles")
+            annual = rules.progressive_tax(
+                max(0.0, taxable_annual - rebate), rows)
             income_tax = round(annual / 12.0, 2)
         else:
             income_tax = 0.0

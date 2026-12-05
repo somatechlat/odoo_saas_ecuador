@@ -327,7 +327,10 @@ class StockPicking(models.Model):
         for record in self:
             if record.l10n_ec_sri_status != "sent" or not record.l10n_ec_sri_access_key:
                 continue
-            response = service.check_authorization(record.l10n_ec_sri_access_key)
+            response = service.check_authorization(
+                record.l10n_ec_sri_access_key,
+                environment=record.company_id.l10n_ec_sri_environment,
+            )
             status = response.get("status")
             if status == "AUTORIZADO":
                 record.l10n_ec_sri_status = "authorized"

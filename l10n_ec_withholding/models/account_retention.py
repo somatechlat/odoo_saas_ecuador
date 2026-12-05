@@ -703,5 +703,8 @@ class AccountRetention(models.Model):
                 raise UserError(
                     _("No access key generated for %s yet.") % record.name
                 )
-            response = service.check_authorization(record.l10n_ec_sri_access_key)
+            response = service.check_authorization(
+                    record.l10n_ec_sri_access_key,
+                    environment=record.company_id.l10n_ec_sri_environment,
+                )
             record._l10n_ec_process_authorization(response)

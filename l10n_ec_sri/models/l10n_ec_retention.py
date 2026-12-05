@@ -181,7 +181,8 @@ class L10nEcRetention(models.Model):
                 raise UserError(_("No Access Key."))
 
             response = self.env["l10n_ec.sri.service"].check_authorization(
-                ret.l10n_ec_sri_access_key
+                ret.l10n_ec_sri_access_key,
+                environment=ret.company_id.l10n_ec_sri_environment,
             )
             status = response.get("status")
             msgs = "\n".join(response.get("messages", []))

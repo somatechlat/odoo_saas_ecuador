@@ -379,7 +379,10 @@ class PosOrder(models.Model):
         for order in self:
             if order.l10n_ec_sri_status != "sent" or not order.l10n_ec_sri_access_key:
                 continue
-            response = service.check_authorization(order.l10n_ec_sri_access_key)
+            response = service.check_authorization(
+                    order.l10n_ec_sri_access_key,
+                    environment=order.company_id.l10n_ec_sri_environment,
+                )
             status = response.get("status")
             if status == "AUTORIZADO":
                 order.l10n_ec_sri_status = "authorized"

@@ -48,7 +48,8 @@ class AccountMove(models.Model):
                 raise UserError(_("No Access Key generated yet."))
 
             response = self.env["l10n_ec.sri.service"].check_authorization(
-                move.l10n_ec_sri_access_key
+                move.l10n_ec_sri_access_key,
+                environment=move.company_id.l10n_ec_sri_environment,
             )
             status = response.get("status")
             msgs = "\n".join(response.get("messages", []))

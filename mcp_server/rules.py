@@ -72,6 +72,18 @@ IESS_PATRONAL_RATE = 11.15
 IESS_SECAP_RATE = 0.5
 IESS_IECE_RATE = 0.5
 SBU_2026 = 482.0
+# Fondos de reserva (CT arts. 195-197, RO Supl. 906, 20-dic-2016; verificado
+# contra l10n_ec_hr_payroll/data/l10n_ec_payroll_data.xml):
+#   * provisión mensual del 8,33% de la remuneración TOTAL (LSS art. 11:
+#     sin techo) — tasa legal EXACTA, no confundir con 1/12 = 8,3333...%;
+#   * el derecho nace después del primer año de servicios continuos: la
+#     provisión empieza en el mes 13 (art. 197 / l10n_ec.fondos_reserva_meses);
+#   * dos modalidades (art. 195): mensualizado (se deposita en la cuenta
+#     individual del IESS o se entrega cada mes al trabajador) y acumulado
+#     (retenido por el empleador).  Solo el acumulado genera saldo al
+#     terminar el contrato (KB_IESS_2026 §3.2).
+FONDOS_RESERVA_RATE = 8.33
+FONDOS_RESERVA_ELIGIBILITY_MONTHS = 13
 # NOTA LEGAL (verificado 2026-12-04, fuentes oficiales): para el trabajo en
 # relación de dependencia NO existe techo de aportación — la materia de
 # aportación es el ingreso TOTAL del afiliado (Ley de Seguridad Social
@@ -801,33 +813,87 @@ def iess_amounts(gross, personal_rate=IESS_PERSONAL_RATE,
             "warnings": []}
 
 
+def months_of_service(start_date, end_date):
+    """Completed months between two dates (0 when end <= start).
+
+    Mirror de l10n_ec_payroll_calc.months_of_service (mismo contrato:
+    meses cumplidos, descontando días no cumplidos del mes final).
+    """
+    if not start_date or not end_date or end_date <= start_date:
+        return 0
+    months = (end_date.year - start_date.year) * 12 + (
+        end_date.month - start_date.month
+    )
+    if end_date.day < start_date.day:
+        months -= 1
+    return max(0, months)
+
+
+def fondos_reserva_amount(total_income, months_of_service=None,
+                          reserve_mode="mensualizado", pending_months=1):
+    """Fondos de reserva pendientes de pago al liquidar (CT arts. 195-197).
+
+    * Tasa legal: 8,33% (art. 196) sobre la TOTALIDAD de la remuneración
+      (LSS art. 11 — sin techo).  NO 1/12 (8,3333...%).
+    * Elegibilidad: el derecho nace tras el primer año de servicios
+      continuos — provisión solo desde el mes 13 (art. 197).
+    * Modalidad: 'mensualizado' (depósito/entrega mensual, art. 195) NO
+      genera saldo al terminar el contrato; solo 'acumulado' (retenido por
+      el empleador) se paga al liquidar (KB_IESS_2026 §3.2; mismo criterio
+      que l10n_ec_liquidacion_wizard._compute_fondos_reserva).
+    * ``pending_months``: mensualidades retenidas aún no pagadas (el wizard
+      toma las del año en curso: desde max(contrato, 1-ene) hasta el fin).
+    """
+    if reserve_mode != "acumulado":
+        return 0.0
+    if (months_of_service is None
+            or months_of_service < FONDOS_RESERVA_ELIGIBILITY_MONTHS):
+        return 0.0
+    months = max(0, int(pending_months or 0))
+    base = max(0.0, float(total_income))
+    return round(base * FONDOS_RESERVA_RATE / 100.0 * months, 2)
+
+
 def calculate_liquidation(wage, days_worked=30, sbu=SBU_2026,
                           personal_rate=IESS_PERSONAL_RATE,
                           patronal_rate=IESS_PATRONAL_RATE,
-                          extra_income=0.0, advances=0.0, income_tax=0.0):
+                          extra_income=0.0, advances=0.0, income_tax=0.0,
+                          months_of_service=None, reserve_mode="mensualizado",
+                          pending_months=1):
     """
     Décimo tercero / décimo cuarto / fondos de reserva + neto.
     Mirrors l10n_ec.payslip computes. Base legal: Código del Trabajo —
     décimo tercero art. 111 (1/12), décimo cuarto art. 113 (SBU/360 ×
-    días), fondos de reserva art. 195 (8.33% ≈ 1/12).
+    días), fondos de reserva arts. 195-197 (8,33% desde el mes 13; solo
+    saldo en modo 'acumulado' — ver fondos_reserva_amount).
     """
     days_worked = min(max(float(days_worked), 0.0), 30.0)
     total_income = float(wage) + float(extra_income)
     decimo_tercero = round(total_income / 12.0, 2)
     decimo_cuarto = round(float(sbu) / 360.0 * days_worked, 2)
-    fondos = round(total_income * (1.0 / 12.0), 2)
+    fondos = fondos_reserva_amount(total_income, months_of_service,
+                                   reserve_mode, pending_months)
     iess = iess_amounts(total_income,
                         personal_rate=personal_rate, patronal_rate=patronal_rate)
+    warnings = list(iess["warnings"])
+    if months_of_service is None:
+        warnings.append(
+            "fondos de reserva no calculados: se requiere el tiempo de "
+            "servicio (>=13 meses de servicios continuos, CT art. 197)")
     net = round(total_income + decimo_tercero + decimo_cuarto + fondos
                 - iess["personal"] - float(income_tax) - float(advances), 2)
     return {"wage": round(float(wage), 2), "extra_income": round(float(extra_income), 2),
             "days_worked": days_worked, "total_income": round(total_income, 2),
             "decimo_tercero": decimo_tercero, "decimo_cuarto": decimo_cuarto,
-            "fondos_reserva": fondos, "iess_personal": iess["personal"],
+            "fondos_reserva": fondos,
+            "fondos_reserva_rate": FONDOS_RESERVA_RATE,
+            "fondos_reserva_mode": reserve_mode,
+            "months_of_service": months_of_service,
+            "iess_personal": iess["personal"],
             "iess_patronal": iess["patronal"],
             "income_tax": round(float(income_tax), 2),
             "advances": round(float(advances), 2),
-            "net": net, "warnings": iess["warnings"]}
+            "net": net, "warnings": warnings}
 
 
 def estimate_lines_total(lines):

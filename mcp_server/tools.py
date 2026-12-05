@@ -1105,24 +1105,73 @@ def tool_calculate_liquidation(client, args):
     wage = args.get("wage")
     if not employee_id and wage is None:
         raise ToolError("indique employee_id o wage")
-    if employee_id and wage is None:
+    warnings = []
+    contract_start = None
+    accumulate_reserve = None
+    contracts = []
+    if employee_id:
         contracts = client.search_read(
             "hr.contract", [("employee_id", "=", int(employee_id)),
                             ("state", "in", ["open", "in_progress"])],
-            ["wage", "name"], limit=1)
-        if not contracts:
+            ["wage", "name", "date_start"], limit=1)
+        if not contracts and wage is None:
             return _err("el empleado %s no tiene contrato activo"
                         % employee_id)
-        wage = contracts[0]["wage"]
+    if contracts:
+        if wage is None:
+            wage = contracts[0]["wage"]
+        contract_start = _to_date(contracts[0].get("date_start"))
+        # l10n_ec_accumulate_reserve solo existe con l10n_ec_hr_payroll:
+        # leerlo aparte para no romper cuando el módulo no está instalado.
+        try:
+            flag = client.search_read(
+                "hr.contract", [("id", "=", contracts[0]["id"])],
+                ["l10n_ec_accumulate_reserve"], limit=1)
+            accumulate_reserve = bool(
+                flag and flag[0].get("l10n_ec_accumulate_reserve"))
+        except Exception:
+            warnings.append(
+                "no se pudo leer l10n_ec_accumulate_reserve del contrato: "
+                "modalidad de fondos de reserva no verificada")
+    elif employee_id:
+        warnings.append(
+            "el empleado %s no tiene contrato activo: fondos de reserva "
+            "calculados solo con los datos explícitos" % employee_id)
+
+    # --- Fondos de reserva (CT arts. 195-197) ---------------------------
+    # Meses de servicio y modalidad se derivan del contrato (mismo criterio
+    # que l10n_ec_liquidacion_wizard._compute_fondos_reserva); los argumentos
+    # explícitos tienen prioridad.
+    period_end = _to_date(args.get("period_end")
+                          or datetime.date.today().isoformat())
+    months = args.get("months_of_service")
+    if months is None and contract_start:
+        months = rules.months_of_service(contract_start, period_end)
+    reserve_mode = args.get("reserve_mode")
+    if reserve_mode is None:
+        reserve_mode = ("acumulado" if accumulate_reserve
+                        else "mensualizado")
+    if reserve_mode not in ("mensualizado", "acumulado"):
+        raise ToolError("reserve_mode inválido: %s (use 'mensualizado' o "
+                        "'acumulado')" % reserve_mode)
+    pending = args.get("pending_months")
+    if (pending is None and reserve_mode == "acumulado"
+            and contract_start and months is not None
+            and int(months) >= rules.FONDOS_RESERVA_ELIGIBILITY_MONTHS):
+        # Mensualidades retenidas aún no pagadas = las del año en curso
+        # (desde max(contrato, 1-ene) hasta la fecha de corte), como en
+        # l10n_ec_liquidacion_wizard._compute_fondos_reserva.
+        year_start = datetime.date(period_end.year, 1, 1)
+        pending = rules.months_of_service(
+            max(contract_start, year_start), period_end)
+
     sbu = client.config_param("l10n_ec.sbu", str(rules.SBU_2026))
     pers = float(client.config_param("l10n_ec.iess_aporte_personal",
                                      str(rules.IESS_PERSONAL_RATE)))
     patr = float(client.config_param("l10n_ec.iess_aporte_patronal",
                                      str(rules.IESS_PATRONAL_RATE)))
-    warnings = []
     if args.get("include_tax", False):
-        year = _to_date(args.get("period_end") or datetime.date.today()
-                        .isoformat()).year
+        year = period_end.year
         rows = client.search_read("l10n_ec.tax.table", [("year", "=", year)],
                                   ["basic_fraction", "excess_until", "basic_tax",
                                    "marginal_rate"])
@@ -1141,7 +1190,10 @@ def tool_calculate_liquidation(client, args):
         sbu=float(sbu), personal_rate=pers, patronal_rate=patr,
         extra_income=float(args.get("extra_income") or 0),
         advances=float(args.get("advances") or 0),
-        income_tax=income_tax)
+        income_tax=income_tax,
+        months_of_service=(int(months) if months is not None else None),
+        reserve_mode=reserve_mode,
+        pending_months=(int(pending) if pending is not None else 1))
     liq.update({"status": "ok", "employee_id": employee_id,
                 "sbu": float(sbu),
                 "warnings": warnings + liq.get("warnings", [])})
@@ -1666,9 +1718,13 @@ TOOLS = [
         "name": "calculate_liquidation",
         "description": (
             "Calcula liquidación de beneficios sociales (décimo tercero, "
-            "décimo cuarto, fondos de reserva 8.33%, IESS 9,45%/11,15% sobre "
-            "la totalidad de la remuneración (LSS art. 11, sin techo), "
-            "opcional impuesto a la renta progresivo con la tabla de Odoo)."),
+            "décimo cuarto, fondos de reserva 8,33% —CT arts. 195-197, solo "
+            "desde el mes 13 y solo como saldo en modalidad 'acumulado'—, "
+            "IESS 9,45%/11,15% sobre la totalidad de la remuneración "
+            "(LSS art. 11, sin techo), opcional impuesto a la renta "
+            "progresivo con la tabla de Odoo). Con employee_id, los meses "
+            "de servicio y la modalidad de fondos se derivan del contrato; "
+            "sin contrato se requieren los argumentos explícitos."),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1681,6 +1737,23 @@ TOOLS = [
                 "include_tax": {"type": "boolean",
                                 "description": "calcular renta con l10n_ec.tax.table"},
                 "period_end": {"type": "string"},
+                "months_of_service": {
+                    "type": "integer",
+                    "description": "meses de servicio continuo (fondos de "
+                                   "reserva exigen >=13, CT art. 197); "
+                                   "derivado del contrato si se omite"},
+                "reserve_mode": {
+                    "type": "string",
+                    "enum": ["mensualizado", "acumulado"],
+                    "description": "'mensualizado': la provisión 8,33% ya "
+                                   "se deposita/entrega cada mes (no es "
+                                   "saldo de liquidación); 'acumulado': "
+                                   "retenida por el empleador (se paga al "
+                                   "liquidar)"},
+                "pending_months": {
+                    "type": "integer",
+                    "description": "mensualidades retenidas pendientes "
+                                   "(por defecto: las del año en curso)"},
             },
         },
         "handler": tool_calculate_liquidation,

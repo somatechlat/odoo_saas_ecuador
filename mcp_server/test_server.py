@@ -268,11 +268,47 @@ class TestPayrollMath(unittest.TestCase):
         self.assertEqual(rules.progressive_tax(5000, rows), 0.0)
 
     def test_liquidation_core(self):
-        liq = rules.calculate_liquidation(482.0, days_worked=30, sbu=482.0)
-        self.assertEqual(liq["decimo_tercero"], 40.17)
-        self.assertEqual(liq["decimo_cuarto"], 40.17)
-        self.assertEqual(liq["fondos_reserva"], 40.17)
+        # Fondos de reserva: 8.33% (CT arts. 195/196) — NO 1/12 (8,3333%).
+        # Solo generan derecho desde el mes 13 de servicio y solo son saldo
+        # de liquidación cuando el empleador ACUMULA (retenido); el modo
+        # mensualizado ya deposita/entrega cada mes (KB_IESS_2026 §3.2,
+        # l10n_ec_liquidacion_wizard._compute_fondos_reserva).
+        liq = rules.calculate_liquidation(
+            482.0, days_worked=30, sbu=482.0,
+            months_of_service=24, reserve_mode="acumulado")
+        self.assertEqual(liq["decimo_tercero"], 40.17)   # 1/12 (CT art. 111)
+        self.assertEqual(liq["decimo_cuarto"], 40.17)    # SBU/360*30
+        self.assertEqual(liq["fondos_reserva"], 40.15)   # 482*8.33%
         self.assertEqual(liq["iess_personal"], 45.55)
+
+    def test_fondos_reserva_rate_is_833_not_one_twelfth(self):
+        # Regresión P0-1: 1/12 = 8,3333% producía 40.17; la tasa legal
+        # art. 196 es 8,33% → 482*0.0833 = 40.1506 → 40.15.
+        liq = rules.calculate_liquidation(
+            482.0, months_of_service=13, reserve_mode="acumulado")
+        self.assertEqual(liq["fondos_reserva"], 40.15)
+
+    def test_fondos_reserva_eligibility_month_13(self):
+        # CT art. 196/197: el derecho nace después del primer año de
+        # servicios continuos — sin 13 meses no hay provisión.
+        liq = rules.calculate_liquidation(
+            482.0, months_of_service=12, reserve_mode="acumulado")
+        self.assertEqual(liq["fondos_reserva"], 0.0)
+
+    def test_fondos_reserva_mensualizado_no_es_saldo_de_liquidacion(self):
+        # Modo mensualizado: la provisión ya se depositó/entregó cada mes;
+        # no forma parte del saldo al terminar el contrato.
+        liq = rules.calculate_liquidation(
+            482.0, months_of_service=24, reserve_mode="mensualizado")
+        self.assertEqual(liq["fondos_reserva"], 0.0)
+
+    def test_fondos_reserva_sin_meses_de_servicio_no_se_paga_y_avisa(self):
+        liq = rules.calculate_liquidation(482.0)
+        self.assertEqual(liq["fondos_reserva"], 0.0)
+        self.assertTrue(
+            any("13" in w for w in liq["warnings"]),
+            "sin meses de servicio el resultado debe advertir que los "
+            "fondos de reserva requieren >=13 meses (CT art. 196)")
 
     def test_iess_sin_tope_relacion_dependencia(self):
         # LSS art. 11: la materia de aportación es el ingreso TOTAL del

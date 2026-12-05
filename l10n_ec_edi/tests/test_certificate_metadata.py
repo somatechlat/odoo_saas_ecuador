@@ -52,10 +52,10 @@ class TestCertificateMetadata(common.TransactionCase):
 
     def setUp(self):
         super().setUp()
-        # Provide Fernet key for tests (32-byte urlsafe-base64)
+        # Provide Fernet key for tests (exactly 32 bytes, urlsafe-base64)
         os.environ.setdefault(
             "ODOO_L10N_EC_SECRET_KEY",
-            base64.urlsafe_b64encode(b"test-secret-key-for-certs-32bytes!").decode(),
+            base64.urlsafe_b64encode(b"test-secret-key-for-certs-32byte").decode(),
         )
 
     def _make_cert(self, name, password):

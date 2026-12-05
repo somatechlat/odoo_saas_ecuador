@@ -25,7 +25,7 @@ from odoo.tests import common, tagged
 
 # Payload RAW real, 16 claves exactas, capturado en vivo 2026-10-16
 # (misma captura documentada en SRS_WIZARD_COMPANY_EC.md §2.4).
-RAW_ECUATECH DEMO = {
+RAW_ECUATECH_DEMO = {
     "numeroRuc": "1792088887001",
     "razonSocial": "ECUATECH DEMO S.A.S. ",
     "estadoContribuyenteRuc": "ACTIVO",
@@ -75,7 +75,7 @@ class TestSriRucParser(common.TransactionCase):
 
     # ------------------------------------------------------------------ esquema real
     def test_real_schema_core(self):
-        data = self._parse(RAW_ECUATECH DEMO)
+        data = self._parse(RAW_ECUATECH_DEMO)
         self.assertEqual(data["ruc"], "1792088887001")
         # trim: razonSocial viene con espacio final
         self.assertEqual(data["razon_social"], "ECUATECH DEMO S.A.S.")
@@ -87,7 +87,7 @@ class TestSriRucParser(common.TransactionCase):
                          "CULTIVO DE LINO Y CÁÑAMO.")
 
     def test_real_schema_nested_dates(self):
-        data = self._parse(RAW_ECUATECH DEMO)
+        data = self._parse(RAW_ECUATECH_DEMO)
         self.assertEqual(data["fecha_inicio_actividades"],
                          "2021-02-26 00:00:00.0")           # anidado
         self.assertEqual(data["fecha_actualizacion"],
@@ -96,7 +96,7 @@ class TestSriRucParser(common.TransactionCase):
         self.assertEqual(data["fecha_reinicio_actividades"], "")
 
     def test_real_schema_flags_and_reps(self):
-        data = self._parse(RAW_ECUATECH DEMO)
+        data = self._parse(RAW_ECUATECH_DEMO)
         self.assertEqual(data["contribuyente_especial"], "NO")
         self.assertEqual(data["agente_retencion"], "NO")
         self.assertEqual(data["contribuyente_fantasma"], "NO")
@@ -110,7 +110,7 @@ class TestSriRucParser(common.TransactionCase):
 
     def test_real_schema_missing_fields_default_empty(self):
         # El consolidado NO devuelve dirección/teléfono/CIIU: contrato estable
-        data = self._parse(RAW_ECUATECH DEMO)
+        data = self._parse(RAW_ECUATECH_DEMO)
         for key in ("nombre_comercial", "direccion", "calle", "telefono",
                     "email", "provincia", "canton", "codigo_actividad",
                     "estado_establecimiento", "clase_contribuyente"):
@@ -136,14 +136,14 @@ class TestSriRucParser(common.TransactionCase):
         with mock.patch.object(
             type(service), "consultar_ruc", autospec=True,
             return_value={"success": True,
-                          "data": self._parse(RAW_ECUATECH DEMO)},
+                          "data": self._parse(RAW_ECUATECH_DEMO)},
         ):
             result = service.validar_y_cargar_ruc("1792088887001")
         self.assertTrue(result.get("success"))
         self.assertNotIn("warning", result)
 
     def test_validar_y_cargar_ruc_gate_no_activo(self):
-        raw = dict(RAW_ECUATECH DEMO, estadoContribuyenteRuc="SUSPENDIDO")
+        raw = dict(RAW_ECUATECH_DEMO, estadoContribuyenteRuc="SUSPENDIDO")
         service = self.env["l10n_ec.sri.ruc.service"]
         with mock.patch.object(
             type(service), "consultar_ruc", autospec=True,

@@ -135,7 +135,7 @@ class L10nEcRetention(models.Model):
                 raise UserError(_("No active Electronic Signature found."))
 
             signed_xml = self.env["l10n_ec.sri.signer"].sign_xml(
-                xml_content, certificate.content, certificate.password
+                xml_content, certificate.content, certificate.get_decrypted_password()
             )
             ret.l10n_ec_signed_xml = base64.b64encode(signed_xml)
 

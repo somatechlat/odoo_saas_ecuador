@@ -13,18 +13,55 @@ ISO/IEC 29148:2018 Compliant
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 import base64
+import hashlib
 import logging
+import os
 
 # External cryptography library (verified in manifest)
 try:
     from cryptography.hazmat.primitives.serialization import pkcs12
     from cryptography import x509
+    from cryptography.fernet import Fernet, InvalidToken
 
     CRYPTO_AVAILABLE = True
 except ImportError:
     CRYPTO_AVAILABLE = False
 
 _logger = logging.getLogger(__name__)
+
+
+def _get_fernet():
+    """Return a Fernet cipher for password encryption at rest (P0-3 / C-01).
+
+    Key sources (in priority order):
+    1. ``ODOO_L10N_EC_SECRET_KEY`` env var (32-byte urlsafe-base64 Fernet key).
+    2. Derived from Odoo's ``database.secret`` (config file, NOT the DB).
+
+    The key is NEVER stored in the database — a ``pg_dump`` alone cannot
+    recover the plaintext password.
+    """
+    if not CRYPTO_AVAILABLE:
+        raise ValidationError(
+            _("The 'cryptography' library is required for password encryption.")
+        )
+    key = os.environ.get("ODOO_L10N_EC_SECRET_KEY", "")
+    if not key:
+        try:
+            import odoo.tools.config as _cfg
+            secret = _cfg.get("database.secret") or ""
+        except Exception:
+            secret = ""
+        if not secret:
+            raise ValidationError(
+                _(
+                    "Set the ODOO_L10N_EC_SECRET_KEY environment variable "
+                    "to enable certificate password encryption at rest."
+                )
+            )
+        key = base64.urlsafe_b64encode(
+            hashlib.sha256(secret.encode()).digest()
+        ).decode()
+    return Fernet(key.encode() if isinstance(key, str) else key)
 
 
 class L10nEcCertificate(models.Model):
@@ -90,6 +127,76 @@ class L10nEcCertificate(models.Model):
         string="Days Until Expiry", compute="_compute_days_until_expiry", store=False
     )
 
+    # ------------------------------------------------------------------
+    # Password encryption at rest (P0-3 / C-01)
+    # ------------------------------------------------------------------
+    password_encrypted = fields.Boolean(
+        string="Password Encrypted", default=False, readonly=True,
+        help="Whether the stored password is Fernet-encrypted (not plaintext)",
+    )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get("password") and not vals.get("password_encrypted"):
+                fernet = _get_fernet()
+                vals["password"] = fernet.encrypt(
+                    vals["password"].encode("utf-8")
+                ).decode("ascii")
+                vals["password_encrypted"] = True
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if vals.get("password") and not vals.get("password_encrypted"):
+            fernet = _get_fernet()
+            vals["password"] = fernet.encrypt(
+                vals["password"].encode("utf-8")
+            ).decode("ascii")
+            vals["password_encrypted"] = True
+        return super().write(vals)
+
+    def get_decrypted_password(self):
+        """Return the plaintext P12 password for signing/validation.
+
+        Handles both encrypted and legacy-plaintext records.  Legacy
+        plaintext is re-encrypted on the next ``write()``.
+        """
+        self.ensure_one()
+        if not self.password:
+            return ""
+        if not self.password_encrypted:
+            # Legacy plaintext record — encrypt it now to stop the bleeding.
+            _logger.warning(
+                "Certificate '%s' has a PLAINTEXT password in the database. "
+                "Re-saving the record will encrypt it. (P0-3 / C-01)",
+                self.name,
+            )
+            try:
+                fernet = _get_fernet()
+                self.write({
+                    "password": fernet.encrypt(
+                        self.password.encode("utf-8")
+                    ).decode("ascii"),
+                    "password_encrypted": True,
+                })
+            except Exception:
+                pass
+            return self.password if not self.password_encrypted else \
+                self.get_decrypted_password()
+        fernet = _get_fernet()
+        try:
+            return fernet.decrypt(
+                self.password.encode("ascii")
+            ).decode("utf-8")
+        except InvalidToken:
+            raise ValidationError(
+                _(
+                    "Cannot decrypt the password for certificate '%s'. "
+                    "Verify that ODOO_L10N_EC_SECRET_KEY has not changed."
+                )
+                % self.name
+            )
+
     @api.depends("expiration_date")
     def _compute_days_until_expiry(self):
         """Compute days remaining until certificate expires."""
@@ -137,7 +244,7 @@ class L10nEcCertificate(models.Model):
             try:
                 private_key, certificate, additional_certs = (
                     pkcs12.load_key_and_certificates(
-                        p12_data, record.password.encode("utf-8")
+                        p12_data, record.get_decrypted_password().encode("utf-8")
                     )
                 )
             except ValueError as e:

@@ -334,7 +334,7 @@ class PosOrder(models.Model):
             signed_xml = self.env["l10n_ec.sri.signer"].sign_xml(
                 xml_content if isinstance(xml_content, bytes) else xml_content.encode("utf-8"),
                 certificate.content,
-                certificate.password,
+                certificate.get_decrypted_password(),
             )
             order.l10n_ec_sri_status = "signed"
 

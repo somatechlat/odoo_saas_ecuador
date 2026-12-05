@@ -295,7 +295,7 @@ class StockPicking(models.Model):
             signed_xml_bytes = signer.sign_xml(
                 xml_content,
                 certificate.content,
-                certificate.password,
+                certificate.get_decrypted_password(),
             )
             if isinstance(signed_xml_bytes, str):
                 signed_xml_bytes = signed_xml_bytes.encode("utf-8")

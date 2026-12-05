@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- P0-3 / P1-1: certificate record rules -->
+    <!-- Multi-company isolation -->
+    <record id="ir_rule_l10n_ec_certificate_company" model="ir.rule">
+        <field name="name">Certificate: multi-company</field>
+        <field name="model_id" ref="model_l10n_ec_certificate"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <!-- Only system admins can modify -->
+    <record id="ir_rule_l10n_ec_certificate_write_admin" model="ir.rule">
+        <field name="name">Certificate: write/delete only admin</field>
+        <field name="model_id" ref="model_l10n_ec_certificate"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="groups" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+</odoo>

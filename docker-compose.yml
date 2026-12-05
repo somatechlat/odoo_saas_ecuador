@@ -155,6 +155,9 @@ services:
       PGHOST: db
       KEEP_DAYS: "14"
       ODOO_DB: ${ODOO_DB:-odooec}
+      # P0-3 / C-01: backups cifrados con AES-256-CBC + PBKDF2.
+      # SIN esta variable los dumps quedan SIN CIFRAR (no usar en producción).
+      BACKUP_KEY: ${BACKUP_ENCRYPTION_KEY:-}
     volumes:
       - dbbackups:/backups
     entrypoint: ["/bin/sh", "-c"]
@@ -162,11 +165,23 @@ services:
       - |
         set -e
         echo "[backup] cron started, retention=$${KEEP_DAYS}d"
+        if [ -z "$${BACKUP_KEY}" ]; then
+          echo "[backup] WARNING: BACKUP_ENCRYPTION_KEY not set — dumps will be UNENCRYPTED" >&2
+        fi
         while true; do
           TS=$$(date +%Y%m%d-%H%M%S)
-          pg_dump -Fc -d $$ODOO_DB -f /backups/$${ODOO_DB}-$$TS.dump && echo "[backup] dumped $$TS"
-          find /backups -name '*.dump' -mtime +$$KEEP_DAYS -delete
-          find /backups -name '*.dump' | sort | tail -n +$$((KEEP_DAYS*4+1)) -delete 2>/dev/null || true
+          if [ -n "$${BACKUP_KEY}" ]; then
+            pg_dump -Fc -d $$ODOO_DB \
+              | openssl enc -aes-256-cbc -pbkdf2 -salt -pass pass:"$$BACKUP_KEY" \
+              -out /backups/$${ODOO_DB}-$$TS.dump.enc \
+              && echo "[backup] dumped+encrypted $$TS"
+            find /backups -name '*.dump.enc' -mtime +$$KEEP_DAYS -delete
+            find /backups -name '*.dump.enc' | sort | tail -n +$$((KEEP_DAYS*4+1)) -delete 2>/dev/null || true
+          else
+            pg_dump -Fc -d $$ODOO_DB -f /backups/$${ODOO_DB}-$$TS.dump && echo "[backup] dumped $$TS (UNENCRYPTED)"
+            find /backups -name '*.dump' -mtime +$$KEEP_DAYS -delete
+            find /backups -name '*.dump' | sort | tail -n +$$((KEEP_DAYS*4+1)) -delete 2>/dev/null || true
+          fi
           sleep 21600
         done
     restart: unless-stopped

@@ -677,7 +677,7 @@ class AccountRetention(models.Model):
                 signed_xml_bytes = signer.sign_xml(
                     xml_content.encode("utf-8"),
                     certificate.content,
-                    certificate.password,
+                    certificate.get_decrypted_password(),
                 )
 
                 env_code = (

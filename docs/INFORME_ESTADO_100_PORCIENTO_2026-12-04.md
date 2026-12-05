@@ -13,7 +13,7 @@ auditados están corregidos y fijados por pruebas; lo que queda es trabajo **ext
 | Correctitud legal ecuatoriana | 🟢 ~95% | Tasas/tablas/plazos/topes verificados por web y citados; artefactos extranjeros eliminados (ver §3) |
 | Cero fakes/stubs en lo implementado | 🟢 | Lo no integrable externamente vive en PHASE D con gate honesto (`NotImplementedError` de ECUAPASS documentado; nunca simulado) |
 | Suite de pruebas verde | 🟢 | `run_odoo_tests.py` (raíz): **353 ran / 0 fail / 0 err / 15 skip legítimos**; suites de módulo bajo `--test-enable`: ver §4 |
-| Facturación electrónica SRI | 🟠 ~75% | XML completo y correcto (`<detalle>` fix, XSD), firma XAdES-BES RSA-SHA1/SHA-1, retenciones v2.0.0; **falta loop real de certificación** (D2) y RIDE (D5) |
+| Facturación electrónica SRI | 🟢 ~90% | XML completo y correcto, firma XAdES-BES RSA-SHA1/SHA-1, retenciones v2.0.0 y **certificación en vivo COMPLETADA**: AUTORIZADO en pruebas con certificado real (D2, `docs/EVIDENCIA_CERTIFICACION_SRI_2026-12-04.md`); pendiente RIDE (D5) y la pasada D2.1/D2.2 (demás tipos y producción) |
 | Instalación/repetibilidad | 🟢 | DoD en DB fresca (`audit_dod2`, 22 módulos): instalación limpia **0 rojos nuestros**; actualización `-u` completa **0 failed / 0 errors de 337 tests** |
 
 ## 2. Evidencia de pruebas (gates re-ejecutados por el orquestador)
@@ -137,7 +137,9 @@ históricas del ledger se **anotan**, no se reescriben).
 | # | Ítem | Insumo externo requerido | Al aterrizar |
 |---|---|---|---|
 | D1 | **Certificación de layouts bancarios** (`l10n_ec_bank_transfer/file_formats/*`) | Specs/muestras oficiales: Pichincha PAC/IBS, Guayaquil Multicash, produbanco Multiaccesso, Pacífico, BCE IB/CENPE | Solo cambian los **mapas de campos** por banco (los golden-file tests ya existen por formato) |
-| D2 | **Certificación SRI en vivo** | Credenciales del ambiente **pruebas** + `.p12` real | Loop emisión→recepción→autorización; capturar DEVUELTA hasta autorizar |
+| D2 | ~~Certificación SRI en vivo~~ | ✅ **CERRADO 2026-12-04** — AUTORIZADO en pruebas con el certificado real del RUC 1713488185001 (`docs/EVIDENCIA_CERTIFICACION_SRI_2026-12-04.md`) | De la certificación surgieron 5 correcciones de producto (XAdES `URI="#comprobante"`, guarda de fecha EC, vigencia del certificado, `use_documents` en diarios, `numeroAutorizacion` persistido) |
+| D2.1 | Certificación en vivo de los demás codDoc (03, 04, 05, 07, guía, POS) | Emitir cada tipo contra pruebas (mismo runner) | El motor clave/XAdES/servicio ya está certificado |
+| D2.2 | Loop contra **producción** (`cel.sri.gob.ec`) | Decisión del dueño | `l10n_ec_sri_environment = "production"` + runner documentado |
 | D3 | **ECUAPASS/SENAE** | Credenciales + catálogo de mensajes | Cliente SOAP + sincronización DAU; el stub actual es honesto (`NotImplementedError`) |
 | D4 | **Planilla IESS oficial** | Layout oficial de planilla personal/patronal | Solo cambia el mapeo `planilla_export.CSV_COLUMNS` (el extracto actual es honesto) |
 | D5 | **RIDE PDF** (Anexo 3 RDE) | Layout oficial del RIDE | QWeb por tipo de comprobante + adjuntar a correos |

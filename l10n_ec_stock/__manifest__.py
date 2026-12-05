@@ -36,6 +36,7 @@ Electronic Guía de Remisión (Waybill) for Ecuador:
         "security/ir.model.access.csv",
         "views/l10n_ec_transport_views.xml",
         "data/l10n_ec_stock_data.xml",
+        "data/stock_crons.xml",
         "data/guia_template.xml",
         "views/stock_picking_views.xml",
     ],

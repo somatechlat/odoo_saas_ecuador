@@ -45,6 +45,7 @@ Complete withholding management for Ecuador:
         "data/l10n_ec_withholding.xml",
         "data/retention_codes_2026.xml",
         "data/retention_config.xml",
+        "data/retention_crons.xml",
         "data/retention_tariff_data.xml",
         "data/retention_template.xml",
         "views/account_retention_views.xml",

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- P2-5: cron jobs for SRI lifecycle (were missing) -->
+    <!-- Daily check: certificate expiration warnings -->
+    <record id="ir_cron_l10n_ec_cert_expiry" model="ir.cron">
+        <field name="name">l10n_ec: Check Certificate Expiry</field>
+        <field name="model_id" ref="model_l10n_ec_certificate"/>
+        <field name="state">code</field>
+        <field name="code">model.action_check_expiry()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="numbercall">-1</field>
+        <field name="active">True</field>
+    </record>
+</odoo>

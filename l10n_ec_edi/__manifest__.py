@@ -38,6 +38,7 @@ This module provides full SRI electronic invoicing:
         "security/ir.model.access.csv",
         "security/ir_rule_certificate.xml",
         "data/edi_templates.xml",
+        "data/edi_crons.xml",
         "views/l10n_ec_certificate_views.xml",
     ],
     "images": ["static/description/banner.png"],

@@ -38,6 +38,16 @@ logging.basicConfig(
     format="%(asctime)s %(name)s %(levelname)s %(message)s",
 )
 
+# P1-3 / A-04: audit + allow-list.
+# MCP_ALLOWED_TOOLS: comma-separated tool names (empty = all allowed).
+# The stdio transport is local (spawned by the agent); network exposure
+# requires the bridge_http.py Bearer-token layer.
+_ALLOWED_TOOLS = frozenset(
+    t.strip() for t in os.environ.get("MCP_ALLOWED_TOOLS", "").split(",")
+    if t.strip()
+)
+_audit_log = logging.getLogger(SERVER_NAME + ".audit")
+
 # JSON-RPC error codes
 PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
@@ -161,7 +171,16 @@ def handle_request(msg):
         arguments = params.get("arguments") or {}
         if not name:
             return _error(req_id, INVALID_PARAMS, "missing tool name")
+        # P1-3: allow-list + audit
+        if _ALLOWED_TOOLS and name not in _ALLOWED_TOOLS:
+            _audit_log.warning("DENIED tool=%s (not in MCP_ALLOWED_TOOLS)", name)
+            return _error(req_id, INVALID_PARAMS,
+                          "tool '%s' is not allowed" % name)
+        _audit_log.info("CALL tool=%s args_keys=%s", name,
+                        sorted(arguments.keys()) if isinstance(arguments, dict) else [])
         result = tools.call_tool(_client_singleton(), name, arguments)
+        _audit_log.info("RESULT tool=%s status=%s", name,
+                        result.get("status", "?") if isinstance(result, dict) else "?")
         is_error = result.get("status") == "error"
         return _result(req_id, {
             "content": [{"type": "text",

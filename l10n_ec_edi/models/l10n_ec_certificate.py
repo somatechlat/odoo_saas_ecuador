@@ -130,6 +130,7 @@ class L10nEcCertificate(models.Model):
             try:
                 p12_data = base64.b64decode(record.content)
             except Exception:
+                record.state = "invalid"
                 raise ValidationError(_("Invalid certificate file format"))
 
             # Load P12 with password
@@ -140,8 +141,12 @@ class L10nEcCertificate(models.Model):
                     )
                 )
             except ValueError as e:
+                # Cualquier fallo de carga invalida el certificado: el
+                # texto del error varía según la versión de 'cryptography'
+                # ("Invalid MAC", "invalid password", error de OpenSSL...),
+                # pero en todos los casos el P12 no es utilizable.
+                record.state = "invalid"
                 if "password" in str(e).lower() or "mac" in str(e).lower():
-                    record.state = "invalid"
                     raise ValidationError(
                         _(
                             "Invalid password for P12 certificate. "
@@ -150,9 +155,11 @@ class L10nEcCertificate(models.Model):
                     )
                 raise ValidationError(_("Invalid P12 file: %s") % str(e))
             except Exception as e:
+                record.state = "invalid"
                 raise ValidationError(_("Could not load P12 file: %s") % str(e))
 
             if not certificate:
+                record.state = "invalid"
                 raise ValidationError(_("No certificate found in P12 file"))
 
             # Extract certificate metadata
@@ -172,9 +179,16 @@ class L10nEcCertificate(models.Model):
                 # Serial Number
                 record.serial_number = str(certificate.serial_number)
 
-                # Dates
-                record.issue_date = certificate.not_valid_before_utc.date()
-                record.expiration_date = certificate.not_valid_after_utc.date()
+                # Dates.  cryptography < 42 no expone not_valid_*_utc: sin
+                # el fallback la extracción falla EN SILENCIO (el warning de
+                # abajo) y el certificado queda sin vigencia validada.
+                not_before = getattr(certificate, "not_valid_before_utc", None)
+                not_after = getattr(certificate, "not_valid_after_utc", None)
+                if not_before is None or not_after is None:
+                    not_before = certificate.not_valid_before
+                    not_after = certificate.not_valid_after
+                record.issue_date = not_before.date()
+                record.expiration_date = not_after.date()
 
             except Exception as e:
                 _logger.warning("Could not extract certificate metadata: %s", e)

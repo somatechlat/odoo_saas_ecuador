@@ -109,6 +109,12 @@ class AccountRetention(models.Model):
     l10n_ec_authorization_date = fields.Datetime(
         string="Authorization Date", copy=False
     )
+    l10n_ec_sri_auth_number = fields.Char(
+        string="SRI Authorization Number",
+        copy=False,
+        readonly=True,
+        help="numeroAutorizacion del SRI (requisito legal del RIDE).",
+    )
 
     # Lines
     retention_line_ids = fields.One2many(
@@ -622,6 +628,8 @@ class AccountRetention(models.Model):
                         record.l10n_ec_authorization_date = response["date"]
                     except (ValueError, TypeError):
                         pass
+                if response.get("authorization_number"):
+                    record.l10n_ec_sri_auth_number = response["authorization_number"]
                 xml = response.get("xml")
                 if xml:
                     if isinstance(xml, str):

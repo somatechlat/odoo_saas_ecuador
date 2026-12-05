@@ -13,8 +13,13 @@ The produced signature is exactly the shape the SRI validates:
 * ``ds:Signature`` enveloped (appended to the document root);
 * ``ds:SignedInfo`` with exactly TWO ``ds:Reference`` entries:
 
-  1. ``URI=""`` for the document itself, with the ``enveloped-signature``
-     and canonical C14N transforms (and NO ``Type`` attribute);
+  1. ``URI="#comprobante"`` for the document root (SRI Ficha Técnica: the
+     root element carries ``id="comprobante"`` and the Reference MUST point
+     at it — verified live against celcer.sri.gob.ec on 2026-12-04: an
+     empty ``URI=""`` is rejected at authorization with
+     "El nodo [comprobante] no se encuentra firmado"), with the
+     ``enveloped-signature`` and canonical C14N transforms (and NO
+     ``Type`` attribute);
   2. ``URI="#SignedProperties-..."`` with
      ``Type="http://uri.etsi.org/01903#SignedProperties"``;
 
@@ -195,6 +200,18 @@ def sign_xml(xml_content, p12_binary, p12_password, signing_time=None):
     ref_props_id = "Reference-%s" % uuid.uuid4().hex
     props_id = "SignedProperties-%s" % uuid.uuid4().hex
 
+    # SRI Ficha Técnica: la Reference del documento debe apuntar al nodo
+    # raíz id="comprobante" (URI="#comprobante").  Con URI="" el SRI
+    # rechaza en autorización con "El nodo [comprobante] no se encuentra
+    # firmado" (evidencia en vivo, celcer.sri.gob.ec, 2026-12-04).
+    root_id = doc.get("id") or doc.get("Id")
+    if not root_id:
+        raise XadesError(
+            "el nodo raíz del comprobante debe tener el atributo "
+            "id=\"comprobante\" (Ficha Técnica SRI): sin él la firma no "
+            "puede referenciar al nodo comprobante"
+        )
+
     signature = etree.Element(ds("Signature"), nsmap={"ds": DSIG_NS})
     signature.set("Id", signature_id)
 
@@ -204,10 +221,11 @@ def sign_xml(xml_content, p12_binary, p12_password, signing_time=None):
     sig_method = etree.SubElement(signed_info, ds("SignatureMethod"))
     sig_method.set("Algorithm", RSA_SHA1)
 
-    # Reference 1: the document (enveloped signature).
+    # Reference 1: the document (enveloped signature).  SRI exige que
+    # apunte al nodo raíz del comprobante.
     ref_doc = etree.SubElement(signed_info, ds("Reference"))
     ref_doc.set("Id", ref_doc_id)
-    ref_doc.set("URI", "")
+    ref_doc.set("URI", "#%s" % root_id)
     transforms = etree.SubElement(ref_doc, ds("Transforms"))
     trans_env = etree.SubElement(transforms, ds("Transform"))
     trans_env.set("Algorithm", ENVELOPED_SIGNATURE)

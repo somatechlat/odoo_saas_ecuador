@@ -592,6 +592,22 @@ class L10nEcCompanySetupWizard(models.TransientModel):
             except Exception as exc:  # pragma: no cover - entorno sin CoA
                 chart_message = f" (Plan de cuentas no instalado: {exc})"
 
+        # --- Documentos tributarios (l10n_latam) ------------------------
+        # Ecuador: los diarios de compras/ventas deben numerar con
+        # documentos tributarios (FACTURA 001-001-000000001, codDoc SRI,
+        # RIDE).
+        enabled_docs, skipped_docs = self._l10n_ec_enable_latam_documents(company)
+        docs_message = ""
+        if enabled_docs:
+            docs_message = " Documentos tributarios activados en %d diario(s)." % (
+                enabled_docs
+            )
+        if skipped_docs:
+            docs_message += (
+                " %d diario(s) ya emitieron documentos validados y conservan "
+                "su numeración." % skipped_docs
+            )
+
         # --- Plantilla de negocio: cargar productos/proveedores ---------
         template_message = ""
         if self.business_template_id:
@@ -620,9 +636,15 @@ class L10nEcCompanySetupWizard(models.TransientModel):
             "params": {
                 "title": _("✅ Empresa Configurada"),
                 "message": _(
-                    "La empresa %s ha sido configurada correctamente para Ecuador.%s%s%s"
+                    "La empresa %s ha sido configurada correctamente para Ecuador.%s%s%s%s"
                 )
-                % (self.company_name, chart_message, template_message, demo_message),
+                % (
+                    self.company_name,
+                    chart_message,
+                    docs_message,
+                    template_message,
+                    demo_message,
+                ),
                 "type": "success",
                 "sticky": False,
                 "next": {
@@ -633,6 +655,39 @@ class L10nEcCompanySetupWizard(models.TransientModel):
                 },
             },
         }
+
+    def _l10n_ec_enable_latam_documents(self, company):
+        """Activa la numeración de documentos tributarios (l10n_latam) en
+        los diarios de compras/ventas de la empresa.
+
+        En Ecuador los diarios de compras/ventas deben emitir documentos
+        tributarios (FACTURA 001-001-000000001, codDoc SRI, RIDE).  El campo
+        ``l10n_latam_use_documents`` solo puede activarse ANTES de que el
+        diario tenga facturas validadas (constraint de
+        l10n_latam_invoice_document): los diarios que ya emitieron
+        documentos se reportan como omitidos, nunca se fuerza la
+        numeración retroactiva.
+
+        :return: ``(activados, omitidos)``.
+        """
+        Journal = self.env["account.journal"]
+        if "l10n_latam_use_documents" not in Journal._fields:
+            return 0, 0
+        journals = Journal.search(
+            [
+                ("company_id", "=", company.id),
+                ("type", "in", ("sale", "purchase")),
+                ("l10n_latam_use_documents", "=", False),
+            ]
+        )
+        enabled = skipped = 0
+        for journal in journals:
+            try:
+                journal.l10n_latam_use_documents = True
+                enabled += 1
+            except ValidationError:
+                skipped += 1
+        return enabled, skipped
 
     def _install_demo_data(self, company):
         """

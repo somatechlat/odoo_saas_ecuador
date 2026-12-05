@@ -67,6 +67,40 @@ class TestCompanySetupWizard(common.TransactionCase):
         wizard.action_configure_company()
         self.assertEqual(company.chart_template, "ec")
 
+    def test_configure_enables_latam_documents_on_journals(self):
+        """Ecuador: diarios de compras/ventas numeran documentos tributarios
+        (FACTURA 001-001-000000001, codDoc SRI, RIDE)."""
+        Journal = self.env["account.journal"]
+        if "l10n_latam_use_documents" not in Journal._fields:
+            self.skipTest("l10n_latam_invoice_document no instalado")
+        # Empresa limpia (sin facturas validadas): el único momento en que
+        # latam permite activar la numeración de documentos.
+        company = self.env["res.company"].create({"name": "EMPRESA DOCS EC"})
+        Journal.create(
+            {"name": "Ventas DOCS", "type": "sale", "code": "DVE", "company_id": company.id}
+        )
+        Journal.create(
+            {
+                "name": "Compras DOCS",
+                "type": "purchase",
+                "code": "DCO",
+                "company_id": company.id,
+            }
+        )
+        wizard = self._make_wizard()
+        enabled, skipped = wizard._l10n_ec_enable_latam_documents(company)
+        self.assertEqual(enabled, 2)
+        self.assertEqual(skipped, 0)
+        for journal in Journal.search(
+            [("company_id", "=", company.id), ("type", "in", ("sale", "purchase"))]
+        ):
+            self.assertTrue(
+                journal.l10n_latam_use_documents,
+                "El diario %s debe numerar documentos tributarios" % journal.name,
+            )
+        # Idempotente: una segunda pasada no activa nada más.
+        self.assertEqual(wizard._l10n_ec_enable_latam_documents(company), (0, 0))
+
     def test_contribuyente_especial_writes_resolution(self):
         wizard = self._make_wizard(
             contribuyente_especial="CAR-12345",

@@ -63,6 +63,12 @@ class PosOrder(models.Model):
     l10n_ec_authorization_date = fields.Datetime(
         string="Authorization Date", copy=False
     )
+    l10n_ec_sri_auth_number = fields.Char(
+        string="SRI Authorization Number",
+        copy=False,
+        readonly=True,
+        help="numeroAutorizacion del SRI (requisito legal del RIDE).",
+    )
     l10n_ec_last_transmission_date = fields.Datetime(
         string="Last Transmission", copy=False, readonly=True
     )
@@ -378,6 +384,8 @@ class PosOrder(models.Model):
             if status == "AUTORIZADO":
                 order.l10n_ec_sri_status = "authorized"
                 order.l10n_ec_authorization_date = response.get("date") or fields.Datetime.now()
+                if response.get("authorization_number"):
+                    order.l10n_ec_sri_auth_number = response["authorization_number"]
                 order.l10n_ec_transmission_error = False
             elif status == "NO AUTORIZADO":
                 order.l10n_ec_sri_status = "rejected"

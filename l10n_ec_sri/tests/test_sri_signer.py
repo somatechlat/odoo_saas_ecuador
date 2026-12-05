@@ -8,7 +8,8 @@ These tests load the REAL implementation module
 signature against the SRI Ficha Técnica / ETSI TS 101 903 (XAdES-BES):
 
 * enveloped ``ds:Signature`` with exactly TWO ``ds:Reference`` entries
-  (``URI=""`` without Type + SignedProperties reference with
+  (``URI="#comprobante"`` pointing at the root ``id="comprobante"``
+  without Type + SignedProperties reference with
   ``Type="http://uri.etsi.org/01903#SignedProperties"``);
 * ``xades:SigningCertificate`` (CertDigest SHA-1 over DER + IssuerSerial);
 * RSA-SHA1 over C14N(SignedInfo); SHA-1 digests; SigningTime UTC.
@@ -152,8 +153,12 @@ class TestXadesBES(_TestCaseBase):
         refs = signed_info.findall("{%s}Reference" % DSIG_NS)
         self.assertEqual(len(refs), 2, "XAdES-BES requires exactly 2 references")
 
-        # Reference 1: the document (enveloped), no Type attribute.
-        self.assertEqual(refs[0].get("URI"), "")
+        # Reference 1: the document root (enveloped), no Type attribute.
+        # SRI exige URI="#comprobante": con URI="" el SRI responde
+        # "El nodo [comprobante] no se encuentra firmado" al autorizar
+        # (evidencia en vivo, celcer.sri.gob.ec, 2026-12-04).
+        self.assertEqual(doc.get("id"), "comprobante")
+        self.assertEqual(refs[0].get("URI"), "#comprobante")
         self.assertIsNone(refs[0].get("Type"))
         algs = [t.get("Algorithm") for t in refs[0].find("{%s}Transforms" % DSIG_NS)]
         self.assertIn(xades.ENVELOPED_SIGNATURE, algs)
@@ -286,6 +291,12 @@ class TestXadesBES(_TestCaseBase):
     def test_17_bad_xml_raises(self):
         with self.assertRaises(xades.XadesError):
             self._sign(xml=b"<factura><unclosed>")
+
+    def test_18_root_id_required_for_document_reference(self):
+        """Sin id en la raíz no puede existir Reference="#comprobante"."""
+        bad = SAMPLE_XML.replace(b' id="comprobante"', b"")
+        with self.assertRaises(xades.XadesError):
+            self._sign(xml=bad)
 
 
 # ---------------------------------------------------------------------------

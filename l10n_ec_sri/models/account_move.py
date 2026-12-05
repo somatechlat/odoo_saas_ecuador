@@ -26,6 +26,13 @@ class AccountMove(models.Model):
     l10n_ec_authorization_date = fields.Datetime(
         string="Authorization Date", copy=False
     )
+    l10n_ec_sri_auth_number = fields.Char(
+        string="SRI Authorization Number",
+        copy=False,
+        readonly=True,
+        help="numeroAutorizacion del SRI (requisito legal del RIDE, "
+        "Anexo 3 RDE).",
+    )
     l10n_ec_sri_error = fields.Text(string="SRI Error Message", copy=False)
 
     def action_check_sri(self):
@@ -51,6 +58,8 @@ class AccountMove(models.Model):
                 move.l10n_ec_sri_error = False
                 if response.get("date"):
                     move.l10n_ec_authorization_date = response["date"]
+                if response.get("authorization_number"):
+                    move.l10n_ec_sri_auth_number = response["authorization_number"]
 
                 # The authorization service returns the authorized XML under
                 # the "xml" key (see l10n_ec.sri.service.check_authorization).

@@ -104,9 +104,10 @@ class SriService(models.AbstractModel):
         :param access_key: 49-digit key
         :param environment: '1'/'test' or '2'/'production' (defaults to the
                             company's configured environment)
-        :return: Dict {status, date, xml, messages}. status is one of
-                 'AUTORIZADO', 'NO AUTORIZADO', 'EN PROCESO', 'PENDING'
-                 (no authorization recorded yet) or 'ERROR'.
+        :return: Dict {status, date, xml, authorization_number, messages}.
+                 status is one of 'AUTORIZADO', 'NO AUTORIZADO',
+                 'EN PROCESO', 'PENDING' (no authorization recorded yet) or
+                 'ERROR'.
 
         'EN PROCESO' and 'PENDING' are retryable states: they are returned
         as such and NEVER masked as connection failures.  Parsing issues
@@ -149,6 +150,9 @@ class SriService(models.AbstractModel):
             "status": state,
             "date": getattr(auth, "fechaAutorizacion", None),
             "xml": getattr(auth, "comprobante", None),
+            # Número de autorización del SRI: requisito legal del RIDE
+            # (Anexo 3 RDE) y de la trazabilidad del comprobante.
+            "authorization_number": getattr(auth, "numeroAutorizacion", None),
             "messages": [],
         }
 

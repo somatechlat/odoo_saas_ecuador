@@ -88,6 +88,12 @@ class StockPicking(models.Model):
     )
     l10n_ec_sri_response = fields.Text("SRI Response")
     l10n_ec_xml_data = fields.Binary("XML File", attachment=True)
+    l10n_ec_sri_auth_number = fields.Char(
+        string="SRI Authorization Number",
+        copy=False,
+        readonly=True,
+        help="numeroAutorizacion del SRI (requisito legal del RIDE).",
+    )
 
     # ------------------------------------------------------------------
     # Computed helpers consumed by the QWeb XML template
@@ -326,6 +332,8 @@ class StockPicking(models.Model):
             if status == "AUTORIZADO":
                 record.l10n_ec_sri_status = "authorized"
                 record.l10n_ec_sri_response = "AUTORIZADO %s" % response.get("date")
+                if response.get("authorization_number"):
+                    record.l10n_ec_sri_auth_number = response["authorization_number"]
             elif status == "NO AUTORIZADO":
                 record.l10n_ec_sri_status = "rejected"
                 record.l10n_ec_sri_response = "\n".join(response.get("messages") or [])

@@ -4,6 +4,9 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.addons.l10n_ec_edi.models.access_key import AccessKey
 from . import sri_catalog
 import base64
+import datetime
+from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 # =========================================================================
 # SRI 2026 CONFIGURACIÓN
@@ -261,6 +264,43 @@ class AccountMove(models.Model):
                         "fecha de emisión."
                     )
                     % move.display_name
+                )
+
+            # Fecha de emisión vs calendario ECUATORIANO (America/Guayaquil).
+            # El SRI rechaza en recepción con error 65 (FECHA EMISIÓN
+            # EXTEMPORANEA) si la fecha es futura para su servidor o está
+            # fuera de la tolerancia de 129600 minutos (90 días) — evidencia
+            # en vivo, celcer.sri.gob.ec, 2026-12-04.  El calendario de
+            # referencia es el de Ecuador: a las 19:00 EC el día UTC ya
+            # avanzado produce exactamente este rechazo.
+            ec_today = datetime.datetime.now(ZoneInfo("America/Guayaquil")).date()
+            if move.invoice_date > ec_today:
+                raise ValidationError(
+                    _(
+                        "No se puede generar la clave de acceso SRI de "
+                        "%(move)s: la fecha de emisión %(date)s es futura "
+                        "para el calendario ecuatoriano (hoy en Ecuador: "
+                        "%(today)s)."
+                    )
+                    % {
+                        "move": move.display_name,
+                        "date": move.invoice_date,
+                        "today": ec_today,
+                    }
+                )
+            if move.invoice_date < ec_today - timedelta(days=90):
+                raise ValidationError(
+                    _(
+                        "No se puede generar la clave de acceso SRI de "
+                        "%(move)s: la fecha de emisión %(date)s excede la "
+                        "tolerancia del SRI de 129600 minutos (90 días) "
+                        "contados desde hoy en Ecuador (%(today)s)."
+                    )
+                    % {
+                        "move": move.display_name,
+                        "date": move.invoice_date,
+                        "today": ec_today,
+                    }
                 )
 
             company = move.company_id

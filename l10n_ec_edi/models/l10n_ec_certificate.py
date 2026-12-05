@@ -299,10 +299,24 @@ class L10nEcCertificate(models.Model):
 
             except Exception as e:
                 _logger.warning("Could not extract certificate metadata: %s", e)
+                record.state = "invalid"
+                raise ValidationError(
+                    _(
+                        "Could not extract certificate validity dates: %s. "
+                        "The certificate cannot be activated without verified "
+                        "validity dates (P1-7)."
+                    )
+                    % str(e)
+                )
 
-            # Check expiration
+            # Check expiration — vigencia es REQUISITO, no fallback (P1-7)
             today = fields.Date.today()
-            if record.expiration_date and record.expiration_date < today:
+            if not record.expiration_date:
+                record.state = "invalid"
+                raise ValidationError(
+                    _("Certificate has no expiration date. Cannot activate.")
+                )
+            if record.expiration_date < today:
                 record.state = "expired"
                 raise ValidationError(
                     _("Certificate expired on %s. Please upload a valid certificate.")

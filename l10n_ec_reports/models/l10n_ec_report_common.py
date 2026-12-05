@@ -218,6 +218,70 @@ class L10nEcReportCommon(models.AbstractModel):
         return rows
 
     @api.model
+    def _extract_l10n_ec_retention_rows(self, retention, invoice=None):
+        """l10n_ec.retention -> report rows (same shape as
+        _extract_retention_lines).  P0-4 bridge so retentions created in
+        the l10n_ec_sri purchase flow feed ATS/libros."""
+        invoice = invoice if invoice is not None else retention.invoice_id
+        fecha_factura = ""
+        comprobante = ""
+        if invoice:
+            fecha_factura = (
+                invoice.invoice_date.strftime("%Y-%m-%d")
+                if invoice.invoice_date
+                else ""
+            )
+            comprobante = (
+                invoice.l10n_latam_document_number or invoice.name or ""
+            )
+        rows = []
+        for line in retention.tax_ids:
+            tax = line.tax_id  # account.tax
+            tax_name = tax.name or ""
+            group_name = (tax.tax_group_id.name or "") if tax.tax_group_id else ""
+            combined = (tax_name + " " + group_name).lower()
+            if "isd" in combined:
+                kind = "isd"
+            elif "iva" in combined:
+                kind = "iva"
+            else:
+                kind = "ir"
+            # Derive SRI code from tax name (e.g. "IVA 70%" -> "729") or
+            # fall back to the tax's own code field if present.
+            code = getattr(tax, "l10n_ec_sri_code", "") or ""
+            if not code and tax_name:
+                import re
+                m = re.search(r"\b(\d{3}[A-Z]?)\b", tax_name)
+                code = m.group(1) if m else ""
+            rows.append(
+                {
+                    "kind": kind,
+                    "code": code,
+                    "name": tax_name,
+                    "base": line.base_amount,
+                    "percent": abs(tax.amount) if tax.amount else 0.0,
+                    "amount": line.amount,
+                    "numero": retention.name or "",
+                    "fecha": (
+                        retention.date_issue.strftime("%Y-%m-%d")
+                        if retention.date_issue
+                        else ""
+                    ),
+                    "autorizacion": retention.l10n_ec_sri_access_key or "",
+                    "partner": retention.partner_id.name or "",
+                    "identificacion": retention.partner_id.vat or "",
+                    "comprobante": comprobante,
+                    "fecha_factura": fecha_factura,
+                    "state": (
+                        "posted"
+                        if retention.l10n_ec_sri_status == "authorized"
+                        else "draft"
+                    ),
+                }
+            )
+        return rows
+
+    @api.model
     def _extract_invoice_row(self, inv):
         """account.move -> raw invoice dict for report_lib (see its docs)."""
         partner = inv.partner_id
@@ -294,6 +358,20 @@ class L10nEcReportCommon(models.AbstractModel):
             )
             for retention in retention_objs:
                 retentions.extend(self._extract_retention_lines(retention, inv))
+        # P0-4: l10n_ec.retention (from l10n_ec_sri purchase flow) must also
+        # feed ATS/libros — previously only account.retention was queried
+        # and withholdings from the SRI module silently disappeared.
+        if "l10n_ec.retention" in self.env:
+            l10n_ec_rets = self.env["l10n_ec.retention"].search(
+                [
+                    ("invoice_id", "=", inv.id),
+                    ("l10n_ec_sri_status", "in", ["authorized", "sent"]),
+                ]
+            )
+            for retention in l10n_ec_rets:
+                retentions.extend(
+                    self._extract_l10n_ec_retention_rows(retention, inv)
+                )
 
         # --- flags --------------------------------------------------------
         country_code = partner.country_id.code or "EC"
@@ -420,20 +498,32 @@ class L10nEcReportCommon(models.AbstractModel):
     @api.model
     def _retention_flat_rows(self, date_from, date_to, company):
         """Every retention issued by the company in the period."""
-        if "account.retention" not in self.env:
-            return []
-        retentions = self.env["account.retention"].search(
-            [
-                ("date", ">=", date_from),
-                ("date", "<=", date_to),
-                ("state", "=", "posted"),
-                ("company_id", "=", company.id),
-            ],
-            order="date, id",
-        )
         rows = []
-        for retention in retentions:
-            rows.extend(self._extract_retention_lines(retention))
+        if "account.retention" in self.env:
+            retentions = self.env["account.retention"].search(
+                [
+                    ("date", ">=", date_from),
+                    ("date", "<=", date_to),
+                    ("state", "=", "posted"),
+                    ("company_id", "=", company.id),
+                ],
+                order="date, id",
+            )
+            for retention in retentions:
+                rows.extend(self._extract_retention_lines(retention))
+        # P0-4: also collect l10n_ec.retention (SRI purchase flow)
+        if "l10n_ec.retention" in self.env:
+            l10n_ec_rets = self.env["l10n_ec.retention"].search(
+                [
+                    ("date_issue", ">=", date_from),
+                    ("date_issue", "<=", date_to),
+                    ("l10n_ec_sri_status", "in", ["authorized", "sent"]),
+                    ("company_id", "=", company.id),
+                ],
+                order="date_issue, id",
+            )
+            for retention in l10n_ec_rets:
+                rows.extend(self._extract_l10n_ec_retention_rows(retention))
         return rows
 
     # ------------------------------------------------------------------

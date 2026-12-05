@@ -29,7 +29,11 @@ class SriService(models.AbstractModel):
         Factory method to create a Zeep Client with proper timeouts and settings.
         """
         try:
-            settings = Settings(strict=False, xml_huge_tree=True)
+            # P3-5: xml_huge_tree=False + resolve_entities=False — harden
+            # against billion-laughs / entity-expansion bombs in XML.
+            # SRI responses are small documents; no huge-tree need.
+            settings = Settings(strict=False, xml_huge_tree=False,
+                                resolve_entities=False)
             transport = Transport(timeout=30, operation_timeout=30)
             return Client(wsdl=url, settings=settings, transport=transport)
         except Exception as e:

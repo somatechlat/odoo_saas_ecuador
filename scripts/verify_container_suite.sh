@@ -49,10 +49,12 @@ python3 /opt/odoo/odoo-bin -c /var/lib/odoo/odoo.conf -d $DB \
   --test-enable --stop-after-init \
   --http-port=8175 --workers=0 --max-cron-threads=0 \
   --logfile=$LOG
-echo "EXIT=\$?"
+ODOO_RC=\$?
+echo "EXIT=\$ODOO_RC"
 grep -E "odoo.tests.result" $LOG | tail -3
 grep -E "FAIL:|ERROR:" $LOG | head -15
 echo "RESULT_LINES=\$(grep -c 'odoo.tests.result' $LOG 2>/dev/null)"
+exit \$ODOO_RC
 EOF
   rc=$?
   echo "docker-exec rc=$rc"

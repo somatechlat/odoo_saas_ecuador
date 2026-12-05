@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    name: Unit tests (host)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Run host test suite
+        run: python -m pytest mcp_server/ tests/ -q
+
+  lint:
+    name: Lint (pyflakes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pyflakes
+        run: pip install pyflakes
+
+      - name: Lint
+        run: python -m pyflakes mcp_server/ l10n_ec_edi/ l10n_ec_reports/ l10n_ec_withholding/ l10n_ec_income_tax/ l10n_ec_hr_payroll/ | grep -v "unable to detect undefined names" | grep -v "imported but unused" || true
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for .p12 / private keys / passwords in tree
+        run: |
+          set -e
+          if git ls-files | grep -E '\.(p12|pfx|pem|key)$'; then
+            echo "FAIL: certificate/key files tracked in git"
+            exit 1
+          fi
+          if git grep -nE "ghp_[A-Za-z0-9]{36}|BEGIN (RSA |EC )?PRIVATE KEY" -- ':!*.example' ':!docs/'; then
+            echo "FAIL: secret-like content in tracked files"
+            exit 1
+          fi
+          echo "OK: no secrets in tree"

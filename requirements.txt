@@ -1,14 +1,18 @@
 # Python dependencies for Odoo Ecuador Localization
 # Install with: pip install -r requirements.txt
+#
+# P3-6: versions pinned with ~= (compatible release) to the versions that
+# passed live SRI certification (2026-12-04) and the full test suite.
+# Upgrades must re-run the certification suite before adoption.
 
 # SRI SOAP Integration
-zeep>=4.2.0
+zeep~=4.3.2
 
 # XAdES Digital Signature
-cryptography>=41.0.0
+cryptography~=48.0.0
 
 # XML Processing
-lxml>=4.9.0
+lxml~=6.0.2
 
 # HTTP Requests
-requests>=2.31.0
+requests~=2.34.2

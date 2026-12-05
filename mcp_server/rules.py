@@ -831,7 +831,8 @@ def months_of_service(start_date, end_date):
 
 
 def fondos_reserva_amount(total_income, months_of_service=None,
-                          reserve_mode="mensualizado", pending_months=1):
+                          reserve_mode="mensualizado", pending_months=1,
+                          rate=None, eligibility_months=None):
     """Fondos de reserva pendientes de pago al liquidar (CT arts. 195-197).
 
     * Tasa legal: 8,33% (art. 196) sobre la TOTALIDAD de la remuneración
@@ -844,15 +845,19 @@ def fondos_reserva_amount(total_income, months_of_service=None,
       que l10n_ec_liquidacion_wizard._compute_fondos_reserva).
     * ``pending_months``: mensualidades retenidas aún no pagadas (el wizard
       toma las del año en curso: desde max(contrato, 1-ene) hasta el fin).
+    * ``rate`` / ``eligibility_months``: override from Odoo config (P2-7).
     """
     if reserve_mode != "acumulado":
         return 0.0
+    effective_rate = rate if rate is not None else FONDOS_RESERVA_RATE
+    effective_months = (eligibility_months if eligibility_months is not None
+                        else FONDOS_RESERVA_ELIGIBILITY_MONTHS)
     if (months_of_service is None
-            or months_of_service < FONDOS_RESERVA_ELIGIBILITY_MONTHS):
+            or months_of_service < effective_months):
         return 0.0
     months = max(0, int(pending_months or 0))
     base = max(0.0, float(total_income))
-    return round(base * FONDOS_RESERVA_RATE / 100.0 * months, 2)
+    return round(base * effective_rate / 100.0 * months, 2)
 
 
 def calculate_liquidation(wage, days_worked=30, sbu=SBU_2026,
@@ -860,7 +865,8 @@ def calculate_liquidation(wage, days_worked=30, sbu=SBU_2026,
                           patronal_rate=IESS_PATRONAL_RATE,
                           extra_income=0.0, advances=0.0, income_tax=0.0,
                           months_of_service=None, reserve_mode="mensualizado",
-                          pending_months=1):
+                          pending_months=1, fondos_rate=None,
+                          fondos_eligibility_months=None):
     """
     Décimo tercero / décimo cuarto / fondos de reserva + neto.
     Mirrors l10n_ec.payslip computes. Base legal: Código del Trabajo —
@@ -873,7 +879,9 @@ def calculate_liquidation(wage, days_worked=30, sbu=SBU_2026,
     decimo_tercero = round(total_income / 12.0, 2)
     decimo_cuarto = round(float(sbu) / 360.0 * days_worked, 2)
     fondos = fondos_reserva_amount(total_income, months_of_service,
-                                   reserve_mode, pending_months)
+                                   reserve_mode, pending_months,
+                                   rate=fondos_rate,
+                                   eligibility_months=fondos_eligibility_months)
     iess = iess_amounts(total_income,
                         personal_rate=personal_rate, patronal_rate=patronal_rate)
     warnings = list(iess["warnings"])

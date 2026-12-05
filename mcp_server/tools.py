@@ -1170,6 +1170,12 @@ def tool_calculate_liquidation(client, args):
                                      str(rules.IESS_PERSONAL_RATE)))
     patr = float(client.config_param("l10n_ec.iess_aporte_patronal",
                                      str(rules.IESS_PATRONAL_RATE)))
+    # P2-7: read fondos de reserva config from Odoo (single source of truth)
+    fondos_rate = float(client.config_param(
+        "l10n_ec.fondos_reserva", str(rules.FONDOS_RESERVA_RATE)))
+    fondos_months = int(client.config_param(
+        "l10n_ec.fondos_reserva_meses",
+        str(rules.FONDOS_RESERVA_ELIGIBILITY_MONTHS)))
     if args.get("include_tax", False):
         year = period_end.year
         rows = client.search_read("l10n_ec.tax.table", [("year", "=", year)],
@@ -1234,7 +1240,9 @@ def tool_calculate_liquidation(client, args):
         income_tax=income_tax,
         months_of_service=(int(months) if months is not None else None),
         reserve_mode=reserve_mode,
-        pending_months=(int(pending) if pending is not None else 1))
+        pending_months=(int(pending) if pending is not None else 1),
+        fondos_rate=fondos_rate,
+        fondos_eligibility_months=fondos_months)
     liq.update({"status": "ok", "employee_id": employee_id,
                 "sbu": float(sbu),
                 "warnings": warnings + liq.get("warnings", [])})

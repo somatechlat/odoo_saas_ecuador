@@ -124,6 +124,11 @@ class AccountRetention(models.Model):
     invoice_id = fields.Many2one(
         "account.move", string="Related Bill", domain=[("move_type", "=", "in_invoice")]
     )
+    origin_payment_id = fields.Many2one(
+        "account.payment",
+        string="Origin Payment",
+        help="Payment that triggered this ISD retention (LRETE arts. 155-162).",
+    )
 
     l10n_ec_isd_exemption_reason = fields.Selection(
         [

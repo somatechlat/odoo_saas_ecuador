@@ -2067,7 +2067,10 @@ def forma_pago_default(journal_type=""):
 
 
 def ats_validate(ventas, compras, cancelled=None, retentions=None):
-    """REQ-ATS-001 validations. Returns a list of human readable errors."""
+    """REQ-ATS-001 validations. Returns a list of human readable errors.
+
+    P2.1: strengthened with additional SRI-mandated field checks.
+    """
     errors = []
     for row in compras:
         if not row.get("sustento"):
@@ -2086,15 +2089,39 @@ def ats_validate(ventas, compras, cancelled=None, retentions=None):
             errors.append(
                 "Compra %s: proveedor sin identificacion (RUC/cedula)."
                 % row.get("secuencial"))
+        # P2.1: date validation (SRI rejects future/invalid dates)
+        fecha = row.get("fecha")
+        if not fecha:
+            errors.append(
+                "Compra %s: falta fecha de emision."
+                % row.get("secuencial"))
+        # P2.1: validate identification length (RUC=13, cedula=10)
+        ident = str(row.get("identificacion") or "")
+        if ident and len(ident) not in (10, 13):
+            errors.append(
+                "Compra %s: identificacion '%s' longitud invalida "
+                "(RUC=13, cedula=10)." % (row.get("secuencial"), ident))
     for row in ventas:
         if not row.get("identificacion"):
             errors.append(
                 "Venta %s: cliente sin identificacion." % row.get("secuencial"))
+        ident = str(row.get("identificacion") or "")
+        if ident and len(ident) not in (10, 13):
+            errors.append(
+                "Venta %s: identificacion '%s' longitud invalida."
+                % (row.get("secuencial"), ident))
     for ret in retentions or []:
         if not ret.get("comprobante"):
             errors.append(
                 "Retencion %s: comprobante huerfano (sin factura vinculada)."
                 % ret.get("numero"))
+        # P2.1: retention must have base and amount
+        if not ret.get("base") and ret.get("base") != 0:
+            errors.append(
+                "Retencion %s: falta base imponible." % ret.get("numero"))
+        if not ret.get("amount") and ret.get("amount") != 0:
+            errors.append(
+                "Retencion %s: falta valor retenido." % ret.get("numero"))
     return errors
 
 

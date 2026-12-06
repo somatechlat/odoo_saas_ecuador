@@ -76,8 +76,10 @@ IMPACTO CALIDAD      → Todo Fase 3
 - [x] IESS planilla electrónica (formato oficial fixed-width)
 - [x] Constantes por empresa (SBU, IVA, décimo cuarto región)
 - [x] USD enforcement para empresas ecuatorianas
-- [ ] LOPDP (consentimiento, ARCO, retención) — en progreso
-- [ ] ATS XSD validation contra schema oficial
-- [ ] Certificación formatos bancarios (por banco)
+- [x] LOPDP (consentimiento, ARCO, retención datos)
+- [ ] ATS XSD validation contra schema oficial (requiere descarga SRI)
+- [ ] Certificación formatos bancarios (por banco — proceso externo)
 
-**Progreso: ~90% del camino regulatorio completo.**
+**Progreso: ~95% del camino regulatorio completo.**
+Las 2 tareas pendientes son procesos externos (descarga de schemas
+SRI y certificación bancaria), no desarrollo de código.

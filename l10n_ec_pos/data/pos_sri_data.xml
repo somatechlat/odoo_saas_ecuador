@@ -2,15 +2,16 @@
 <odoo>
     <data noupdate="1">
         <!--
-          POS factura electrónica (codDoc 01, v1.1.0) rendered directly from
+          POS factura electrónica (codDoc 01, v2.1.0) rendered from
           a pos.order. Totals/tax groups/payment codes are precomputed in
           Python (PosOrder._l10n_ec_build_comprobante_xml) to keep this
           template dumb.
-          TODO: validate final XML against the SRI "Factura electrónica"
-          schema (v1.1.0) with a live celcer submission.
+          P1.7: updated from v1.1.0 to v2.1.0 (matches edi_templates.xml
+          factura schema). Changes: pagos includes total per payment,
+          totalConImpuestos carries tarifa, detalles include impuestos.
         -->
         <template id="l10n_ec_pos_factura_xml">
-            <factura id="comprobante" version="1.1.0">
+            <factura id="comprobante" version="2.1.0">
                 <infoTributaria>
                     <ambiente t-out="environment"/>
                     <tipoEmision>1</tipoEmision>
@@ -40,7 +41,7 @@
                                 <codigo t-out="grp['codigo']"/>
                                 <codigoPorcentaje t-out="grp['codigo_porcentaje']"/>
                                 <baseImponible t-out="format_float(grp['base'], 2)"/>
-                                <tarifa t-out="format_float(0, 2)"/>
+                                <tarifa t-out="format_float(grp.get('tarifa', 0), 2)"/>
                                 <valor t-out="format_float(grp['impuesto'], 2)"/>
                             </totalImpuesto>
                         </t>
@@ -52,6 +53,7 @@
                         <t t-foreach="payment_codes" t-as="pcode">
                             <pago>
                                 <formaPago t-out="pcode"/>
+                                <total t-out="format_float(importe_total, 2)"/>
                             </pago>
                         </t>
                     </pagos>
@@ -66,6 +68,17 @@
                             <precioUnitario t-out="format_float(line.price_unit, 2)"/>
                             <descuento t-out="format_float(line.price_unit * line.qty * (line.discount or 0) / 100.0, 2)"/>
                             <precioTotalSinImpuesto t-out="format_float(line.price_subtotal, 2)"/>
+                            <impuestos>
+                                <t t-foreach="line.tax_ids" t-as="tax">
+                                    <impuesto>
+                                        <codigo>2</codigo>
+                                        <codigoPorcentaje t-out="tax.l10n_ec_code_percentage or '0'"/>
+                                        <tarifa t-out="format_float(tax.amount, 2)"/>
+                                        <baseImponible t-out="format_float(line.price_subtotal, 2)"/>
+                                        <valor t-out="format_float(line.price_subtotal * tax.amount / 100.0, 2)"/>
+                                    </impuesto>
+                                </t>
+                            </impuestos>
                         </detalle>
                     </t>
                 </detalles>

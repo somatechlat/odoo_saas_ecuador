@@ -163,6 +163,13 @@ def split_document_number(number):
 # A "raw invoice" is a plain dict with this contract (built by the wizards
 # from account.move, or by unit tests synthetically):
 #
+# CURRENCY INVARIANT: every monetary value in this dict is denominated in
+# COMPANY currency (USD for the Ecuadorian books, ATS and tax forms).  The
+# extraction layer (l10n_ec_report_common) must convert invoice-currency
+# ORM fields first (use ``balance`` / ``amount_*_signed``, never
+# ``price_subtotal`` / ``amount_total``): mixing currencies here corrupts
+# every statutory report on foreign-currency invoices.
+#
 # {
 #   'id': int,
 #   'fecha': '2026-01-15',            # invoice_date

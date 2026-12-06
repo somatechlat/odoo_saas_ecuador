@@ -9,6 +9,22 @@ Shared ORM -> plain-dict extraction helpers for every statutory book, form
 and the ATS.  All *math* lives in ``l10n_ec_reports.report_lib`` (pure
 python, unit tested standalone); this model only converts Odoo records into
 the plain structures that library consumes.
+
+CURRENCY INVARIANT (enforced by tests/unit/test_currency_consistency.py):
+every monetary value extracted here is denominated in COMPANY currency
+(USD for Ecuadorian books, ATS and tax forms).  Invoice-currency fields
+(``price_subtotal``, ``price_total``, ``price_unit``, ``amount_total``,
+``amount_untaxed``, ``amount_tax``, ``amount_residual``...) must NEVER
+reach the report rows: a foreign-currency invoice would otherwise corrupt
+the books, the ATS and every tax form.  Company-currency ORM fields:
+
+* ``account.move.line``: ``balance``, ``debit``, ``credit`` (always
+  ``company_currency_id``) and ``tax_base_amount``;
+* ``account.move``: ``amount_total_signed``, ``amount_untaxed_signed``,
+  ``amount_tax_signed`` (signed = company currency);
+* retention models (``account.retention.line``, ``l10n_ec.retention.line``):
+  their ``currency_id`` is the COMPANY currency, so ``base`` /
+  ``base_amount`` / ``amount`` are company-currency amounts.
 """
 
 import logging
@@ -178,7 +194,12 @@ class L10nEcReportCommon(models.AbstractModel):
 
     @api.model
     def _extract_retention_lines(self, retention, invoice=None):
-        """Flatten one account.retention into report rows (one per line)."""
+        """Flatten one account.retention into report rows (one per line).
+
+        ``account.retention.line.base`` / ``.amount`` are Monetary in the
+        RETENTION currency, which is ``company_id.currency_id`` (company
+        currency - satisfies the module currency invariant).
+        """
         invoice = invoice if invoice is not None else retention.invoice_id
         fecha_factura = ""
         comprobante = ""
@@ -221,7 +242,12 @@ class L10nEcReportCommon(models.AbstractModel):
     def _extract_l10n_ec_retention_rows(self, retention, invoice=None):
         """l10n_ec.retention -> report rows (same shape as
         _extract_retention_lines).  P0-4 bridge so retentions created in
-        the l10n_ec_sri purchase flow feed ATS/libros."""
+        the l10n_ec_sri purchase flow feed ATS/libros.
+
+        ``l10n_ec.retention.line.base_amount`` / ``.amount`` are Monetary
+        in ``company_id.currency_id`` (company currency - satisfies the
+        module currency invariant).
+        """
         invoice = invoice if invoice is not None else retention.invoice_id
         fecha_factura = ""
         comprobante = ""
@@ -282,8 +308,35 @@ class L10nEcReportCommon(models.AbstractModel):
         return rows
 
     @api.model
+    def _invoice_line_base_company(self, line, inv):
+        """Untaxed base of one invoice line in COMPANY currency.
+
+        ``line.price_subtotal`` is in INVOICE currency and would corrupt the
+        books/ATS/tax forms on foreign-currency invoices.  ``line.balance``
+        (``debit - credit``) is the SAME untaxed subtotal already converted
+        to ``company_currency_id`` by Odoo at the move's own rate, so it is
+        the authoritative accounting amount.
+
+        Sign: the raw-invoice contract stores POSITIVE amounts (that is how
+        ``account.move`` stores ``price_subtotal`` for every move type),
+        while ``balance`` flips sign with the move direction.  A line whose
+        movement runs against the direction of its move (e.g. a
+        negative-quantity line) is a genuinely negative base and keeps its
+        sign instead of being folded positive by ``abs()``.
+        """
+        base = abs(line.balance)
+        debit_positive = inv.move_type in ("in_invoice", "out_refund")
+        if line.balance and (line.balance > 0) != debit_positive:
+            base = -base
+        return base
+
+    @api.model
     def _extract_invoice_row(self, inv):
-        """account.move -> raw invoice dict for report_lib (see its docs)."""
+        """account.move -> raw invoice dict for report_lib (see its docs).
+
+        Every amount below is in COMPANY currency (see the module docstring
+        for the currency invariant).
+        """
         partner = inv.partner_id
         is_sale = inv.move_type.startswith("out")
         latam = inv.l10n_latam_document_type_id
@@ -303,6 +356,8 @@ class L10nEcReportCommon(models.AbstractModel):
             tp_id = lib.TP_ID_PROV.get(partner.l10n_ec_identifier_type, "03")
 
         # --- invoice lines: base + tariff buckets -------------------------
+        # Company currency: the base is taken from ``balance`` (never
+        # ``price_subtotal``, which is INVOICE currency).
         lines = []
         for line in inv.invoice_line_ids:
             rates = []
@@ -316,13 +371,15 @@ class L10nEcReportCommon(models.AbstractModel):
                     rates.append(tax.amount)
             lines.append(
                 {
-                    "base": line.price_subtotal,
+                    "base": self._invoice_line_base_company(line, inv),
                     "rates": rates,
                     "no_objeto": no_objeto,
                 }
             )
 
         # --- tax lines: IVA / ICE / withholdings --------------------------
+        # ``balance`` is ``debit - credit`` = always COMPANY currency; the
+        # raw contract takes its ABSOLUTE value (see report_lib docs).
         tax_lines = []
         for line in inv.line_ids:
             tax = line.tax_line_id
@@ -420,7 +477,11 @@ class L10nEcReportCommon(models.AbstractModel):
             "sustento": inv.l10n_ec_sustento_code or "",
             "lines": lines,
             "tax_lines": tax_lines,
-            "total": inv.amount_total,
+            # Company currency: ``amount_total`` is INVOICE currency; the
+            # ``_signed`` variant is converted to ``company_currency_id``.
+            # ``abs()`` keeps the raw-contract convention (POSITIVE totals
+            # for every move type, refunds handled by invoice_sign()).
+            "total": abs(inv.amount_total_signed),
             "state": inv.state,
             "is_export": is_export,
             "is_import": is_import,

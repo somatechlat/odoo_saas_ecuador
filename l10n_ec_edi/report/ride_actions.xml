@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  RIDE report actions (SRI Anexo 3 RDE): every electronic document needs a
+  printable "Representación Impresa del Documento Electrónico".
+
+  * action_ride_invoice    -> account.move        (codDoc 01/03/04/05)
+  * action_ride_retention  -> account.retention   (codDoc 07)
+
+  Self-contained A4 paper format (Odoo 18 core defines no
+  "web.paperformat_a4"; same approach as l10n_ec_hr_payroll).
+-->
+<odoo>
+    <data>
+
+        <record id="paperformat_ride" model="report.paperformat">
+            <field name="name">A4 - RIDE Ecuador</field>
+            <field name="format">A4</field>
+            <field name="orientation">Portrait</field>
+            <field name="margin_top">20</field>
+            <field name="margin_bottom">20</field>
+            <field name="margin_left">10</field>
+            <field name="margin_right">10</field>
+            <field name="header_line" eval="False"/>
+            <field name="header_spacing">5</field>
+            <field name="dpi">90</field>
+        </record>
+
+        <!-- ============ RIDE de facturas / notas de crédito y débito ============
+             model account.move; bound to the invoice Print menu. -->
+        <record id="action_ride_invoice" model="ir.actions.report">
+            <field name="name">RIDE - Documento Electrónico</field>
+            <field name="model">account.move</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">l10n_ec_edi.report_ride_invoice</field>
+            <field name="report_file">l10n_ec_edi.report_ride_invoice</field>
+            <field name="binding_model_id" ref="account.model_account_move"/>
+            <field name="binding_type">report</field>
+            <field name="binding_view_types">list,form</field>
+            <field name="paperformat_id" ref="paperformat_ride"/>
+        </record>
+
+        <!-- ============ RIDE del comprobante de retención ======================
+             account.retention is owned by l10n_ec_withholding, which DEPENDS
+             on this module (a ref to its ir.model would make l10n_ec_edi
+             uninstallable alone).  The binding is therefore resolved by
+             search at load time; l10n_ec_withholding re-applies it on its
+             own install (data/ride_retention_binding.xml) so the Print-menu
+             binding is guaranteed regardless of install order. -->
+        <record id="action_ride_retention" model="ir.actions.report">
+            <field name="name">RIDE - Comprobante de Retención</field>
+            <field name="model">account.retention</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">l10n_ec_edi.report_ride_retention</field>
+            <field name="report_file">l10n_ec_edi.report_ride_retention</field>
+            <field name="binding_model_id" search="[('model', '=', 'account.retention')]"/>
+            <field name="binding_type">report</field>
+            <field name="binding_view_types">list,form</field>
+            <field name="paperformat_id" ref="paperformat_ride"/>
+        </record>
+
+    </data>
+</odoo>

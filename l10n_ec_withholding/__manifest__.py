@@ -48,6 +48,7 @@ Complete withholding management for Ecuador:
         "data/retention_crons.xml",
         "data/retention_tariff_data.xml",
         "data/retention_template.xml",
+        "data/ride_retention_binding.xml",
         "views/account_retention_views.xml",
         "wizard/retention_wizard_views.xml",
         "views/account_move_views_fixed.xml",

@@ -11,7 +11,7 @@ from the manifests (they silently never load), e.g. l10n_ec_edi's
 edi_templates.xml and l10n_ec_sri's account_move_xml_template.xml.
 
 Covers:
-* every data/security/views file on disk is listed in its manifest
+* every data/security/views/report file on disk is listed in its manifest
 * the previously-missing entries are now required manifest members
 * known-unloadable legacy files are excluded ON PURPOSE (documented)
 * every XML data/view file is well-formed
@@ -26,7 +26,10 @@ import xml.dom.minidom
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 MODULES = ("l10n_ec_edi", "l10n_ec_sri")
-DATA_DIRS = ("data", "security", "views")
+DATA_DIRS = ("data", "security", "views", "report")
+# Only manifest-loadable data files (Odoo loads XML/CSV from the manifest
+# data list; python files under report/ are code, e.g. l10n_ec_sri/report/).
+DATA_FILE_EXTS = (".xml", ".csv")
 
 # Files that exist on disk but must NOT be loaded: they target Odoo < 18
 # models removed in Odoo 18 (account.account.template, account.tax.template,
@@ -71,6 +74,8 @@ def _files_on_disk(module):
             continue
         for root, _dirs, names in os.walk(abs_dir):
             for name in names:
+                if not name.endswith(DATA_FILE_EXTS):
+                    continue
                 full = os.path.join(root, name)
                 relpath = os.path.relpath(full, os.path.join(_REPO_ROOT, module))
                 found.add("%s/%s" % (module, relpath))

@@ -40,6 +40,9 @@ This module provides full SRI electronic invoicing:
         "data/edi_templates.xml",
         "data/edi_crons.xml",
         "views/l10n_ec_certificate_views.xml",
+        "report/ride_invoice_report.xml",
+        "report/ride_retention_report.xml",
+        "report/ride_actions.xml",
     ],
     "images": ["static/description/banner.png"],
     "external_dependencies": {

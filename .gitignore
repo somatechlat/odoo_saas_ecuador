@@ -133,3 +133,24 @@ secrets/
 *.p7b
 *.key
 *.pem
+
+# === SECURITY: Never commit these ===
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*.secret
+*.token
+id_rsa*
+id_ed25519*
+*.keystore
+*.jks
+*.truststore

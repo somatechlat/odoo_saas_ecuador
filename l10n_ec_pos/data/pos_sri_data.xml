@@ -14,7 +14,7 @@
             <factura id="comprobante" version="2.1.0">
                 <infoTributaria>
                     <ambiente t-out="environment"/>
-                    <tipoEmision>1</tipoEmision>
+                    <tipoEmision t-out="tipo_emision"/>
                     <razonSocial t-out="company.name[:300]"/>
                     <nombreComercial t-if="company.l10n_ec_commercial_name"
                                      t-out="company.l10n_ec_commercial_name[:300]"/>
@@ -69,13 +69,13 @@
                             <descuento t-out="format_float(line.price_unit * line.qty * (line.discount or 0) / 100.0, 2)"/>
                             <precioTotalSinImpuesto t-out="format_float(line.price_subtotal, 2)"/>
                             <impuestos>
-                                <t t-foreach="line.tax_ids" t-as="tax">
+                                <t t-foreach="line_tax_map.get(line.id, [])" t-as="ltax">
                                     <impuesto>
-                                        <codigo>2</codigo>
-                                        <codigoPorcentaje t-out="tax.l10n_ec_code_percentage or '0'"/>
-                                        <tarifa t-out="format_float(tax.amount, 2)"/>
-                                        <baseImponible t-out="format_float(line.price_subtotal, 2)"/>
-                                        <valor t-out="format_float(line.price_subtotal * tax.amount / 100.0, 2)"/>
+                                        <codigo t-out="ltax['codigo']"/>
+                                        <codigoPorcentaje t-out="ltax['codigo_porcentaje']"/>
+                                        <tarifa t-out="format_float(ltax['tarifa'], 2)"/>
+                                        <baseImponible t-out="format_float(ltax['base'], 2)"/>
+                                        <valor t-out="format_float(ltax['valor'], 2)"/>
                                     </impuesto>
                                 </t>
                             </impuestos>

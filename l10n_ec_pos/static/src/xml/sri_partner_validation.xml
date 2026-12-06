@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+
+    <!--
+        SRI Partner Validation UI — injected into the POS partner editor.
+        Adds a validation button + status badge next to the identification field.
+    -->
+    <t t-name="l10n_ec_pos.SriPartnerValidation" t-inherit="point_of_sale.PartnerDetailsEdit" t-inherit-mode="extension">
+        <!-- Add SRI validation row after the VAT/identification field -->
+        <xpath expr="//field[@name='vat']/.." position="after">
+            <div class="sri-validation-row mb-2">
+                <button class="btn btn-primary btn-sm sri-validate-btn"
+                        t-on-click="onSriValidate"
+                        t-att-disabled="sriState.checking">
+                    <i class="fa fa-search" t-if="!sriState.checking"/>
+                    <i class="fa fa-spinner fa-spin" t-if="sriState.checking"/>
+                    <span class="ms-1">
+                        <t t-if="sriState.checking">Consultando SRI...</t>
+                        <t t-else="">Validar en SRI</t>
+                    </span>
+                </button>
+
+                <!-- Validation result badge -->
+                <span t-if="sriState.checked and sriState.valid"
+                      class="badge bg-success ms-2">
+                    <i class="fa fa-check-circle"/> VÁLIDO — SRI
+                    <t t-if="sriState.idType"> (<t t-esc="sriState.idType"/>)</t>
+                </span>
+
+                <span t-if="sriState.checked and !sriState.valid and sriState.error"
+                      class="badge bg-danger ms-2">
+                    <i class="fa fa-times-circle"/> <t t-esc="sriState.error"/>
+                </span>
+
+                <span t-if="sriState.checked and !sriState.valid and !sriState.error"
+                      class="badge bg-warning ms-2">
+                    <i class="fa fa-exclamation-triangle"/> No verificado
+                </span>
+            </div>
+
+            <!-- SRI data preview (auto-populated fields) -->
+            <div t-if="sriState.data and sriState.valid" class="sri-data-preview mb-2 p-2 border rounded bg-light">
+                <div class="row">
+                    <div class="col-6">
+                        <small class="text-muted">Razón Social:</small>
+                        <div><strong t-esc="sriState.data.razon_social"/></div>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Tipo:</small>
+                        <div t-esc="sriState.data.tipo_contribuyente"/>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Estado:</small>
+                        <div>
+                            <span class="badge" t-att-class="sriState.data.estado === 'ACTIVO' ? 'bg-success' : 'bg-danger'"
+                                  t-esc="sriState.data.estado"/>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted">Régimen:</small>
+                        <div t-esc="sriState.data.regimen or sriState.data.regimen_rimpe"/>
+                    </div>
+                    <div class="col-12" t-if="sriState.data.actividad_economica">
+                        <small class="text-muted">Actividad Económica:</small>
+                        <div><small t-esc="sriState.data.actividad_economica"/></div>
+                    </div>
+                </div>
+            </div>
+        </xpath>
+    </t>
+
+</templates>

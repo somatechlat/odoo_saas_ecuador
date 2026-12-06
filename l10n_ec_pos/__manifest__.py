@@ -30,6 +30,7 @@ SRI electronic invoicing integration for Point of Sale:
     "depends": [
         "point_of_sale",
         "l10n_ec_edi",
+        "l10n_ec_base",
     ],
     "data": [
         "views/pos_config_views.xml",

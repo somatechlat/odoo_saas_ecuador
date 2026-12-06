@@ -198,10 +198,25 @@ class PosOrder(models.Model):
     # XML generation (integration hook)
     # ==================================================================
     def _l10n_ec_prepare_tax_groups(self):
-        """SRI Table 16/17 aggregates from POS lines (codigo, base, impuesto)."""
+        """SRI Table 16/17 aggregates from POS lines.
+
+        Uses the REAL l10n_ec.tax.code catalog resolver from l10n_ec_edi
+        (`_get_sri_tax_codes`) — never string-matches on tax names.
+        Production-grade: handles IVA 15%/5%/0%/No Objeto/Exento, ICE,
+        IRBPNR, ISD with exact SRI codes.
+        """
         from collections import defaultdict
 
-        grouped = defaultdict(lambda: {"base": 0.0, "impuesto": 0.0})
+        edi_format = self.env["account.edi.format"].search(
+            [("code", "=", "l10n_ec_edi")], limit=1
+        )
+        if not edi_format:
+            raise UserError(_(
+                "l10n_ec_edi is not installed — cannot resolve SRI tax codes. "
+                "Install l10n_ec_edi to generate electronic vouchers."
+            ))
+
+        grouped = defaultdict(lambda: {"base": 0.0, "impuesto": 0.0, "tarifa": 0.0})
         for line in self.lines:
             if line.tax_ids:
                 taxes_res = line.tax_ids.compute_all(
@@ -213,21 +228,26 @@ class PosOrder(models.Model):
                 )
                 for tax_val in taxes_res["taxes"]:
                     tax = self.env["account.tax"].browse(tax_val["id"])
-                    sri_code = "3" if "ICE" in tax.name else "2"
-                    sri_perc = "0"
-                    if "15%" in tax.name:
-                        sri_perc = "4"
-                    elif "0%" in tax.name:
-                        sri_perc = "0"
-                    key = (sri_code, sri_perc)
+                    # REAL SRI catalog resolver — raises UserError if
+                    # unresolvable (never invents codes).
+                    sri_code, sri_perc = edi_format._get_sri_tax_codes(tax)
+                    key = (sri_code, str(sri_perc))
                     grouped[key]["base"] += tax_val["base"]
                     grouped[key]["impuesto"] += tax_val["amount"]
+                    # SRI tarifa: the percentage from the catalog rate
+                    grouped[key]["tarifa"] = round(float(tax.amount or 0.0), 2)
             else:
-                # No tax -> IVA 0% (codigo 2, porcentaje 0)
+                # No tax -> IVA 0% (codigo 2, codigoPorcentaje 0)
                 grouped[("2", "0")]["base"] += line.price_subtotal
         return [
-            {"codigo": c, "codigo_porcentaje": p, "base": v["base"], "impuesto": v["impuesto"]}
-            for (c, p), v in grouped.items()
+            {
+                "codigo": c,
+                "codigo_porcentaje": p,
+                "base": v["base"],
+                "impuesto": v["impuesto"],
+                "tarifa": v["tarifa"],
+            }
+            for (c, p), v in sorted(grouped.items())
         ]
 
     def _l10n_ec_prepare_payment_codes(self):
@@ -258,6 +278,44 @@ class PosOrder(models.Model):
                 codes.append(code)
         return codes or ["20"]
 
+    def _l10n_ec_prepare_line_taxes(self, line):
+        """SRI <impuesto> entries for a POS line (detalle level).
+
+        Uses the REAL l10n_ec.tax.code catalog resolver from l10n_ec_edi
+        (`_get_sri_tax_codes`) — never references non-existent fields.
+        Returns list of dicts: {codigo, codigo_porcentaje, tarifa, base, valor}.
+        """
+        edi_format = self.env["account.edi.format"].search(
+            [("code", "=", "l10n_ec_edi")], limit=1
+        )
+        if not edi_format:
+            raise UserError(_(
+                "l10n_ec_edi is not installed — cannot resolve SRI tax codes."
+            ))
+
+        result = []
+        if not line.tax_ids:
+            return result
+
+        taxes_res = line.tax_ids.compute_all(
+            line.price_unit * (1 - (line.discount or 0.0) / 100.0),
+            currency=self.currency_id,
+            quantity=line.qty,
+            product=line.product_id,
+            partner=self.partner_id,
+        )
+        for tax_val in taxes_res["taxes"]:
+            tax = self.env["account.tax"].browse(tax_val["id"])
+            sri_code, sri_perc = edi_format._get_sri_tax_codes(tax)
+            result.append({
+                "codigo": sri_code,
+                "codigo_porcentaje": str(sri_perc),
+                "tarifa": round(float(tax.amount or 0.0), 2),
+                "base": round(tax_val["base"], 2),
+                "valor": round(tax_val["amount"], 2),
+            })
+        return result
+
     def _l10n_ec_build_comprobante_xml(self):
         """
         Render the electronic factura XML (codDoc 01) for this POS ticket.
@@ -270,12 +328,17 @@ class PosOrder(models.Model):
         total_descuento = sum(
             (l.price_unit * l.qty * (l.discount or 0.0) / 100.0) for l in self.lines
         )
+
+        # tipoEmision: 1=normal, 2=contingencia (SRI Ficha Técnica §3.1)
+        tipo_emision = "2" if self.l10n_ec_is_contingency else "1"
+
         values = {
             "order": self,
             "company": self.company_id,
             "environment": (
                 "1" if self.company_id.l10n_ec_sri_environment == "test" else "2"
             ),
+            "tipo_emision": tipo_emision,
             "access_key": self.l10n_ec_sri_access_key,
             "fecha_emision": date_order.strftime("%d/%m/%Y"),
             "partner": self.partner_id or self.config_id.l10n_ec_default_partner_id,
@@ -287,6 +350,10 @@ class PosOrder(models.Model):
             "importe_total": self.amount_total,
             "tax_groups": self._l10n_ec_prepare_tax_groups(),
             "payment_codes": self._l10n_ec_prepare_payment_codes(),
+            "line_tax_map": {
+                line.id: self._l10n_ec_prepare_line_taxes(line)
+                for line in self.lines
+            },
             "format_float": lambda x, p: ("%." + str(p) + "f") % x,
         }
         return self.env["ir.qweb"]._render(
@@ -483,6 +550,18 @@ class PosOrder(models.Model):
     # ==================================================================
     def action_pos_order_paid(self):
         """Auto-transmit in 'online' mode right after payment."""
+        # SRI 2026: Consumidor Final sales without identification
+        # are limited to $50 (Ficha Técnica §3.4).
+        for order in self:
+            if order._l10n_ec_is_consumidor_final() and order.amount_total > 50.0:
+                raise UserError(_(
+                    "SRI 2026: Consumidor Final sales without RUC/cédula "
+                    "are limited to $50.00.\n\n"
+                    "Ticket total: $%.2f\n\n"
+                    "To complete this sale:\n"
+                    "1. Ask the customer for their RUC or cédula, OR\n"
+                    "2. Split the sale into multiple tickets of $50 or less."
+                ) % order.amount_total)
         res = super().action_pos_order_paid()
         for order in self:
             config = order.config_id

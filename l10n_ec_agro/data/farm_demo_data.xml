@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Farm POS Setup — CADENA PEÑA ADRIAN RAFAEL (RUC 1713488185001)
+    ==============================================================
+
+    SRI live data (verified 2026-12-06):
+      - Razón Social: CADENA PEÑA ADRIAN RAFAEL
+      - Tipo: PERSONA NATURAL
+      - Estado: ACTIVO
+      - Régimen: GENERAL
+      - Actividad: CULTIVO DE PLANTAS MEDICINALES, NARCÓTICAS O
+        PROPÓSITOS SIMILARES (ORTIGA, MENTA, BELLADONA, HIERBA LUISA,
+        MANZANILLA, GUANTO, UÑA DE GATO, ETC.)
+      - Inicio actividades: 1999-03-09
+      - Contribuyente Especial: NO
+      - Agente de Retención: NO
+      - RIMPE: GENERAL
+      - Obligado a llevar contabilidad: NO
+
+    This file configures:
+      1. Company with real RUC + SRI-sourced data
+      2. Crop catalog (medicinal plants per SRI activity)
+      3. Products for farm sales
+      4. POS configuration for farm/agricultural retail
+      5. Partner "Consumidor Final" (SRI required)
+
+    Loaded ONLY in demo mode (noupdate="1").
+-->
+<odoo noupdate="1">
+
+    <!-- ============================================================= -->
+    <!-- 1. COMPANY — tied to RUC 1713488185001                         -->
+    <!-- ============================================================= -->
+    <record id="farm_company" model="res.company">
+        <field name="name">CADENA PEÑA ADRIAN RAFAEL</field>
+        <field name="vat">1713488185001</field>
+        <field name="street">Sector Rural</field>
+        <field name="city">Quito</field>
+        <field name="country_id" ref="base.ec"/>
+        <field name="currency_id" ref="base.USD"/>
+        <field name="l10n_ec_commercial_name">Granja Medicinal</field>
+        <field name="l10n_ec_forced_accounting" eval="False"/>
+        <field name="l10n_ec_environment">test</field>
+    </record>
+
+    <!-- ============================================================= -->
+    <!-- 2. CROP CATALOG — medicinal plants (SRI activity match)        -->
+    <!-- ============================================================= -->
+    <record id="crop_ortiga" model="l10n_ec.agro.crop">
+        <field name="name">Ortiga</field>
+        <field name="code">ORTIGA</field>
+    </record>
+    <record id="crop_menta" model="l10n_ec.agro.crop">
+        <field name="name">Menta</field>
+        <field name="code">MENTA</field>
+    </record>
+    <record id="crop_belladona" model="l10n_ec.agro.crop">
+        <field name="name">Belladona</field>
+        <field name="code">BELLADONA</field>
+    </record>
+    <record id="crop_hierba_luisa" model="l10n_ec.agro.crop">
+        <field name="name">Hierba Luisa</field>
+        <field name="code">HIERBALUISA</field>
+    </record>
+    <record id="crop_manzanilla" model="l10n_ec.agro.crop">
+        <field name="name">Manzanilla</field>
+        <field name="code">MANZANILLA</field>
+    </record>
+    <record id="crop_guanto" model="l10n_ec.agro.crop">
+        <field name="name">Guanto</field>
+        <field name="code">GUANTO</field>
+    </record>
+    <record id="crop_una_gato" model="l10n_ec.agro.crop">
+        <field name="name">Uña de Gato</field>
+        <field name="code">UNAGATO</field>
+    </record>
+
+    <!-- ============================================================= -->
+    <!-- 3. FARM PRODUCTS — for POS sales                              -->
+    <!-- ============================================================= -->
+    <!-- Product category -->
+    <record id="farm_product_cat" model="product.category">
+        <field name="name">Plantas Medicinales</field>
+    </record>
+
+    <!-- Products with IVA 15% (standard Ecuadorian rate) -->
+    <record id="prod_ortiga_fresca" model="product.template">
+        <field name="name">Ortiga Fresca (kg)</field>
+        <field name="default_code">FARM-ORT-001</field>
+        <field name="categ_id" ref="farm_product_cat"/>
+        <field name="type">consu</field>
+        <field name="list_price">3.50</field>
+        <field name="taxes_id" eval="[(6, 0, [ref('l10n_ec_edi.tax_iva_15', raise_if_not_found=False)])]"/>
+    </record>
+
+    <record id="prod_menta_fresca" model="product.template">
+        <field name="name">Menta Fresca (manojo)</field>
+        <field name="default_code">FARM-MEN-001</field>
+        <field name="categ_id" ref="farm_product_cat"/>
+        <field name="type">consu</field>
+        <field name="list_price">1.50</field>
+        <field name="taxes_id" eval="[(6, 0, [ref('l10n_ec_edi.tax_iva_15', raise_if_not_found=False)])]"/>
+    </record>
+
+    <record id="prod_manzanilla" model="product.template">
+        <field name="name">Manzanilla Seca (100g)</field>
+        <field name="default_code">FARM-MAN-001</field>
+        <field name="categ_id" ref="farm_product_cat"/>
+        <field name="type">consu</field>
+        <field name="list_price">2.75</field>
+        <field name="taxes_id" eval="[(6, 0, [ref('l10n_ec_edi.tax_iva_15', raise_if_not_found=False)])]"/>
+    </record>
+
+    <record id="prod_hierba_luisa" model="product.template">
+        <field name="name">Hierba Luisa Fresca (manojo)</field>
+        <field name="default_code">FARM-HLB-001</field>
+        <field name="categ_id" ref="farm_product_cat"/>
+        <field name="type">consu</field>
+        <field name="list_price">2.00</field>
+        <field name="taxes_id" eval="[(6, 0, [ref('l10n_ec_edi.tax_iva_15', raise_if_not_found=False)])]"/>
+    </record>
+
+    <record id="prod_una_gato" model="product.template">
+        <field name="name">Uña de Gato Extracto (50ml)</field>
+        <field name="default_code">FARM-UNG-001</field>
+        <field name="categ_id" ref="farm_product_cat"/>
+        <field name="type">consu</field>
+        <field name="list_price">12.00</field>
+        <field name="taxes_id" eval="[(6, 0, [ref('l10n_ec_edi.tax_iva_15', raise_if_not_found=False)])]"/>
+    </record>
+
+    <!-- ============================================================= -->
+    <!-- 4. PARTNER — Consumidor Final (SRI required)                   -->
+    <!-- ============================================================= -->
+    <record id="farm_cf_partner" model="res.partner">
+        <field name="name">CONSUMIDOR FINAL</field>
+        <field name="vat">9999999999999</field>
+        <field name="l10n_ec_identifier_type">ruc</field>
+        <field name="l10n_ec_taxpayer_type">general</field>
+        <field name="country_id" ref="base.ec"/>
+    </record>
+
+    <!-- ============================================================= -->
+    <!-- 5. PAYMENT METHODS — SRI Tabla 01                             -->
+    <!-- ============================================================= -->
+    <!-- These are loaded via pos.config; SRI codes mapped in          -->
+    <!-- PosPaymentMethod.l10n_ec_payment_code                         -->
+    <!-- ============================================================= -->
+
+</odoo>

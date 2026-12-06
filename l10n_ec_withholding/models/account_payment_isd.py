@@ -2,28 +2,44 @@
 """
 ISD (Impuesto a la Salida de Divisas) sobre pagos al exterior.
 
-Legal basis — Ecuador ONLY:
-  - Ley Reformatoria para la Equidad Tributaria (LRETE) arts. 155-162.
-    Art. 162: tarifa general 5%.
+Legal basis — Ecuador ONLY (LRTI arts. 155-162, inserted by the Ley
+Reformatoria para la Equidad Tributaria):
+  - Art. 155: the tax hits every "transferencia, envío o traslado de
+    divisas desde el Ecuador al exterior" — i.e. ALL payments to
+    non-residents / foreign entities, not only DAU import settlements.
+  - Art. 159: exemptions (imports at 0%, treaties, etc.).
+  - Art. 162: general rate 5%.
   - Reglamento para la Aplicación del ISD (D.E. 1064, R.O. 771-S,
     08-VI-2016 y reformas).
-  - Exenciones: LRETE art. 159.
 
-The law taxes ALL "transferencias, envíos y traslados de divisas al
-exterior" — payments to non-residents, foreign entities, or offshore
-accounts. Previously ISD was only computed on DAU (import customs);
-this module extends it to every outgoing foreign payment.
+Until now the ISD was only computed by ``l10n_ec_customs`` on the DAU
+(``l10n_ec.import.dau``).  This model extends ``account.payment`` so
+every outgoing payment abroad self-withholds the ISD:
 
-Design:
-  - `account.payment` is extended with ISD fields.
-  - On `action_post`, if ISD is applicable and not yet withheld, an
-    `account.retention` with an ISD line (tax_type='6') is created.
-  - Rate is read from `ir.config_parameter` key `l10n_ec.isd_rate`
-    (default 5.0, expressed as percentage).
-  - Exemptions per LRETE art. 159 are selectable and documented.
+  - ``l10n_ec_isd_applicable``: True for payments to a non-resident
+    partner or made in a foreign currency (the "salida de divisas").
+    Inbound receipts are NEVER a salida de divisas (art. 155 taxes the
+    salida, not the entrada), so they are never applicable.
+  - ``l10n_ec_isd_amount``: payment amount × rate / 100, zero for
+    domestic payments and for exempt cases.
+  - ``l10n_ec_isd_exemption_reason``: documented art. 159 exemptions.
+  - The rate comes from the ``ir.config_parameter``
+    ``l10n_ec.isd_rate`` (percentage, default 5.0 — art. 162) and can be
+    overridden per payment.
+  - On ``action_post`` an ``account.retention`` (comprobante de
+    retención, SRI tax type 6 = ISD) is auto-created with the ISD line
+    unless it was already withheld.
 """
-from odoo import models, fields, api, _
-from odoo.exceptions import UserError
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError, ValidationError
+
+# LRTI art. 162: general ISD rate (percentage).
+DEFAULT_ISD_RATE = 5.0
+# ir.config_parameter key holding the ISD rate as a percentage.
+ISD_RATE_PARAM = "l10n_ec.isd_rate"
+# Shipped l10n_ec.withholding.tax codes per rate
+# (data/retention_codes_2026.xml: isd_5 / isd_2_5 / isd_0).
+_ISD_TAX_CODE_BY_RATE = {5.0: "isd_5", 2.5: "isd_2_5", 0.0: "isd_0"}
 
 
 class AccountPaymentISD(models.Model):
@@ -31,119 +47,164 @@ class AccountPaymentISD(models.Model):
 
     l10n_ec_isd_applicable = fields.Boolean(
         string="ISD Aplicable",
-        compute="_compute_l10n_ec_isd",
+        compute="_compute_l10n_ec_isd_applicable",
         store=True,
         readonly=False,
-        help="True when this payment constitutes a transfer of foreign "
-             "currency abroad (LRETE arts. 155-162). Auto-detected from "
-             "partner residency and payment currency; can be overridden.",
+        help="True when this payment is a salida de divisas (LRTI arts. "
+             "155-162): an outbound payment to a non-resident / foreign "
+             "entity or made in a foreign currency. Inbound receipts are "
+             "never subject to ISD (art. 155 taxes the salida).",
     )
     l10n_ec_isd_rate = fields.Float(
         string="ISD Rate (%)",
-        compute="_compute_l10n_ec_isd",
-        store=True,
-        readonly=False,
         digits=(5, 2),
-        help="ISD rate. Default from ir.config_parameter "
-             "'l10n_ec.isd_rate' (5% per LRETE art. 162).",
+        default=lambda self: self._l10n_ec_isd_default_rate(),
+        help="ISD rate in percent applied to this payment. Defaults to "
+             "the '%s' ir.config_parameter (5%% per LRTI art. 162); the "
+             "2026 differentiated rate for productive-sector imports is "
+             "2.5%% (Acuerdo MPCEI-MPCEI-2026-0003-A)." % ISD_RATE_PARAM,
     )
-    l10n_ec_isd_amount = fields.Monetary(
+    l10n_ec_isd_amount = fields.Float(
         string="ISD Amount",
-        compute="_compute_l10n_ec_isd",
+        compute="_compute_l10n_ec_isd_amount",
         store=True,
         readonly=False,
-        currency_field="currency_id",
-        help="ISD amount to withhold = payment amount × rate / 100.",
+        digits=(12, 2),
+        help="ISD to self-withhold = payment amount x rate / 100. Zero "
+             "for domestic payments, inbound receipts and exempt cases.",
     )
     l10n_ec_isd_exemption_reason = fields.Selection(
         [
-            ("none", "No exento (tarifa general del ISD)"),
-            ("cash_3sbu", "Efectivo hasta 3 SBU por salida (USD 1.446,00 en 2026)"),
-            ("transfer_3sbu", "Transferencias hasta 3 SBU por quincena"),
-            ("cards", "Tarjetas de crédito/débito hasta USD 5.188,26 por año (2025-2027)"),
-            ("external_financing", "Financiamiento externo a >= 180 días"),
-            ("international_orgs", "Organismos internacionales y misiones diplomáticas"),
-            ("exempt_imports", "Importaciones exentas (combustibles, farmacéutico, maquinaria/energía)"),
-            ("import", "Exento — importación de bienes (LRETE art. 159.1)"),
-            ("debt_service", "Exento — servicio de deuda externa (art. 159.2)"),
-            ("treaty", "Exento — tratado internacional (art. 159.3)"),
-            ("central_bank", "Exento — operaciones BCE (art. 159.4)"),
-            ("other", "Otra exención (documentar)"),
+            ("none", "No exento (tarifa general del ISD, art. 162)"),
+            (
+                "exempt_import",
+                "Importación exenta o tarifa 0% (art. 159 LRTI)",
+            ),
+            (
+                "treaty",
+                "Tratado internacional / convenio de doble imposición "
+                "(art. 159 LRTI)",
+            ),
+            ("other", "Otra exención legal (documentar)"),
         ],
-        string="ISD Exemption",
+        string="ISD Exemption Reason",
         default="none",
-        help="Exemption reason per LRETE art. 159. If set, ISD = 0.",
+        help="Exención del ISD (LRTI art. 159). If set, ISD = 0.",
     )
     l10n_ec_isd_exemption_note = fields.Text(
-        string="Exemption Note",
-        help="Legal documentation for the exemption (required when "
-             "exemption_reason ≠ 'none').",
+        string="ISD Exemption Note",
+        help="Legal documentation of the exemption (required when the "
+             "exemption reason is not 'none').",
     )
     l10n_ec_isd_withheld = fields.Boolean(
         string="ISD Withheld",
         default=False,
-        help="True once the ISD retention has been created.",
+        help="True once the ISD retention has been created for this "
+             "payment.",
     )
     l10n_ec_isd_retention_id = fields.Many2one(
         "account.retention",
         string="ISD Retention",
         readonly=True,
-        help="Auto-created retention document for the ISD withholding.",
+        copy=False,
+        ondelete="set null",
+        help="Comprobante de retención auto-created for the ISD "
+             "withholding.",
     )
+
+    # ------------------------------------------------------------------
+    # Rate configuration (ir.config_parameter)
+    # ------------------------------------------------------------------
+    @api.model
+    def _l10n_ec_isd_default_rate(self):
+        """
+        Configured ISD rate in percent (``l10n_ec.isd_rate``), default
+        5.0 (LRTI art. 162).  A malformed or negative value is a
+        configuration error, never a silent default.
+        """
+        raw = self.env["ir.config_parameter"].sudo().get_param(
+            ISD_RATE_PARAM, str(DEFAULT_ISD_RATE)
+        )
+        try:
+            rate = float(raw)
+        except (TypeError, ValueError):
+            raise UserError(
+                _(
+                    "Invalid '%s' ir.config_parameter value: %r. The ISD "
+                    "rate must be a number (percentage, e.g. 5.0)."
+                )
+                % (ISD_RATE_PARAM, raw)
+            )
+        if rate < 0.0:
+            raise UserError(
+                _("Invalid ISD rate %s: the rate cannot be negative (LRTI "
+                  "art. 162).") % rate
+            )
+        return rate
 
     # ------------------------------------------------------------------
     # Computation
     # ------------------------------------------------------------------
+    def _l10n_ec_isd_partner_is_non_resident(self):
+        """Partner tax-domiciled abroad (non-resident for the ISD)."""
+        self.ensure_one()
+        partner = self.partner_id
+        if not partner:
+            return False
+        country = partner.country_id or partner.commercial_partner_id.country_id
+        return bool(country) and country.code != "EC"
+
+    def _l10n_ec_isd_is_foreign_currency(self):
+        """Payment made in a currency other than the company currency."""
+        self.ensure_one()
+        currency = self.currency_id
+        company_currency = self.company_id.currency_id
+        return bool(currency and company_currency and currency != company_currency)
+
     @api.depends(
         "partner_id",
+        "partner_id.country_id",
         "currency_id",
+        "company_id",
+        "company_id.currency_id",
+        "payment_type",
+    )
+    def _compute_l10n_ec_isd_applicable(self):
+        """
+        ISD applies to the SALIDA de divisas (LRTI art. 155): outbound
+        payments to non-residents / foreign entities or made in foreign
+        currency.  Inbound receipts are a divisa ENTRADA — never taxed.
+        """
+        for payment in self:
+            is_salida = payment.payment_type == "outbound"
+            payment.l10n_ec_isd_applicable = is_salida and (
+                payment._l10n_ec_isd_partner_is_non_resident()
+                or payment._l10n_ec_isd_is_foreign_currency()
+            )
+
+    @api.depends(
         "amount",
-        "l10n_ec_isd_exemption_reason",
         "l10n_ec_isd_applicable",
         "l10n_ec_isd_rate",
+        "l10n_ec_isd_exemption_reason",
     )
-    def _compute_l10n_ec_isd(self):
-        ICP = self.env["ir.config_parameter"].sudo()
-        default_rate = float(ICP.get_param("l10n_ec.isd_rate", "5.0"))
+    def _compute_l10n_ec_isd_amount(self):
+        """
+        ISD = payment amount x rate / 100 (LRTI art. 162 rate: 5%).
+        Zero for domestic payments and for documented exemptions
+        (LRTI art. 159).
+        """
         for payment in self:
-            # Determine applicability
-            partner = payment.partner_id
-            is_foreign = False
-            if partner:
-                # Non-resident: country != Ecuador OR explicitly marked
-                ecuador = self.env.ref("base.ec", raise_if_not_found=False)
-                partner_country = (
-                    partner.country_id
-                    or (partner.commercial_partner_id.country_id)
-                )
-                if ecuador and partner_country and partner_country != ecuador:
-                    is_foreign = True
-                elif not partner_country:
-                    # Unknown country: if payment currency is not the
-                    # company currency, treat as potential foreign transfer.
-                    company_currency = payment.company_id.currency_id
-                    if (
-                        payment.currency_id
-                        and company_currency
-                        and payment.currency_id != company_currency
-                    ):
-                        is_foreign = True
-
-            payment.l10n_ec_isd_applicable = is_foreign
-
-            # Rate: use stored override or default from ICP
-            if not payment.l10n_ec_isd_rate:
-                payment.l10n_ec_isd_rate = default_rate
-
-            # Amount: zero when exempt or not applicable
-            if (
-                not payment.l10n_ec_isd_applicable
-                or payment.l10n_ec_isd_exemption_reason != "none"
-            ):
+            exempt = payment.l10n_ec_isd_exemption_reason not in (False, "none")
+            if not payment.l10n_ec_isd_applicable or exempt:
                 payment.l10n_ec_isd_amount = 0.0
             else:
+                rate = (
+                    payment.l10n_ec_isd_rate
+                    or payment._l10n_ec_isd_default_rate()
+                )
                 payment.l10n_ec_isd_amount = round(
-                    payment.amount * payment.l10n_ec_isd_rate / 100.0, 2
+                    payment.amount * rate / 100.0, 2
                 )
 
     # ------------------------------------------------------------------
@@ -151,15 +212,19 @@ class AccountPaymentISD(models.Model):
     # ------------------------------------------------------------------
     @api.constrains("l10n_ec_isd_exemption_reason", "l10n_ec_isd_exemption_note")
     def _check_isd_exemption_note(self):
+        """An exemption (LRTI art. 159) must be legally documented."""
         for payment in self:
             if (
                 payment.l10n_ec_isd_exemption_reason not in (False, "none")
                 and not payment.l10n_ec_isd_exemption_note
             ):
-                raise UserError(_(
-                    "ISD exemption '%s' requires a legal justification note "
-                    "(LRETE art. 159)."
-                ) % payment.l10n_ec_isd_exemption_reason)
+                raise ValidationError(
+                    _(
+                        "ISD exemption '%s' requires a legal justification "
+                        "note (LRTI art. 159)."
+                    )
+                    % payment.l10n_ec_isd_exemption_reason
+                )
 
     # ------------------------------------------------------------------
     # Auto-retention on post
@@ -169,40 +234,74 @@ class AccountPaymentISD(models.Model):
         for payment in self:
             if (
                 payment.l10n_ec_isd_applicable
-                and payment.l10n_ec_isd_amount > 0
+                and payment.l10n_ec_isd_amount > 0.0
                 and not payment.l10n_ec_isd_withheld
             ):
                 payment._l10n_ec_create_isd_retention()
         return res
 
-    def _l10n_ec_create_isd_retention(self):
-        """Create an `account.retention` with an ISD line for this payment."""
+    def _l10n_ec_isd_tax(self):
+        """
+        ``l10n_ec.withholding.tax`` (type 'isd') matching this payment's
+        ISD rate: the shipped code for the standard rates (isd_5 /
+        isd_2_5 / isd_0), otherwise any ISD code with the same
+        percentage.
+        """
         self.ensure_one()
-        # Find the ISD 5% withholding tax code
-        isd_tax = self.env["l10n_ec.withholding.tax"].search(
-            [("type", "=", "isd"), ("code", "=", "isd_5")], limit=1
+        rate = self.l10n_ec_isd_rate or self._l10n_ec_isd_default_rate()
+        Tax = self.env["l10n_ec.withholding.tax"]
+        code = _ISD_TAX_CODE_BY_RATE.get(rate)
+        if code:
+            tax = Tax.search(
+                [("type", "=", "isd"), ("code", "=", code)], limit=1
+            )
+            if tax:
+                return tax
+        tax = Tax.search(
+            [("type", "=", "isd"), ("percentage", "=", rate)], limit=1
         )
-        if not isd_tax:
-            raise UserError(_(
-                "ISD withholding tax code 'isd_5' not found. Install "
-                "l10n_ec_withholding data (retention_codes_2026.xml)."
-            ))
+        if not tax:
+            raise UserError(
+                _(
+                    "No ISD withholding code (l10n_ec.withholding.tax type "
+                    "'isd') matches the ISD rate of %s%%. Create one or set "
+                    "'%s' to a shipped rate (5 / 2.5 / 0)."
+                )
+                % (rate, ISD_RATE_PARAM)
+            )
+        return tax
 
-        retention = self.env["account.retention"].create({
-            "company_id": self.company_id.id,
-            "partner_id": self.partner_id.id,
-            "date": fields.Date.today(),
-            "currency_id": self.currency_id.id,
-            "origin_payment_id": self.id,
-            "retention_line_ids": [(0, 0, {
-                "tax_type": "6",  # ISD per SRI
-                "tax_id": isd_tax.id,
-                "base": self.amount,
-                "amount": self.l10n_ec_isd_amount,
-            })],
-        })
-        self.write({
-            "l10n_ec_isd_withheld": True,
-            "l10n_ec_isd_retention_id": retention.id,
-        })
+    def _l10n_ec_create_isd_retention(self):
+        """
+        Create the comprobante de retención with the ISD line (SRI tax
+        type 6).  The retained ISD is owed in full to the SRI
+        (LRTI arts. 155-162).
+        """
+        self.ensure_one()
+        tax = self._l10n_ec_isd_tax()
+        retention = self.env["account.retention"].create(
+            {
+                "company_id": self.company_id.id,
+                "partner_id": self.partner_id.id,
+                "date": self.date or fields.Date.context_today(self),
+                "origin_payment_id": self.id,
+                "retention_line_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "tax_type": "6",  # ISD per SRI
+                            "tax_id": tax.id,
+                            "base": self.amount,
+                        },
+                    )
+                ],
+            }
+        )
+        self.write(
+            {
+                "l10n_ec_isd_withheld": True,
+                "l10n_ec_isd_retention_id": retention.id,
+            }
+        )
         return retention

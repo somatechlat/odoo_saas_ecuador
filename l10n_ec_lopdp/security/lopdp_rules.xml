@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- LOPDP: aislamiento multi-compañía de datos personales -->
+    <record id="ir_rule_lopdp_consent_company" model="ir.rule">
+        <field name="name">Consentimiento LOPDP: multi-compañía</field>
+        <field name="model_id" ref="model_lopdp_consent"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <record id="ir_rule_lopdp_data_request_company" model="ir.rule">
+        <field name="name">Solicitud ARCO LOPDP: multi-compañía</field>
+        <field name="model_id" ref="model_lopdp_data_request"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+</odoo>

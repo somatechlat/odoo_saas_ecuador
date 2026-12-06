@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- =================================================================
+             Políticas LOPDP (ir.config_parameter)
+             ---------------------------------------------------------------
+             Los valores por defecto son los plazos legales de la LOPDP
+             (R.O. 459 de 26-V-2021).  Una organización puede configurar
+             políticas internas más estrictas, nunca desatender el plazo
+             legal que corresponde al titular.
+             ================================================================= -->
+
+        <!-- Arts. 45-46 (retención): años de conservación de los datos
+             personales contados desde la última actividad del titular.
+             Consumido por res.partner._lopdp_retention_years -->
+        <record id="lopdp_param_retention_years" model="ir.config_parameter">
+            <field name="key">lopdp.retention_years</field>
+            <field name="value">7</field>
+        </record>
+
+        <!-- =================================================================
+             Numeración de registros LOPDP
+             ================================================================= -->
+        <record id="lopdp_sequence_consent" model="ir.sequence">
+            <field name="name">LOPDP Consentimiento</field>
+            <field name="code">lopdp.consent</field>
+            <field name="prefix">CONS/%(year)s/</field>
+            <field name="padding">4</field>
+        </record>
+
+        <record id="lopdp_sequence_data_request" model="ir.sequence">
+            <field name="name">LOPDP Solicitud ARCO</field>
+            <field name="code">lopdp.data.request</field>
+            <field name="prefix">ARCO/%(year)s/</field>
+            <field name="padding">4</field>
+        </record>
+    </data>
+</odoo>

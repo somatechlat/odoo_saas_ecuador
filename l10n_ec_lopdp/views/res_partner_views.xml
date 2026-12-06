@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Página LOPDP en el formulario del titular -->
+    <record id="view_partner_form_lopdp" model="ir.ui.view">
+        <field name="name">res.partner.form.l10n.ec.lopdp</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="inside">
+                <page string="LOPDP" name="lopdp">
+                    <group>
+                        <group>
+                            <field name="lopdp_consent_status" widget="badge"
+                                   decoration-success="lopdp_consent_status == 'granted'"
+                                   decoration-danger="lopdp_consent_status == 'revoked'"
+                                   decoration-muted="lopdp_consent_status == 'none'"/>
+                            <field name="lopdp_data_retention_date"/>
+                        </group>
+                    </group>
+                    <field name="lopdp_consent_ids">
+                        <list>
+                            <field name="name"/>
+                            <field name="purpose"/>
+                            <field name="granted"/>
+                            <field name="granted_date"/>
+                            <field name="revoked_date"/>
+                        </list>
+                    </field>
+                    <field name="lopdp_data_request_ids">
+                        <list>
+                            <field name="name"/>
+                            <field name="request_type"/>
+                            <field name="requested_date"/>
+                            <field name="deadline"/>
+                            <field name="status" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

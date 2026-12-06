@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ===================== Consentimientos LOPDP (arts. 8-9) ===================== -->
+
+    <record id="view_lopdp_consent_list" model="ir.ui.view">
+        <field name="name">lopdp.consent.list</field>
+        <field name="model">lopdp.consent</field>
+        <field name="arch" type="xml">
+            <list string="Consentimientos LOPDP"
+                  decoration-success="granted"
+                  decoration-muted="not granted">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="purpose"/>
+                <field name="granted"/>
+                <field name="granted_date"/>
+                <field name="revoked_date"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_lopdp_consent_form" model="ir.ui.view">
+        <field name="name">lopdp.consent.form</field>
+        <field name="model">lopdp.consent</field>
+        <field name="arch" type="xml">
+            <form string="Consentimiento LOPDP">
+                <header>
+                    <button name="action_grant" type="object" string="Otorgar"
+                            class="oe_highlight" invisible="granted"/>
+                    <button name="action_revoke" type="object" string="Revocar"
+                            invisible="not granted"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id"/>
+                            <field name="purpose"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="granted" widget="boolean_toggle"/>
+                            <field name="granted_date"/>
+                            <field name="revoked_date"/>
+                            <field name="ip_address"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="evidence" placeholder="Ej.: Formulario web de la tienda, aceptación de términos con IP de origen, correo del titular, acta firmada..."/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_lopdp_consent_search" model="ir.ui.view">
+        <field name="name">lopdp.consent.search</field>
+        <field name="model">lopdp.consent</field>
+        <field name="arch" type="xml">
+            <search string="Consentimientos LOPDP">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="ip_address"/>
+                <filter name="granted" string="Vigentes"
+                        domain="[('granted', '=', True)]"/>
+                <filter name="revoked" string="Revocados"
+                        domain="[('granted', '=', False), ('revoked_date', '!=', False)]"/>
+                <separator/>
+                <filter name="group_purpose" string="Por finalidad"
+                        context="{'group_by': 'purpose'}"/>
+                <filter name="group_partner" string="Por titular"
+                        context="{'group_by': 'partner_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_lopdp_consent" model="ir.actions.act_window">
+        <field name="name">Consentimientos LOPDP</field>
+        <field name="res_model">lopdp.consent</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- Menú raíz del módulo: acceso de RRHH y contabilidad -->
+    <menuitem id="menu_lopdp_root"
+              name="Protección de Datos (LOPDP)"
+              sequence="55"
+              groups="l10n_ec_base.group_l10n_ec_payroll_user,l10n_ec_base.group_l10n_ec_hr_manager,account.group_account_invoice,account.group_account_manager"/>
+
+    <menuitem id="menu_lopdp_consent"
+              name="Consentimientos"
+              parent="menu_lopdp_root"
+              action="action_lopdp_consent"
+              sequence="10"/>
+</odoo>

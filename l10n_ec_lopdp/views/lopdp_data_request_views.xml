@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ===================== Solicitudes ARCO (arts. 15-18, art. 32) ===================== -->
+
+    <record id="view_lopdp_data_request_list" model="ir.ui.view">
+        <field name="name">lopdp.data.request.list</field>
+        <field name="model">lopdp.data.request</field>
+        <field name="arch" type="xml">
+            <list string="Solicitudes ARCO"
+                  decoration-info="status == 'draft'"
+                  decoration-warning="status == 'in_progress'"
+                  decoration-success="status == 'completed'"
+                  decoration-danger="status == 'rejected'">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="request_type"/>
+                <field name="requested_date"/>
+                <field name="deadline"/>
+                <field name="status" widget="badge"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_lopdp_data_request_form" model="ir.ui.view">
+        <field name="name">lopdp.data.request.form</field>
+        <field name="model">lopdp.data.request</field>
+        <field name="arch" type="xml">
+            <form string="Solicitud ARCO">
+                <header>
+                    <button name="action_start" type="object" string="Iniciar atención"
+                            class="oe_highlight" invisible="status != 'draft'"/>
+                    <button name="action_complete" type="object" string="Marcar atendida"
+                            class="oe_highlight" invisible="status != 'in_progress'"/>
+                    <button name="action_reject" type="object" string="Rechazar"
+                            invisible="status != 'in_progress'"/>
+                    <button name="action_reset" type="object" string="Reabrir"
+                            invisible="status not in ('completed', 'rejected')"/>
+                    <field name="status" widget="statusbar"
+                           statusbar_visible="draft,in_progress,completed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id"/>
+                            <field name="request_type"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="requested_date"/>
+                            <field name="deadline"/>
+                            <field name="response_date"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="response" placeholder="Detalle de la atención dada al titular.  Si se rechaza, fundamente la negativa (LOPDP arts. 15-18)."/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_lopdp_data_request_search" model="ir.ui.view">
+        <field name="name">lopdp.data.request.search</field>
+        <field name="model">lopdp.data.request</field>
+        <field name="arch" type="xml">
+            <search string="Solicitudes ARCO">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <filter name="draft" string="Borrador"
+                        domain="[('status', '=', 'draft')]"/>
+                <filter name="in_progress" string="En curso"
+                        domain="[('status', '=', 'in_progress')]"/>
+                <filter name="closed" string="Cerradas"
+                        domain="[('status', 'in', ('completed', 'rejected'))]"/>
+                <separator/>
+                <filter name="group_type" string="Por derecho"
+                        context="{'group_by': 'request_type'}"/>
+                <filter name="group_deadline" string="Por plazo"
+                        context="{'group_by': 'deadline'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_lopdp_data_request" model="ir.actions.act_window">
+        <field name="name">Solicitudes ARCO</field>
+        <field name="res_model">lopdp.data.request</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_lopdp_data_request"
+              name="Solicitudes ARCO"
+              parent="menu_lopdp_root"
+              action="action_lopdp_data_request"
+              sequence="20"/>
+</odoo>

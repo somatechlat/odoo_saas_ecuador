@@ -1,0 +1,11 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_lopdp_consent_user,lopdp.consent.user,model_lopdp_consent,base.group_user,1,0,0,0
+access_lopdp_consent_hr,lopdp.consent.hr,model_lopdp_consent,l10n_ec_base.group_l10n_ec_payroll_user,1,1,1,0
+access_lopdp_consent_hr_manager,lopdp.consent.hr.manager,model_lopdp_consent,l10n_ec_base.group_l10n_ec_hr_manager,1,1,1,1
+access_lopdp_consent_account,lopdp.consent.account,model_lopdp_consent,account.group_account_invoice,1,1,1,0
+access_lopdp_consent_account_manager,lopdp.consent.account.manager,model_lopdp_consent,account.group_account_manager,1,1,1,1
+access_lopdp_data_request_user,lopdp.data.request.user,model_lopdp_data_request,base.group_user,1,0,0,0
+access_lopdp_data_request_hr,lopdp.data.request.hr,model_lopdp_data_request,l10n_ec_base.group_l10n_ec_payroll_user,1,1,1,0
+access_lopdp_data_request_hr_manager,lopdp.data.request.hr.manager,model_lopdp_data_request,l10n_ec_base.group_l10n_ec_hr_manager,1,1,1,1
+access_lopdp_data_request_account,lopdp.data.request.account,model_lopdp_data_request,account.group_account_invoice,1,1,1,0
+access_lopdp_data_request_account_manager,lopdp.data.request.account.manager,model_lopdp_data_request,account.group_account_manager,1,1,1,1

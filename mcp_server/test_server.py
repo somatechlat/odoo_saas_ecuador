@@ -402,6 +402,161 @@ class TestToolNormalizationNoOdoo(unittest.TestCase):
             self.assertIn("handler", tool)
 
 
+class TestAgroTraceabilityTools(unittest.TestCase):
+    """register_production_lot / record_lab_analysis / register_trace_event.
+
+    Without Odoo (client=None) every call must return a structured error
+    (never a traceback) or needs_data when required fields are missing.
+    """
+
+    @staticmethod
+    def _missing_fields(res):
+        """Extract field names from _needs_data dicts."""
+        return [m["field"] if isinstance(m, dict) else m
+                for m in res.get("missing", [])]
+
+    # -- register_production_lot ------------------------------------
+    def test_register_lot_missing_lot_name(self):
+        res = tools.call_tool(None, "register_production_lot",
+                              {"product_id": 1, "crop_code": "ORTIGA"})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertIn("lot_name", self._missing_fields(res))
+
+    def test_register_lot_missing_product(self):
+        res = tools.call_tool(None, "register_production_lot",
+                              {"lot_name": "L1", "crop_code": "ORTIGA"})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertIn("product_id", self._missing_fields(res))
+
+    def test_register_lot_missing_crop(self):
+        res = tools.call_tool(None, "register_production_lot",
+                              {"lot_name": "L1", "product_id": 1})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertIn("crop_code", self._missing_fields(res))
+
+    def test_register_lot_without_odoo_structured_error(self):
+        res = tools.call_tool(None, "register_production_lot",
+                              {"lot_name": "L1", "product_id": 1,
+                               "crop_code": "ORTIGA"})
+        self.assertEqual(res["status"], "error")
+        self.assertNotIn("Traceback", json.dumps(res))
+
+    # -- record_lab_analysis ----------------------------------------
+    def test_lab_analysis_missing_lot(self):
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"analyte": "Humedad", "value": 12.5,
+                               "analysis_date": "2026-06-20"})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertIn("lot_id", self._missing_fields(res))
+
+    def test_lab_analysis_missing_analyte(self):
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "value": 12.5,
+                               "analysis_date": "2026-06-20"})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertIn("analyte", self._missing_fields(res))
+
+    def test_lab_analysis_missing_value(self):
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "Humedad",
+                               "analysis_date": "2026-06-20"})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertIn("value", self._missing_fields(res))
+
+    def test_lab_analysis_missing_date(self):
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "Humedad", "value": 12.5})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertIn("analysis_date", self._missing_fields(res))
+
+    def test_lab_analysis_future_date_rejected(self):
+        future = (datetime.date.today()
+                  + datetime.timedelta(days=30)).isoformat()
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "Humedad", "value": 12.5,
+                               "analysis_date": future})
+        self.assertEqual(res["status"], "error")
+        self.assertIn("futuro", res.get("error", ""))
+
+    def test_lab_analysis_without_odoo_structured_error(self):
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "Humedad", "value": 12.5,
+                               "analysis_date": "2026-06-20"})
+        self.assertEqual(res["status"], "error")
+        self.assertNotIn("Traceback", json.dumps(res))
+
+    # -- register_trace_event ---------------------------------------
+    def test_trace_event_missing_lot(self):
+        res = tools.call_tool(None, "register_trace_event",
+                              {"stage": "harvest", "event_date": "2026-06-15"})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertIn("lot_id", self._missing_fields(res))
+
+    def test_trace_event_invalid_stage(self):
+        res = tools.call_tool(None, "register_trace_event",
+                              {"lot_id": 1, "stage": "invalid_stage",
+                               "event_date": "2026-06-15"})
+        self.assertEqual(res["status"], "error")
+        self.assertIn("stage", res.get("error", ""))
+
+    def test_trace_event_missing_date(self):
+        res = tools.call_tool(None, "register_trace_event",
+                              {"lot_id": 1, "stage": "harvest"})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertIn("event_date", self._missing_fields(res))
+
+    def test_trace_event_future_date_rejected(self):
+        future = (datetime.date.today()
+                  + datetime.timedelta(days=30)).isoformat()
+        res = tools.call_tool(None, "register_trace_event",
+                              {"lot_id": 1, "stage": "harvest",
+                               "event_date": future})
+        self.assertEqual(res["status"], "error")
+        self.assertIn("futuro", res.get("error", ""))
+
+    def test_trace_event_valid_stage_accepted_without_odoo(self):
+        # Valid stage + date: passes validation, then structured error
+        # because no Odoo client (never a traceback).
+        res = tools.call_tool(None, "register_trace_event",
+                              {"lot_id": 1, "stage": "harvest",
+                               "event_date": "2026-06-15"})
+        self.assertEqual(res["status"], "error")
+        self.assertNotIn("Traceback", json.dumps(res))
+
+    def test_trace_event_all_valid_stages(self):
+        stages = ["inputs", "cultivation", "harvest", "processing",
+                  "analysis", "storage", "sale", "delivery", "recall"]
+        for stage in stages:
+            res = tools.call_tool(None, "register_trace_event",
+                                  {"lot_id": 1, "stage": stage,
+                                   "event_date": "2026-06-15"})
+            # Should NOT be an invalid-stage error.
+            self.assertNotIn("stage inválido", res.get("error", ""),
+                             msg="stage %s should be valid" % stage)
+
+    # -- Registry completeness --------------------------------------
+    def test_new_tools_have_schema(self):
+        names = {t["name"] for t in tools.TOOLS}
+        for name in ("register_production_lot", "record_lab_analysis",
+                     "register_trace_event"):
+            self.assertIn(name, names)
+
+    def test_new_tools_input_schemas(self):
+        by_name = {t["name"]: t for t in tools.TOOLS}
+        lot = by_name["register_production_lot"]["inputSchema"]
+        self.assertIn("product_id", lot["properties"])
+        self.assertIn("lot_name", lot["properties"])
+        self.assertIn("crop_code", lot["properties"])
+        self.assertEqual(lot["required"],
+                         ["product_id", "lot_name", "crop_code"])
+        lab = by_name["record_lab_analysis"]["inputSchema"]
+        self.assertEqual(lab["required"],
+                         ["lot_id", "analyte", "value", "analysis_date"])
+        trace = by_name["register_trace_event"]["inputSchema"]
+        self.assertEqual(trace["required"], ["lot_id", "stage", "event_date"])
+        self.assertIn("harvest", trace["properties"]["stage"]["enum"])
+
+
 class TestJsonRpcDispatch(unittest.TestCase):
     def test_initialize_shape(self):
         resp = server.handle_request({
@@ -425,7 +580,9 @@ class TestJsonRpcDispatch(unittest.TestCase):
                          "calculate_liquidation", "generate_ats",
                          "get_sales_summary", "get_ar_aging", "record_payment",
                          "send_ride", "get_stock_level", "get_client_data",
-                         "create_partner"):
+                         "create_partner",
+                         "register_production_lot", "record_lab_analysis",
+                         "register_trace_event"):
             self.assertIn(expected, names)
 
     def test_unknown_method(self):

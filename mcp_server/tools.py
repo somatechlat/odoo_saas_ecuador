@@ -1506,6 +1506,309 @@ def tool_get_stock_level(client, args):
 
 
 # ---------------------------------------------------------------------------
+# Agro traceability write tools (SomaFood bridge — FR-AG-*)
+# ---------------------------------------------------------------------------
+def tool_register_production_lot(client, args):
+    """Register a production lot (stock.lot + agro attributes).
+
+    Idempotent by lot_name: if a stock.lot with that name already exists it
+    is returned (with created=False) — never duplicated.  Validates crop
+    against the l10n_ec.agro.crop catalog, cycle belongs to the company, and
+    harvest_date is not in the future.
+    """
+    lot_name = (args.get("lot_name") or "").strip()
+    if not lot_name:
+        return _needs_data([{
+            "field": "lot_name", "label": "Nombre del lote",
+            "question": "¿Cuál es el identificador único del lote de "
+                        "producción (serial)?",
+            "severity": "blocker"}])
+    product_id = args.get("product_id")
+    if not product_id:
+        return _needs_data([{
+            "field": "product_id", "label": "Producto",
+            "question": "¿Cuál es el ID del producto (product.product) "
+                        "asociado al lote?",
+            "severity": "blocker"}])
+    crop_code = (args.get("crop_code") or "").strip().upper()
+    if not crop_code:
+        return _needs_data([{
+            "field": "crop_code", "label": "Cultivo",
+            "question": "¿Cuál es el código del cultivo en el catálogo "
+                        "l10n_ec.agro.crop (ORTIGA, MENTA, ...)?",
+            "severity": "blocker"}])
+    client = _require(client)
+
+    # Idempotency: never duplicate a lot by name.
+    existing = client.search_read(
+        "stock.lot", [("name", "=", lot_name)], ["id", "name"], limit=1)
+    if existing:
+        lot = _odoo_call(client, "stock.lot", "read", [[existing[0]["id"]], [
+            "id", "name", "product_id", "l10n_ec_crop_type", "l10n_ec_variety",
+            "l10n_ec_cycle_id", "l10n_ec_harvest_date", "l10n_ec_lab_state",
+            "company_id"]])[0]
+        return {
+            "status": "ok", "created": False,
+            "lot_id": lot["id"], "lot_name": lot["name"],
+            "crop": lot.get("l10n_ec_crop_type") and lot["l10n_ec_crop_type"][1],
+            "variety": lot.get("l10n_ec_variety"),
+            "harvest_date": _iso(lot.get("l10n_ec_harvest_date")),
+            "lab_state": lot.get("l10n_ec_lab_state"),
+            "company_id": lot.get("company_id") and lot["company_id"][0],
+            "note": "lote ya existente (idempotente)",
+        }
+
+    # Validate product exists.
+    product = _odoo_call(client, "product.product", "read",
+                         [[int(product_id)], ["id", "name", "tracking"]])
+    if not product:
+        return _err("producto %s no encontrado" % product_id,
+                    hint="Use product_id numérico de product.product.")
+    if product[0].get("tracking") in (None, "none"):
+        return _err(
+            "el producto %s no tiene seguimiento por lote (tracking=none)"
+            % product[0]["name"],
+            hint="Active 'Seguimiento por lote' en el producto antes de "
+                 "registrar lotes de producción.")
+
+    # Validate crop catalog entry.
+    crops = client.search_read(
+        "l10n_ec.agro.crop", [("code", "=", crop_code)], ["id", "name"], limit=1)
+    if not crops:
+        return _err("cultivo '%s' no existe en el catálogo l10n_ec.agro.crop"
+                    % crop_code,
+                    hint="Cree el cultivo en el catálogo o use un código "
+                         "válido (ORTIGA, MENTA, ...).")
+    crop_id = crops[0]["id"]
+
+    # Validate cycle (optional but must belong to company if given).
+    cycle_id = args.get("cycle_id")
+    company_id = args.get("company_id")
+    if cycle_id:
+        cycles = client.search_read(
+            "l10n_ec.agro.cycle", [("id", "=", int(cycle_id))],
+            ["id", "company_id", "crop_id"], limit=1)
+        if not cycles:
+            return _err("ciclo de cultivo %s no encontrado" % cycle_id)
+        if company_id and cycles[0].get("company_id") and \
+                cycles[0]["company_id"][0] != int(company_id):
+            return _err("el ciclo %s no pertenece a la empresa %s"
+                        % (cycle_id, company_id))
+
+    # Validate harvest_date not in the future.
+    harvest = _to_date(args.get("harvest_date"))
+    if args.get("harvest_date") and not harvest:
+        return _err("harvest_date inválida: %s (use YYYY-MM-DD)"
+                    % args.get("harvest_date"))
+    if harvest and harvest > datetime.date.today():
+        return _err("harvest_date no puede estar en el futuro: %s" % harvest)
+
+    vals = {
+        "name": lot_name,
+        "product_id": int(product_id),
+        "l10n_ec_crop_type": crop_id,
+        "company_id": int(company_id) if company_id else False,
+    }
+    if args.get("variety"):
+        vals["l10n_ec_variety"] = args["variety"]
+    if cycle_id:
+        vals["l10n_ec_cycle_id"] = int(cycle_id)
+    if harvest:
+        vals["l10n_ec_harvest_date"] = harvest.isoformat()
+    if args.get("qty") is not None:
+        vals["product_qty"] = float(args["qty"])
+
+    lot_id = _odoo_call(client, "stock.lot", "create", [vals])
+    lot = _odoo_call(client, "stock.lot", "read", [[lot_id], [
+        "id", "name", "l10n_ec_crop_type", "l10n_ec_variety",
+        "l10n_ec_harvest_date", "l10n_ec_lab_state", "company_id"]])[0]
+    return {
+        "status": "ok", "created": True,
+        "lot_id": lot["id"], "lot_name": lot["name"],
+        "crop": lot.get("l10n_ec_crop_type") and lot["l10n_ec_crop_type"][1],
+        "variety": lot.get("l10n_ec_variety"),
+        "harvest_date": _iso(lot.get("l10n_ec_harvest_date")),
+        "lab_state": lot.get("l10n_ec_lab_state"),
+        "company_id": lot.get("company_id") and lot["company_id"][0],
+    }
+
+
+def tool_record_lab_analysis(client, args):
+    """Record lab analysis for a lot (l10n_ec.agro.analysis).
+
+    Updates lot lab_state (computed from analyses).  FR-AG-03 gate: a lot
+    with a failed analysis cannot ship — enforced by stock.move validation
+    in l10n_ec_agro.
+    """
+    lot_id = args.get("lot_id")
+    if not lot_id:
+        return _needs_data([{
+            "field": "lot_id", "label": "Lote",
+            "question": "¿Cuál es el ID del lote de producción (stock.lot)?",
+            "severity": "blocker"}])
+    analyte = (args.get("analyte") or "").strip()
+    if not analyte:
+        return _needs_data([{
+            "field": "analyte", "label": "Analito",
+            "question": "¿Qué analito se midió (humedad, THC, CBD, "
+                        "residuos, ...)?",
+            "severity": "blocker"}])
+    if args.get("value") is None:
+        return _needs_data([{
+            "field": "value", "label": "Valor",
+            "question": "¿Cuál es el valor medido del analito?",
+            "severity": "blocker"}])
+    analysis_date = _to_date(args.get("analysis_date"))
+    if not analysis_date:
+        return _needs_data([{
+            "field": "analysis_date", "label": "Fecha de análisis",
+            "question": "¿Cuál es la fecha del análisis (YYYY-MM-DD)?",
+            "severity": "blocker"}])
+    if analysis_date > datetime.date.today():
+        return _err("analysis_date no puede estar en el futuro: %s"
+                    % analysis_date)
+    client = _require(client)
+
+    # Validate lot exists.
+    lots = client.search_read(
+        "stock.lot", [("id", "=", int(lot_id))], ["id", "name"], limit=1)
+    if not lots:
+        return _err("lote %s no encontrado" % lot_id)
+
+    value = float(args["value"])
+    limit = float(args.get("limit") or 0.0)
+    passed = True
+    if limit > 0:
+        passed = value <= limit
+
+    vals = {
+        "lot_id": int(lot_id),
+        "analyte": analyte,
+        "value": value,
+        "analysis_date": analysis_date.isoformat(),
+        "passed": passed,
+    }
+    if args.get("unit"):
+        vals["unit"] = args["unit"]
+    if limit > 0:
+        vals["limit"] = limit
+    if args.get("lab_name"):
+        vals["lab_name"] = args["lab_name"]
+
+    analysis_id = _odoo_call(client, "l10n_ec.agro.analysis", "create", [vals])
+    analysis = _odoo_call(client, "l10n_ec.agro.analysis", "read",
+                          [[analysis_id], [
+                              "id", "analyte", "value", "unit", "limit",
+                              "passed", "analysis_date", "lot_id"]])[0]
+
+    # Re-read lot lab_state (computed field).
+    lot = _odoo_call(client, "stock.lot", "read",
+                     [[int(lot_id)], ["l10n_ec_lab_state"]])[0]
+    return {
+        "status": "ok",
+        "analysis_id": analysis["id"],
+        "lot_id": int(lot_id),
+        "lot_name": lots[0]["name"],
+        "analyte": analysis["analyte"],
+        "value": analysis["value"],
+        "unit": analysis.get("unit"),
+        "limit": analysis.get("limit"),
+        "passed": analysis["passed"],
+        "analysis_date": _iso(analysis["analysis_date"]),
+        "lab_state": lot.get("l10n_ec_lab_state"),
+    }
+
+
+def tool_register_trace_event(client, args):
+    """Append-only traceability event (l10n_ec.agro.trace_event).
+
+    Immutable — no write/unlink after creation (enforced by the model).
+    Valid stages: inputs, cultivation, harvest, processing, analysis,
+    storage, sale, delivery, recall.
+    """
+    lot_id = args.get("lot_id")
+    if not lot_id:
+        return _needs_data([{
+            "field": "lot_id", "label": "Lote",
+            "question": "¿Cuál es el ID del lote de producción (stock.lot)?",
+            "severity": "blocker"}])
+    stage = (args.get("stage") or "").strip()
+    valid_stages = {"inputs", "cultivation", "harvest", "processing",
+                    "analysis", "storage", "sale", "delivery", "recall"}
+    if stage not in valid_stages:
+        return _err("stage inválido: '%s'" % stage,
+                    hint="Use uno de: %s" % ", ".join(sorted(valid_stages)))
+    event_date = args.get("event_date")
+    if not event_date:
+        return _needs_data([{
+            "field": "event_date", "label": "Fecha del evento",
+            "question": "¿Cuándo ocurrió el evento (YYYY-MM-DD o "
+                        "YYYY-MM-DDTHH:MM:SS)?",
+            "severity": "blocker"}])
+    # Accept date or datetime.
+    if isinstance(event_date, str):
+        try:
+            if "T" in event_date or " " in event_date:
+                dt = datetime.datetime.fromisoformat(
+                    event_date.replace("Z", "+00:00"))
+                event_date_str = dt.strftime("%Y-%m-%d %H:%M:%S")
+                event_date_only = dt.date()
+            else:
+                event_date_only = _to_date(event_date)
+                if not event_date_only:
+                    return _err("event_date inválida: %s (use YYYY-MM-DD "
+                                "o YYYY-MM-DDTHH:MM:SS)" % event_date)
+                event_date_str = event_date_only.isoformat()
+        except ValueError:
+            return _err("event_date inválida: %s" % event_date)
+    else:
+        event_date_only = _to_date(event_date)
+        if not event_date_only:
+            return _err("event_date inválida: %s" % event_date)
+        event_date_str = event_date_only.isoformat()
+    if event_date_only > datetime.date.today():
+        return _err("event_date no puede estar en el futuro: %s"
+                    % event_date_only)
+    client = _require(client)
+
+    # Validate lot exists.
+    lots = client.search_read(
+        "stock.lot", [("id", "=", int(lot_id))], ["id", "name"], limit=1)
+    if not lots:
+        return _err("lote %s no encontrado" % lot_id)
+
+    vals = {
+        "lot_id": int(lot_id),
+        "stage": stage,
+        "event_date": event_date_str,
+    }
+    if args.get("qty") is not None:
+        vals["qty"] = float(args["qty"])
+    if args.get("partner_id"):
+        vals["partner_id"] = int(args["partner_id"])
+    if args.get("comprobante"):
+        vals["comprobante"] = args["comprobante"]
+
+    event_id = _odoo_call(client, "l10n_ec.agro.trace_event", "create", [vals])
+    event = _odoo_call(client, "l10n_ec.agro.trace_event", "read",
+                       [[event_id], [
+                           "id", "stage", "qty", "partner_id", "comprobante",
+                           "event_date", "lot_id"]])[0]
+    return {
+        "status": "ok",
+        "event_id": event["id"],
+        "lot_id": int(lot_id),
+        "lot_name": lots[0]["name"],
+        "stage": event["stage"],
+        "qty": event.get("qty"),
+        "partner_id": event.get("partner_id") and event["partner_id"][0],
+        "comprobante": event.get("comprobante"),
+        "event_date": event.get("event_date"),
+        "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
+    }
+
+
+# ---------------------------------------------------------------------------
 # Registry
 # ---------------------------------------------------------------------------
 TOOLS = [
@@ -1882,6 +2185,89 @@ TOOLS = [
             },
         },
         "handler": tool_get_stock_level,
+    },
+    {
+        "name": "register_production_lot",
+        "description": (
+            "Registra un lote de producción (stock.lot + atributos agro). "
+            "Valida cultivo contra el catálogo l10n_ec.agro.crop, ciclo "
+            "perteneciente a la empresa, fecha de cosecha no futura, y que "
+            "el producto tenga seguimiento por lote. Idempotente por "
+            "lot_name (nunca duplica)."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["product_id", "lot_name", "crop_code"],
+            "properties": {
+                "product_id": {"type": "integer",
+                               "description": "Odoo product.product ID"},
+                "lot_name": {"type": "string",
+                             "description": "Identificador único del lote "
+                                            "(serial)"},
+                "crop_code": {"type": "string",
+                              "description": "l10n_ec.agro.crop.code "
+                                             "(ORTIGA, MENTA, ...)"},
+                "variety": {"type": "string"},
+                "cycle_id": {"type": "integer",
+                             "description": "l10n_ec.agro.cycle ID"},
+                "harvest_date": {"type": "string", "format": "date"},
+                "qty": {"type": "number"},
+                "company_id": {"type": "integer"},
+            },
+        },
+        "handler": tool_register_production_lot,
+    },
+    {
+        "name": "record_lab_analysis",
+        "description": (
+            "Registra análisis de laboratorio para un lote "
+            "(l10n_ec.agro.analysis). Actualiza el estado de laboratorio del "
+            "lote (passed/failed). Gate FR-AG-03: un lote con análisis "
+            "reprobado no puede salir del stock interno."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["lot_id", "analyte", "value", "analysis_date"],
+            "properties": {
+                "lot_id": {"type": "integer"},
+                "analyte": {"type": "string",
+                            "description": "humedad, THC, CBD, residuos, ..."},
+                "value": {"type": "number"},
+                "unit": {"type": "string"},
+                "limit": {"type": "number",
+                          "description": "0 = sin límite documentado"},
+                "lab_name": {"type": "string"},
+                "analysis_date": {"type": "string", "format": "date"},
+            },
+        },
+        "handler": tool_record_lab_analysis,
+    },
+    {
+        "name": "register_trace_event",
+        "description": (
+            "Evento de trazabilidad append-only (l10n_ec.agro.trace_event). "
+            "Inmutable — sin write/unlink después de crear. Etapas: inputs, "
+            "cultivation, harvest, processing, analysis, storage, sale, "
+            "delivery, recall."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["lot_id", "stage", "event_date"],
+            "properties": {
+                "lot_id": {"type": "integer"},
+                "stage": {"type": "string",
+                          "enum": ["inputs", "cultivation", "harvest",
+                                   "processing", "analysis", "storage",
+                                   "sale", "delivery", "recall"]},
+                "qty": {"type": "number"},
+                "partner_id": {"type": "integer"},
+                "comprobante": {
+                    "type": "string",
+                    "description": "SRI clave de acceso o referencia de "
+                                   "documento"},
+                "event_date": {"type": "string",
+                               "description": "YYYY-MM-DD o "
+                                              "YYYY-MM-DDTHH:MM:SS"},
+            },
+        },
+        "handler": tool_register_trace_event,
     },
 ]
 

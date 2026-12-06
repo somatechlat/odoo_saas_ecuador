@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Farm POS Configuration — CADENA PEÑA ADRIAN RAFAEL (RUC 1713488185001)
+    =======================================================================
+
+    POS setup for the medicinal plant farm.  Every product sold through
+    this POS traces back to the agricultural profile (crop → cycle → lot)
+    in l10n_ec_agro.  SRI electronic invoicing is ACTIVE.
+
+    Products, crops, company and CF partner are loaded by
+    l10n_ec_agro/data/farm_demo_data.xml (demo mode).
+
+    Production lots (stock.lot), lab analyses and trace events are created
+    via the MCP tools (register_production_lot, record_lab_analysis,
+    register_trace_event) — not hardcoded here — because stock.lot.product_id
+    requires a product.product variant ID that must be resolved at runtime.
+
+    Loaded ONLY in demo mode (noupdate="1").
+-->
+<odoo noupdate="1">
+
+    <!-- ============================================================= -->
+    <!-- 1. PAYMENT METHODS — SRI Tabla 01 (forma de pago)              -->
+    <!-- ============================================================= -->
+    <record id="farm_pay_cash" model="pos.payment.method">
+        <field name="name">Efectivo</field>
+        <field name="l10n_ec_payment_code">20</field>
+    </record>
+
+    <record id="farm_pay_credit" model="pos.payment.method">
+        <field name="name">Tarjeta de Crédito</field>
+        <field name="l10n_ec_payment_code">03</field>
+    </record>
+
+    <record id="farm_pay_debit" model="pos.payment.method">
+        <field name="name">Tarjeta de Débito</field>
+        <field name="l10n_ec_payment_code">04</field>
+    </record>
+
+    <record id="farm_pay_transfer" model="pos.payment.method">
+        <field name="name">Transferencia</field>
+        <field name="l10n_ec_payment_code">01</field>
+    </record>
+
+    <!-- ============================================================= -->
+    <!-- 2. POS CONFIG — SRI electronic invoicing ACTIVE                -->
+    <!-- ============================================================= -->
+    <record id="farm_pos_config" model="pos.config">
+        <field name="name">POS Granja Medicinal — CADENA PEÑA</field>
+        <field name="company_id" ref="l10n_ec_agro.farm_company"/>
+        <field name="l10n_ec_sri_active" eval="True"/>
+        <field name="l10n_ec_entity">001</field>
+        <field name="l10n_ec_emission_point">001</field>
+        <field name="l10n_ec_default_partner_id" ref="l10n_ec_agro.farm_cf_partner"/>
+        <field name="l10n_ec_transmission_mode">online</field>
+        <field name="l10n_ec_offline_contingency" eval="True"/>
+        <field name="l10n_ec_transmission_window_hours">24</field>
+        <field name="payment_method_ids" eval="[(6, 0, [ref('farm_pay_cash'), ref('farm_pay_credit'), ref('farm_pay_debit'), ref('farm_pay_transfer')])]"/>
+        <field name="module_account" eval="True"/>
+        <field name="receipt_header">CADENA PEÑA ADRIAN RAFAEL
+RUC: 1713488185001
+Cultivo de Plantas Medicinales</field>
+        <field name="receipt_footer">¡Gracias por su compra!
+Producto de cultivo responsable
+REPRESENTACIÓN IMPRESA DEL COMPROBANTE ELECTRÓNICO</field>
+    </record>
+
+    <!-- ============================================================= -->
+    <!-- 3. PRODUCTS AVAILABLE IN POS                                   -->
+    <!-- ============================================================= -->
+    <record id="l10n_ec_agro.prod_ortiga_fresca" model="product.template">
+        <field name="available_in_pos" eval="True"/>
+    </record>
+    <record id="l10n_ec_agro.prod_menta_fresca" model="product.template">
+        <field name="available_in_pos" eval="True"/>
+    </record>
+    <record id="l10n_ec_agro.prod_manzanilla" model="product.template">
+        <field name="available_in_pos" eval="True"/>
+    </record>
+    <record id="l10n_ec_agro.prod_hierba_luisa" model="product.template">
+        <field name="available_in_pos" eval="True"/>
+    </record>
+    <record id="l10n_ec_agro.prod_una_gato" model="product.template">
+        <field name="available_in_pos" eval="True"/>
+    </record>
+
+    <!-- ============================================================= -->
+    <!-- 4. FARM PLOT + CYCLES — agricultural profile                   -->
+    <!-- ============================================================= -->
+    <record id="farm_plot_main" model="l10n_ec_agro.plot">
+        <field name="name">Predio Principal — CADENA PEÑA</field>
+        <field name="code">PRED-001</field>
+        <field name="hectares">5.0</field>
+        <field name="location">Sector Rural, Quito</field>
+        <field name="company_id" ref="l10n_ec_agro.farm_company"/>
+    </record>
+
+    <record id="farm_cycle_ortiga" model="l10n_ec_agro.cycle">
+        <field name="plot_id" ref="farm_plot_main"/>
+        <field name="crop_id" ref="l10n_ec_agro.crop_ortiga"/>
+        <field name="variety">Ortiga Mayor (Urtica dioica)</field>
+        <field name="sow_date">2026-01-15</field>
+        <field name="expected_harvest_date">2026-06-15</field>
+        <field name="state">growing</field>
+    </record>
+
+    <record id="farm_cycle_menta" model="l10n_ec_agro.cycle">
+        <field name="plot_id" ref="farm_plot_main"/>
+        <field name="crop_id" ref="l10n_ec_agro.crop_menta"/>
+        <field name="variety">Menta Piperita</field>
+        <field name="sow_date">2026-02-01</field>
+        <field name="expected_harvest_date">2026-05-01</field>
+        <field name="state">growing</field>
+    </record>
+
+    <record id="farm_cycle_manzanilla" model="l10n_ec_agro.cycle">
+        <field name="plot_id" ref="farm_plot_main"/>
+        <field name="crop_id" ref="l10n_ec_agro.crop_manzanilla"/>
+        <field name="variety">Manzanilla Romana</field>
+        <field name="sow_date">2026-01-20</field>
+        <field name="expected_harvest_date">2026-04-20</field>
+        <field name="state">growing</field>
+    </record>
+
+    <!-- ============================================================= -->
+    <!-- 5. PRODUCTION LOTS + TRACEABILITY (via MCP tools)               -->
+    <!-- ============================================================= -->
+    <!-- Lots are registered via register_production_lot (MCP tool)     -->
+    <!-- because stock.lot.product_id needs a product.product variant   -->
+    <!-- ID resolved at runtime.  Example calls:                        -->
+    <!--                                                                -->
+    <!-- register_production_lot:                                       -->
+    <!--   {product_id: <variant_id>, lot_name: "LOT-ORT-2026-001",    -->
+    <!--    crop_code: "ORTIGA", variety: "Ortiga Mayor",               -->
+    <!--    cycle_id: <farm_cycle_ortiga_id>,                           -->
+    <!--    harvest_date: "2026-06-15", qty: 500,                       -->
+    <!--    company_id: <farm_company_id>}                              -->
+    <!--                                                                -->
+    <!-- record_lab_analysis:                                           -->
+    <!--   {lot_id: <lot_id>, analyte: "Humedad", value: 12.5,         -->
+    <!--    unit: "%", limit: 14.0, lab_name: "Lab Agrocalidad",        -->
+    <!--    analysis_date: "2026-06-20"}                                -->
+    <!--                                                                -->
+    <!-- register_trace_event:                                          -->
+    <!--   {lot_id: <lot_id>, stage: "harvest", qty: 500,               -->
+    <!--    event_date: "2026-06-15"}                                   -->
+    <!-- ============================================================= -->
+
+</odoo>

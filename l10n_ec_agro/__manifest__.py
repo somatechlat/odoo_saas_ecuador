@@ -43,6 +43,9 @@ Diseño: docs/srs/SRS_VERTICAL_AGRO_TRACEABILITY.md (§6).
         "security/ir.model.access.csv",
         "views/l10n_ec_agro_views.xml",
     ],
+    "demo": [
+        "data/farm_demo_data.xml",
+    ],
     "installable": True,
     "application": False,
 }

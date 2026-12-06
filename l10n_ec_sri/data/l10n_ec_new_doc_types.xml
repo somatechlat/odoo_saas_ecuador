@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        P1.3-1.6: Templates for missing SRI document types.
+        codDoc 09 (venta consumidor final), 12 (tiquete),
+        15 (venta a turista), 18 (factura venta consumidor final).
+
+        Structure mirrors edi_templates.xml factura but with the specific
+        fields each document type requires per SRI Ficha Técnica.
+    -->
+    <data>
+        <!-- codDoc 09: Venta a Consumidor Final -->
+        <template id="xml_venta_consumidor_final">
+            <factura id="comprobante" version="1.1.0">
+                <infoTributaria>
+                    <ambiente t-out="ambiente"/>
+                    <tipoEmision>1</tipoEmision>
+                    <razonSocial t-out="company.name[:300]"/>
+                    <nombreComercial t-if="company.l10n_ec_commercial_name" t-out="company.l10n_ec_commercial_name[:300]"/>
+                    <ruc t-out="ruc"/>
+                    <claveAcceso t-out="access_key"/>
+                    <codDoc>09</codDoc>
+                    <estab t-out="estab"/>
+                    <ptoEmi t-out="pto_emision"/>
+                    <secuencial t-out="secuencial"/>
+                    <dirMatriz t-out="(company.street or '')[:300]"/>
+                </infoTributaria>
+                <infoFactura>
+                    <fechaEmision t-out="fecha_emision"/>
+                    <dirEstablecimiento t-out="(company.street or '')[:300]"/>
+                    <obligadoContabilidad t-out="'SI' if company.l10n_ec_forced_accounting else 'NO'"/>
+                    <tipoIdentificacionComprador>07</tipoIdentificacionComprador>
+                    <razonSocialComprador>CONSUMIDOR FINAL</razonSocialComprador>
+                    <identificacionComprador>9999999999999</identificacionComprador>
+                    <totalSinImpuestos t-out="format_amount(total_sin_impuestos)"/>
+                    <totalDescuento t-out="format_amount(total_descuento)"/>
+                    <importeTotal t-out="format_amount(importe_total)"/>
+                    <moneda>USD</moneda>
+                    <pagos>
+                        <pago>
+                            <formaPago t-out="forma_pago or '01'"/>
+                            <total t-out="format_amount(importe_total)"/>
+                        </pago>
+                    </pagos>
+                </infoFactura>
+                <detalles>
+                    <t t-foreach="detalles" t-as="det">
+                        <detalle>
+                            <codigoPrincipal t-out="det['codigo']"/>
+                            <descripcion t-out="det['descripcion'][:300]"/>
+                            <cantidad t-out="format_float(det['cantidad'], 6)"/>
+                            <precioUnitario t-out="format_amount(det['precio_unitario'])"/>
+                            <descuento t-out="format_amount(det.get('descuento', 0))"/>
+                            <precioTotalSinImpuesto t-out="format_amount(det['total_sin_impuesto'])"/>
+                            <impuestos>
+                                <t t-foreach="det['impuestos']" t-as="imp">
+                                    <impuesto>
+                                        <codigo t-out="imp['codigo']"/>
+                                        <codigoPorcentaje t-out="imp['codigo_porcentaje']"/>
+                                        <tarifa t-out="format_float(imp['tarifa'], 2)"/>
+                                        <baseImponible t-out="format_amount(imp['base'])"/>
+                                        <valor t-out="format_amount(imp['valor'])"/>
+                                    </impuesto>
+                                </t>
+                            </impuestos>
+                        </detalle>
+                    </t>
+                </detalles>
+                <infoAdicional>
+                    <campoAdicional nombre="DireccionEstablecimiento" t-out="(company.street or '')[:300]"/>
+                </infoAdicional>
+            </factura>
+        </template>
+
+        <!-- codDoc 12: Tiquete -->
+        <template id="xml_tiquete">
+            <tiquete id="comprobante" version="1.0.0">
+                <infoTributaria>
+                    <ambiente t-out="ambiente"/>
+                    <tipoEmision>1</tipoEmision>
+                    <razonSocial t-out="company.name[:300]"/>
+                    <nombreComercial t-if="company.l10n_ec_commercial_name" t-out="company.l10n_ec_commercial_name[:300]"/>
+                    <ruc t-out="ruc"/>
+                    <claveAcceso t-out="access_key"/>
+                    <codDoc>12</codDoc>
+                    <estab t-out="estab"/>
+                    <ptoEmi t-out="pto_emision"/>
+                    <secuencial t-out="secuencial"/>
+                    <dirMatriz t-out="(company.street or '')[:300]"/>
+                </infoTributaria>
+                <infoTiquete>
+                    <fechaEmision t-out="fecha_emision"/>
+                    <dirEstablecimiento t-out="(company.street or '')[:300]"/>
+                    <identificacionComprador t-out="identificacion_comprador or '9999999999999'"/>
+                    <razonSocialComprador t-out="(partner.name or 'CONSUMIDOR FINAL')[:300]"/>
+                    <totalSinImpuestos t-out="format_amount(total_sin_impuestos)"/>
+                    <importeTotal t-out="format_amount(importe_total)"/>
+                    <moneda>USD</moneda>
+                </infoTiquete>
+                <detalles>
+                    <t t-foreach="detalles" t-as="det">
+                        <detalle>
+                            <descripcion t-out="det['descripcion'][:300]"/>
+                            <cantidad t-out="format_float(det['cantidad'], 6)"/>
+                            <precioUnitario t-out="format_amount(det['precio_unitario'])"/>
+                            <precioTotalSinImpuesto t-out="format_amount(det['total_sin_impuesto'])"/>
+                        </detalle>
+                    </t>
+                </detalles>
+            </tiquete>
+        </template>
+
+        <!-- codDoc 15: Venta a Turista (tax refund) -->
+        <template id="xml_venta_turista">
+            <factura id="comprobante" version="1.1.0">
+                <infoTributaria>
+                    <ambiente t-out="ambiente"/>
+                    <tipoEmision>1</tipoEmision>
+                    <razonSocial t-out="company.name[:300]"/>
+                    <nombreComercial t-if="company.l10n_ec_commercial_name" t-out="company.l10n_ec_commercial_name[:300]"/>
+                    <ruc t-out="ruc"/>
+                    <claveAcceso t-out="access_key"/>
+                    <codDoc>15</codDoc>
+                    <estab t-out="estab"/>
+                    <ptoEmi t-out="pto_emision"/>
+                    <secuencial t-out="secuencial"/>
+                    <dirMatriz t-out="(company.street or '')[:300]"/>
+                </infoTributaria>
+                <infoFactura>
+                    <fechaEmision t-out="fecha_emision"/>
+                    <dirEstablecimiento t-out="(company.street or '')[:300]"/>
+                    <obligadoContabilidad t-out="'SI' if company.l10n_ec_forced_accounting else 'NO'"/>
+                    <tipoIdentificacionComprador t-out="tipo_identificacion or '06'"/>
+                    <razonSocialComprador t-out="(partner.name or '')[:300]"/>
+                    <identificacionComprador t-out="identificacion or ''"/>
+                    <totalSinImpuestos t-out="format_amount(total_sin_impuestos)"/>
+                    <totalDescuento t-out="format_amount(total_descuento)"/>
+                    <importeTotal t-out="format_amount(importe_total)"/>
+                    <moneda>USD</moneda>
+                    <pagos>
+                        <pago>
+                            <formaPago t-out="forma_pago or '01'"/>
+                            <total t-out="format_amount(importe_total)"/>
+                        </pago>
+                    </pagos>
+                </infoFactura>
+                <detalles>
+                    <t t-foreach="detalles" t-as="det">
+                        <detalle>
+                            <codigoPrincipal t-out="det['codigo']"/>
+                            <descripcion t-out="det['descripcion'][:300]"/>
+                            <cantidad t-out="format_float(det['cantidad'], 6)"/>
+                            <precioUnitario t-out="format_amount(det['precio_unitario'])"/>
+                            <descuento t-out="format_amount(det.get('descuento', 0))"/>
+                            <precioTotalSinImpuesto t-out="format_amount(det['total_sin_impuesto'])"/>
+                            <impuestos>
+                                <t t-foreach="det['impuestos']" t-as="imp">
+                                    <impuesto>
+                                        <codigo t-out="imp['codigo']"/>
+                                        <codigoPorcentaje t-out="imp['codigo_porcentaje']"/>
+                                        <tarifa t-out="format_float(imp['tarifa'], 2)"/>
+                                        <baseImponible t-out="format_amount(imp['base'])"/>
+                                        <valor t-out="format_amount(imp['valor'])"/>
+                                    </impuesto>
+                                </t>
+                            </impuestos>
+                        </detalle>
+                    </t>
+                </detalles>
+            </factura>
+        </template>
+
+        <!-- codDoc 18: Factura Venta Consumidor Final (with tax ID) -->
+        <template id="xml_factura_consumidor_final">
+            <factura id="comprobante" version="2.1.0">
+                <infoTributaria>
+                    <ambiente t-out="ambiente"/>
+                    <tipoEmision>1</tipoEmision>
+                    <razonSocial t-out="company.name[:300]"/>
+                    <nombreComercial t-if="company.l10n_ec_commercial_name" t-out="company.l10n_ec_commercial_name[:300]"/>
+                    <ruc t-out="ruc"/>
+                    <claveAcceso t-out="access_key"/>
+                    <codDoc>18</codDoc>
+                    <estab t-out="estab"/>
+                    <ptoEmi t-out="pto_emision"/>
+                    <secuencial t-out="secuencial"/>
+                    <dirMatriz t-out="(company.street or '')[:300]"/>
+                </infoTributaria>
+                <infoFactura>
+                    <fechaEmision t-out="fecha_emision"/>
+                    <dirEstablecimiento t-out="(company.street or '')[:300]"/>
+                    <contribuyenteEspecial t-if="company.l10n_ec_special_resolution" t-out="company.l10n_ec_special_resolution[:5]"/>
+                    <obligadoContabilidad t-out="'SI' if company.l10n_ec_forced_accounting else 'NO'"/>
+                    <tipoIdentificacionComprador t-out="tipo_identificacion"/>
+                    <razonSocialComprador t-out="(partner.name or '')[:300]"/>
+                    <identificacionComprador t-out="identificacion or ''"/>
+                    <direccionComprador t-out="(partner.street or '')[:300]"/>
+                    <totalSinImpuestos t-out="format_amount(total_sin_impuestos)"/>
+                    <totalDescuento t-out="format_amount(total_descuento)"/>
+                    <importeTotal t-out="format_amount(importe_total)"/>
+                    <moneda>USD</moneda>
+                    <pagos>
+                        <pago>
+                            <formaPago t-out="forma_pago or '01'"/>
+                            <total t-out="format_amount(importe_total)"/>
+                        </pago>
+                    </pagos>
+                </infoFactura>
+                <detalles>
+                    <t t-foreach="detalles" t-as="det">
+                        <detalle>
+                            <codigoPrincipal t-out="det['codigo']"/>
+                            <descripcion t-out="det['descripcion'][:300]"/>
+                            <cantidad t-out="format_float(det['cantidad'], 6)"/>
+                            <precioUnitario t-out="format_amount(det['precio_unitario'])"/>
+                            <descuento t-out="format_amount(det.get('descuento', 0))"/>
+                            <precioTotalSinImpuesto t-out="format_amount(det['total_sin_impuesto'])"/>
+                            <impuestos>
+                                <t t-foreach="det['impuestos']" t-as="imp">
+                                    <impuesto>
+                                        <codigo t-out="imp['codigo']"/>
+                                        <codigoPorcentaje t-out="imp['codigo_porcentaje']"/>
+                                        <tarifa t-out="format_float(imp['tarifa'], 2)"/>
+                                        <baseImponible t-out="format_amount(imp['base'])"/>
+                                        <valor t-out="format_amount(imp['valor'])"/>
+                                    </impuesto>
+                                </t>
+                            </impuestos>
+                        </detalle>
+                    </t>
+                </detalles>
+                <infoAdicional>
+                    <campoAdicional nombre="Direccion" t-out="(partner.street or '')[:300]"/>
+                    <campoAdicional nombre="Telefono" t-if="partner.phone" t-out="partner.phone[:30]"/>
+                </infoAdicional>
+            </factura>
+        </template>
+    </data>
+</odoo>

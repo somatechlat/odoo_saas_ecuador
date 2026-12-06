@@ -43,6 +43,7 @@ Complete SRI (Servicio de Rentas Internas) integration:
         "data/ir_sequence_data.xml",
         "data/account.tax.group.csv",
         "data/sri_cron.xml",
+        "data/l10n_ec_new_doc_types.xml",
         "views/account_move_views.xml",
         "views/account_move_purchase_views.xml",
         "views/account_move_xml_template.xml",

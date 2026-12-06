@@ -223,3 +223,29 @@ class ResCompany(models.Model):
         string="Compra a Proveedores con Factura (EC)",
         help="Elección registrada por el asistente de configuración.",
     )
+    # P3.3: Per-company legal constants (override global ir.config_parameter)
+    l10n_ec_sbu = fields.Float(
+        string="SBU (EC)",
+        help="Salario Básico Unificado para esta empresa. Si es 0, usa el "
+             "valor global de ir.config_parameter 'l10n_ec.sbu'.",
+    )
+    l10n_ec_iva_rate = fields.Float(
+        string="Tasa IVA (%)",
+        help="Tasa de IVA vigente para esta empresa. Si es 0, usa el valor "
+             "global de ir.config_parameter 'l10n_ec.iva_rate'.",
+    )
+    l10n_ec_decimo_cuarto_region = fields.Selection(
+        [("sierra", "Sierra"), ("costa", "Costa"), ("galapagos", "Galápagos")],
+        string="Región Décimo Cuarto",
+        default="sierra",
+        help="Región para cálculo de décimo cuarto.",
+    )
+
+    def l10n_ec_get_legal_param(self, param_key, company_field=None):
+        """Return per-company override or fall back to global ICP."""
+        if company_field:
+            val = getattr(self, company_field, None)
+            if val:
+                return val
+        ICP = self.env["ir.config_parameter"].sudo()
+        return ICP.get_param(param_key)

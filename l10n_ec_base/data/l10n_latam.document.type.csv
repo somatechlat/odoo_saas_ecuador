@@ -5,4 +5,8 @@ ec_dt_04,Nota de Crédito,04,base.ec,credit_note,NC
 ec_dt_05,Nota de Débito,05,base.ec,debit_note,ND
 ec_dt_06,Guía de Remisión,06,base.ec,invoice,GR
 ec_dt_07,Comprobante de Retención,07,base.ec,invoice,RET
+ec_dt_09,Venta Consumidor Final,09,base.ec,invoice,VCF
+ec_dt_12,Tiquete,12,base.ec,invoice,TIQ
+ec_dt_15,Venta a Turista,15,base.ec,invoice,TUR
+ec_dt_18,Factura Venta Consumidor Final,18,base.ec,invoice,FCF
 ec_dt_41,Comprobante de Reembolso,41,base.ec,invoice,REEM

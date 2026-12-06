@@ -179,6 +179,49 @@ class ResCompany(models.Model):
                     )
 
     # =========================================================================
+    # P3.4: Multi-currency enforcement — Ecuadorian law mandates USD
+    # =========================================================================
+    l10n_ec_currency_enforced = fields.Boolean(
+        string="USD Enforcement Active",
+        default=True,
+        help="When active, SRI documents are always generated in USD "
+             "(company currency). Foreign-currency invoices are converted "
+             "to USD using the exchange rate at document date.",
+    )
+
+    @api.constrains("currency_id", "l10n_ec_currency_enforced")
+    def _check_l10n_ec_currency_usd(self):
+        """Warn when Ecuadorian company currency is not USD.
+
+        Ecuador uses USD as legal tender (Ley de Régimen Monetario,
+        art. 7 — dolarización). All SRI documents must be in USD.
+        Foreign-currency operations are allowed but must be converted
+        to USD for reporting.
+        """
+        ecuador = self.env.ref("base.ec", raise_if_not_found=False)
+        usd = self.env.ref("base.USD", raise_if_not_found=False)
+        for company in self:
+            if (
+                ecuador
+                and company.country_id == ecuador
+                and usd
+                and company.currency_id
+                and company.currency_id != usd
+                and company.l10n_ec_currency_enforced
+            ):
+                raise ValidationError(
+                    _(
+                        "La moneda de la empresa ecuatoriana %(company)s debe "
+                        "ser USD (dólar estadounidense). Ecuador utiliza el "
+                        "dólar como moneda de curso legal (Ley de Régimen "
+                        "Monetario, art. 7). Si necesita operar con moneda "
+                        "extranjera, desactive 'USD Enforcement Active' y "
+                        "asegúrese de que los libros contables y documentos "
+                        "SRI se generen en USD."
+                    ) % {"company": company.name}
+                )
+
+    # =========================================================================
     # NÓMINA / IESS — configuración POR EMPRESA (asistente de configuración)
     # =========================================================================
     l10n_ec_payroll_region = fields.Selection(

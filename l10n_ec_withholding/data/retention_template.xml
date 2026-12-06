@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
+        <!--
+            Comprobante de Retención — SRI schema V2.0.0 (correct structure).
+            P0-1: was rendering v1.0.0 layout (<impuestos> block) while
+            declaring version="2.0.0" — guaranteed SRI rejection.
+            Now matches ComprobanteRetencion_V2.0.0.xsd:
+              infoTributaria → infoCompRetencion → docsSustento/docSustento
+              (impuestosDocSustento → retenciones → pagos) → infoAdicional
+        -->
         <template id="l10n_ec_retention_xml">
             <comprobanteRetencion id="comprobante" version="2.0.0">
                 <infoTributaria>
@@ -27,20 +35,45 @@
                     <identificacionSujetoRetenido t-out="partner.vat or ''"/>
                     <periodoFiscal t-out="retention.date.strftime('%m/%Y')"/>
                 </infoCompRetencion>
-                <impuestos>
-                    <t t-foreach="retention.retention_line_ids" t-as="line">
-                        <impuesto>
-                            <codigo t-out="line.tax_type"/>
-                            <codigoRetencion t-out="line.tax_code"/>
-                            <baseImponible t-out="format_monetary(line.base)"/>
-                            <porcentajeRetener t-out="format_float(line.percentage, 2)"/>
-                            <valorRetenido t-out="format_monetary(line.amount)"/>
-                            <codDocSustento t-out="retention.invoice_id.l10n_latam_document_type_id.code or '01'"/>
-                            <numDocSustento t-out="retention.invoice_id.l10n_latam_document_number.replace('-', '') if retention.invoice_id.l10n_latam_document_number else '000000000000000'"/>
-                            <fechaEmisionDocSustento t-out="retention.invoice_id.invoice_date.strftime('%d/%m/%Y') if retention.invoice_id.invoice_date else ''"/>
-                        </impuesto>
-                    </t>
-                </impuestos>
+                <docsSustento>
+                    <docSustento>
+                        <codSustento t-out="cod_sustento or '01'"/>
+                        <codDocSustento t-out="retention.invoice_id.l10n_latam_document_type_id.code or '01'"/>
+                        <numDocSustento t-out="num_doc_sustento"/>
+                        <fechaEmisionDocSustento t-out="retention.invoice_id.invoice_date.strftime('%d/%m/%Y') if retention.invoice_id.invoice_date else ''"/>
+                        <pagoLocExt>01</pagoLocExt>
+                        <totalSinImpuestos t-out="format_monetary(total_sin_impuestos)"/>
+                        <importeTotal t-out="format_monetary(importe_total)"/>
+                        <impuestosDocSustento>
+                            <t t-foreach="impuestos_sustento" t-as="imp">
+                                <impuestoDocSustento>
+                                    <codImpuestoDocSustento t-out="imp['cod_impuesto']"/>
+                                    <codigoPorcentaje t-out="imp['codigo_porcentaje']"/>
+                                    <baseImponible t-out="format_monetary(imp['base'])"/>
+                                    <tarifa t-out="format_float(imp['tarifa'], 2)"/>
+                                    <valorImpuesto t-out="format_monetary(imp['valor'])"/>
+                                </impuestoDocSustento>
+                            </t>
+                        </impuestosDocSustento>
+                        <retenciones>
+                            <t t-foreach="retention.retention_line_ids" t-as="line">
+                                <retencion>
+                                    <codigo t-out="line.tax_type"/>
+                                    <codigoRetencion t-out="line.tax_code"/>
+                                    <baseImponible t-out="format_monetary(line.base)"/>
+                                    <porcentajeRetener t-out="format_float(line.percentage, 2)"/>
+                                    <valorRetenido t-out="format_monetary(line.amount)"/>
+                                </retencion>
+                            </t>
+                        </retenciones>
+                        <pagos>
+                            <pago>
+                                <formaPago t-out="forma_pago or '01'"/>
+                                <total t-out="format_monetary(importe_total)"/>
+                            </pago>
+                        </pagos>
+                    </docSustento>
+                </docsSustento>
                 <infoAdicional t-if="partner.email">
                    <campoAdicional nombre="Email" t-out="partner.email"/>
                 </infoAdicional>

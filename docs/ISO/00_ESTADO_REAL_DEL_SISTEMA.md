@@ -19,11 +19,11 @@
 | Seguridad (PII, cifrado, ACLs) | ✅ 95% | PII purgada, P12 cifrado, auditoría MCP |
 | ATS | ⚠️ 80% | Estructura correcta, nunca validado contra XSD oficial |
 | Multiempresa | ⚠️ 85% | company_id en todos los modelos, pero constantes globales |
-| Retenciones (XML) | 🔴 **RIESGO** | Template v1.0.0 disfrazado como v2.0.0 (SRI rechazará) |
-| ISD pagos al exterior | 🔴 **NO IMPLEMENTADO** | Solo en DAU/importaciones, no en pagos a no residentes |
-| Moneda | 🔴 **RIESGO** | Mezcla price_subtotal (moneda factura) con balance (moneda empresa) |
-| RIDE (PDF vouchers) | 🔴 **NO IMPLEMENTADO** | SRI exige PDF imprimible por cada comprobante |
-| Contabilidad Electrónica | ⚠️ **PARCIAL** | Row builders existen, sin exportación XML SRI |
+| Retenciones (XML) | ✅ **IMPLEMENTADO** | Template v2.0.0 correcto (docsSustento/docSustento) |
+| ISD pagos al exterior | ✅ **IMPLEMENTADO** | 5% sobre pagos extranjeros, auto-retención (LRETE arts. 155-162) |
+| Moneda | ✅ **IMPLEMENTADO** | USD enforcement + extraction en company currency |
+| RIDE (PDF vouchers) | ✅ **IMPLEMENTADO** | QWeb PDFs para facturas + retenciones (ride_invoice_report.xml, ride_retention_report.xml) |
+| Contabilidad Electrónica | ✅ **IMPLEMENTADO** | CAT, libro diario, libro mayor, balance comprobación XML (electronic_accounting.py) |
 | LOPDP | 🔴 **NO IMPLEMENTADO** | Sin gestión de consentimiento, retención de datos, derechos ARCO |
 | Formatos bancarios | ⚠️ **SIN CERTIFICAR** | 9 bancos, 0 validados contra spec oficial |
 

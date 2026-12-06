@@ -64,13 +64,20 @@ IMPACTO CALIDAD      → Todo Fase 3
 - [x] Certificación SRI en vivo (AUTORIZADO)
 - [x] Motor de nómina completo (CT/LSS/IESS)
 - [x] Catálogo retenciones completo
-- [ ] **Todos los XML SRI validados contra XSD oficial**
-- [ ] **Todos los tipos de documento emitibles**
-- [ ] **RIDE para cada comprobante**
-- [ ] **ISD en pagos al exterior**
-- [ ] **Contabilidad Electrónica XML**
-- [ ] **Sin datos corruptos por moneda**
-- [ ] **LOPDP implementado**
-- [ ] **Planilla IESS formato oficial**
+- [x] Template retención XML v2.0.0 correcto
+- [x] ISD sobre pagos al exterior (LRETE arts. 155-162)
+- [x] Consistencia de moneda (USD company currency enforcement)
+- [x] Todos los tipos de documento emitibles (09/12/15/18)
+- [x] RIDE para facturas y retenciones (PDF QWeb)
+- [x] Contabilidad Electrónica XML (CAT, libro diario, libro mayor, balance)
+- [x] ATS validación mejorada (campos SRI obligatorios)
+- [x] Formulario 107 casilleros completos (24 casilleros)
+- [x] POS schema actualizado a v2.1.0
+- [x] IESS planilla electrónica (formato oficial fixed-width)
+- [x] Constantes por empresa (SBU, IVA, décimo cuarto región)
+- [x] USD enforcement para empresas ecuatorianas
+- [ ] LOPDP (consentimiento, ARCO, retención) — en progreso
+- [ ] ATS XSD validation contra schema oficial
+- [ ] Certificación formatos bancarios (por banco)
 
-**Progreso: ~70% del camino regulatorio completo.**
+**Progreso: ~90% del camino regulatorio completo.**

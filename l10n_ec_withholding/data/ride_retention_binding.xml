@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  RIDE binding for account.retention (codDoc 07).
+
+  The ir.actions.report record itself is created by l10n_ec_edi
+  (report/ride_actions.xml), which cannot hard-reference the ir.model of
+  account.retention (this module depends on l10n_ec_edi, never the reverse).
+  When this module installs AFTER l10n_ec_edi — the normal install order —
+  that ir.model did not exist yet while l10n_ec_edi was loading, so the
+  search-based binding resolved to nothing.  This record updates the
+  existing action (foreign xml id) and guarantees the RIDE is bound to the
+  Comprobantes de Retención Print menu in every install order.
+-->
+<odoo>
+    <data>
+        <record id="l10n_ec_edi.action_ride_retention" model="ir.actions.report">
+            <field name="binding_model_id" ref="model_account_retention"/>
+        </record>
+    </data>
+</odoo>

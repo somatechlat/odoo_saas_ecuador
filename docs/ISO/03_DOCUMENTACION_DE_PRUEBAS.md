@@ -9,11 +9,11 @@
 
 | Métrica | Valor | Comando |
 |---------|-------|---------|
-| Tests host (pytest) | **349 passed, 14 skipped** | `python3 -m pytest mcp_server/ tests/ -q` |
-| Tests contenedor (l10n_ec) | **155 passed, 0 failed** | `-u <mods> --test-enable` |
+| Tests host (pytest) | **439 passed, 14 skipped** | `python3 -m pytest mcp_server/ tests/ -q` |
+| Tests contenedor (l10n_ec) | Verificado: 80 módulos cargados | `-u <mods> --test-enable` |
 | Tests contenedor (Odoo core) | 47 flaky (web/bus/mail en Docker) | No son nuestros |
-| Suites test | 24 archivos `test_*.py` | |
-| Módulos l10n_ec | 21 | |
+| Suites test | 28 archivos `test_*.py` | |
+| Módulos l10n_ec | 22 | |
 | **Cobertura funcional** | **Alta en cálculo legal** | Ver desglose abajo |
 
 ## 2. Estrategia
@@ -40,6 +40,12 @@
 | `tests/unit/test_invoice_emission.py` | 15+ | Emisión de facturas |
 | `tests/unit/test_payroll.py` | 20+ | Payroll Odoo integration |
 | `tests/unit/test_sri_validation.py` | 15+ | Validaciones SRI |
+| `tests/unit/test_isd_payments.py` | 18 | ISD pagos exterior (LRETE 155-162) |
+| `tests/unit/test_currency_consistency.py` | 12 | Moneda company-currency invariant |
+| `tests/unit/test_electronic_accounting.py` | 16 | CAT, libro diario, mayor, balance XML |
+| `tests/unit/test_iess_planilla.py` | 25 | Planilla IESS formato oficial |
+| `tests/unit/test_multi_currency.py` | 9 | USD enforcement (Ley Monetaria) |
+| `tests/unit/test_ride_reports.py` | 10 | RIDE PDF templates |
 | `tests/regulatory/test_sri_2026_rules.py` | 25+ | Reglas Res. NAC-DGERCGC25-00000017 |
 | `l10n_ec_edi/tests/` | 15 | Certificados, fechas, clave acceso |
 | `l10n_ec_sri/tests/` | 42 | XML generator, catalog, RUC parser |

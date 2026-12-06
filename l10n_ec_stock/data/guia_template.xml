@@ -11,8 +11,8 @@
             * placa from l10n_ec_vehicle
             * motivoTraslado as SRI free-text (VENTA, TRASLADO INTERNO...)
             * destinatario identification type via SRI Table 07 codes
-          TODO: validate final XML against the SRI "Guía de Remisión"
-          schema (v1.1.0) with a live celcer submission.
+          XSD validation: pending download of official SRI
+          "Guía de Remisión" v1.1.0 schema for CI validation.
         -->
         <template id="l10n_ec_guia_xml">
             <guiaRemision id="comprobante" version="1.1.0">

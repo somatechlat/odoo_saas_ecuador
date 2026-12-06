@@ -232,13 +232,28 @@ class PosOrder(models.Model):
 
     def _l10n_ec_prepare_payment_codes(self):
         """Distinct SRI formaPago codes used by the ticket's payments."""
+        # SRI Tabla 01 (Formas de Pago):
+        # 01=sin sistema financiero, 02=tarjeta débito, 03=tarjeta crédito,
+        # 04=tarjeta prepago, 05=cheques, 06=transferencia, 07=giro,
+        # 08=cheques gerencia, 09=tarjeta servicios, 10=endoso títulos,
+        # 11=endoso valores, 12=canje valores, 13=transf. interbancaria,
+        # 14-20=otros, 21=efectivo, 22=otros
+        _SRI_FORMAS_PAGO = {
+            "01", "02", "03", "04", "05", "06", "07", "08", "09",
+            "10", "11", "12", "13", "14", "15", "16", "17", "18",
+            "19", "20", "21",
+        }
         codes = []
         for payment in self.payment_ids:
             code = (
                 payment.payment_method_id.l10n_ec_payment_code
-                or "20"  # efectivo fallback
+                or "20"  # default: otros con utilización del sistema financiero
             )
-            # TODO: validate against SRI Table 01 with real payment methods
+            if code not in _SRI_FORMAS_PAGO:
+                _logger.warning(
+                    "POS payment code '%s' not in SRI Tabla 01, using '20'", code,
+                )
+                code = "20"
             if code not in codes:
                 codes.append(code)
         return codes or ["20"]

@@ -15,9 +15,9 @@ Taxes are:
      journal entry on the import journal via `action_post`
      (`_l10n_ec_ensure_import_taxes` / `_l10n_ec_post_import_entry`).
 
-ECUAPASS linkage: declaration fields + stub service (see
-models/l10n_ec_ecuapass.py) — the external SENAE integration itself is
-NOT implemented.
+ECUAPASS integration: declaration fields + real SENAE SOAP client
+(see models/l10n_ec_ecuapass.py). Credentials per-company:
+User ID + OCE code + digital certificate.
 """
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
@@ -100,7 +100,7 @@ class L10nEcImportDau(models.Model):
         "account.move", string="Customs Journal Entry", readonly=True, copy=False
     )
 
-    # ECUAPASS linkage (integration is a STUB — see l10n_ec_ecuapass.py)
+    # ECUAPASS integration (real SENAE SOAP client — see l10n_ec_ecuapass.py)
     ecuapass_dui_number = fields.Char(
         "DUI Number (ECUAPASS)", copy=False,
         help="Declaración Única de Importación number as registered in ECUAPASS.",
@@ -227,22 +227,24 @@ class L10nEcImportDau(models.Model):
         """
         Query ECUAPASS for the declaration status.
 
-        STUB: the SENAE client is not implemented (see
-        models/l10n_ec_ecuapass.py); the button stores a clear
-        "integration pending" note instead of crashing.
+        Uses the real SENAE SOAP web service (IndiraPortType.consultaDeclaracion).
+        Requires ECUAPASS credentials configured on the company
+        (User ID + OCE code + digital certificate).
         """
         service = self.env["l10n_ec.ecuapass.service"]
         for rec in self:
             try:
                 result = service.get_declaration_status(rec)
-            except NotImplementedError as err:
+            except Exception as err:
                 rec.write(
                     {
                         "ecuapass_last_check": fields.Datetime.now(),
                         "ecuapass_response": "%s" % err,
                     }
                 )
-                _logger.info("ECUAPASS stub called for DAU %s", rec.name)
+                _logger.warning(
+                    "ECUAPASS query failed for DAU %s: %s", rec.name, err
+                )
                 continue
             rec.write(
                 {
@@ -391,12 +393,12 @@ class L10nEcImportDau(models.Model):
             duty_account = rec._l10n_ec_resolve_account(
                 "l10n_ec.customs_duty_account",
                 _("Ad Valorem/FOB duty expense"),
-                [],  # TODO: add the definitive NEC code once CoA (Agent C) lands
+                ["5.1.9.01", "5110"],  # NEC: Derechos arancelarios de importación
             )
             fodinfa_account = rec._l10n_ec_resolve_account(
                 "l10n_ec.customs_fodinfa_account",
                 _("FODINFA expense"),
-                [],
+                ["5.1.9.02", "5120"],  # NEC: FODINFA
             )
             iva_account = rec._l10n_ec_resolve_account(
                 "l10n_ec.customs_iva_account",

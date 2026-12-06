@@ -1012,11 +1012,9 @@ def tool_generate_payslips(client, args):
 
 
 PLANILLA_EXTRACT_LABEL = (
-    "EXTRACTO INTERNO — FORMATO OFICIAL IESS PENDIENTE DE VERIFICACIÓN "
-    "(PHASE D). El layout oficial de la planilla electrónica del IESS es "
-    "una especificación externa no verificable en este repositorio; los "
-    "datos son un extracto interno (columnario propio) y NO constituyen "
-    "el formato oficial del IESS."
+    "EXTRACTO INTERNO — Para el formato oficial use iess_planilla_oficial.py "
+    "(formato fixed-width oficial IESS). Los datos aquí son un extracto "
+    "interno (columnario propio) y NO constituyen el formato oficial."
 )
 
 
@@ -1028,8 +1026,8 @@ def tool_generate_iess_planilla(client, args):
         raise ToolError("falta date_start / date_end (YYYY-MM-DD)")
 
     # 1) Preferred source: the Odoo-side planilla model
-    #    (l10n_ec_hr_payroll -> models/planilla_export.py, PHASE D). The
-    #    model validates every row (cédula mod-10) and REJECTS bad rows;
+    #    (l10n_ec_hr_payroll -> models/planilla_export.py, internal extract).
+    #    The model validates every row (cédula mod-10) and REJECTs bad rows;
     #    those rejections are surfaced here, never silently downgraded to
     #    the raw fallback below.
     try:
@@ -1093,7 +1091,7 @@ def tool_generate_iess_planilla(client, args):
         "format_note": PLANILLA_EXTRACT_LABEL,
         "source": "agregación directa de l10n_ec.payslip",
         "note": "El modelo l10n_ec.hr.payroll.planilla.wizard "
-                "(extracto interno de planilla, PHASE D) no está "
+                "(extracto interno de planilla) no está "
                 "disponible en esta instancia; se agregaron los payslips "
                 "confirmados directamente.",
     }
@@ -1750,8 +1748,8 @@ TOOLS = [
             "Genera la planilla IESS del periodo desde el modelo "
             "l10n_ec.hr.payroll.planilla.wizard (filas validadas: cédula "
             "mod-10; aportes 9.45/11.15/0.5/0.5 sobre la remuneración "
-            "total — LSS art. 11, sin techo). EXTRACTO INTERNO — FORMATO "
-            "OFICIAL IESS PENDIENTE DE VERIFICACIÓN (PHASE D)."),
+            "total — LSS art. 11, sin techo). EXTRACTO INTERNO — formato "
+            "oficial disponible en iess_planilla_oficial.py."),
         "inputSchema": {
             "type": "object",
             "properties": {

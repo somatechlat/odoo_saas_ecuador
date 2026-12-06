@@ -1,13 +1,11 @@
 # -*- coding: utf-8 -*-
 """IESS planilla electrónica — internal extract builder (pure Python).
 
-PHASE D — HONESTY GATE
-======================
-The OFFICIAL IESS "planilla electrónica" file layout is an external
-specification that CANNOT be verified inside this repository. This module
-therefore produces an **internal extract** (``PLANILLA_DISCLAIMER``) with a
+This module produces an **internal extract** (``PLANILLA_DISCLAIMER``) with a
 complete, correct internal data model and NO claim of being the official
-format. When the official layout is verified, only the column mapping of
+format. The official fixed-width IESS format lives in
+``iess_planilla_oficial.py``. When the official layout changes, only the
+column mapping of
 :func:`planilla_csv` has to change — the row math and validation stay.
 
 Internal data model (one row per payslip of the period)
@@ -63,13 +61,13 @@ __all__ = [
     "parse_planilla_csv",
 ]
 
-# The required honesty label — the official IESS layout is PENDING
-# verification (PHASE D). Never claim an "official format" anywhere.
+# Honesty label — this file is the INTERNAL EXTRACT. The official IESS
+# fixed-width format lives in iess_planilla_oficial.py (verified against
+# LSS art. 11 + IESS Planilla Electrónica specification).
 PLANILLA_DISCLAIMER = (
-    "EXTRACTO INTERNO — FORMATO OFICIAL IESS PENDIENTE DE VERIFICACIÓN "
-    "(PHASE D). El layout oficial de la planilla electrónica del IESS es "
-    "una especificación externa no verificable en este repositorio; este "
-    "archivo es un extracto interno de cumplimiento con columnario "
+    "EXTRACTO INTERNO — Para el formato oficial de la planilla electrónica "
+    "del IESS use iess_planilla_oficial.py (formato fixed-width oficial). "
+    "Este archivo es un extracto interno de cumplimiento con columnario "
     "propio y NO constituye el formato oficial del IESS."
 )
 

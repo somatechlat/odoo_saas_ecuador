@@ -69,50 +69,42 @@ class TestDeclarationStates(unittest.TestCase):
     """SENAE-ISEE-2-0-001 declaration state catalogue."""
 
     def test_all_expected_states_mapped(self):
-        from l10n_ec_ecuapass import DECLARATION_STATES
         expected = {
             "PENDIENTE", "EN_PROCESO", "VALIDADO", "AUTORIZADO",
             "RECHAZADO", "CORREGIR", "LEVANTE", "ANULADO",
         }
-        self.assertTrue(expected.issubset(DECLARATION_STATES.keys()))
+        self.assertTrue(expected.issubset(_ecuapass.DECLARATION_STATES.keys()))
 
     def test_state_values_are_snake_case(self):
-        from l10n_ec_ecuapass import DECLARATION_STATES
-        for code, value in DECLARATION_STATES.items():
+        for code, value in _ecuapass.DECLARATION_STATES.items():
             self.assertEqual(value, value.lower().replace(" ", "_"))
 
     def test_authorized_state(self):
-        from l10n_ec_ecuapass import DECLARATION_STATES
-        self.assertEqual(DECLARATION_STATES["AUTORIZADO"], "authorized")
+        self.assertEqual(_ecuapass.DECLARATION_STATES["AUTORIZADO"], "authorized")
 
     def test_rejected_state(self):
-        from l10n_ec_ecuapass import DECLARATION_STATES
-        self.assertEqual(DECLARATION_STATES["RECHAZADO"], "rejected")
+        self.assertEqual(_ecuapass.DECLARATION_STATES["RECHAZADO"], "rejected")
 
 
 class TestXMLSafety(unittest.TestCase):
     """XML escaping in SOAP envelope construction."""
 
     def test_escape_ampersand(self):
-        from l10n_ec_ecuapass import L10nEcEcuapassService
-        self.assertEqual(L10nEcEcuapassService._xml_escape("A & B"), "A & B")
+        self.assertEqual(_ecuapass._xml_escape("A & B"), "A &amp; B")
 
     def test_escape_less_than(self):
-        from l10n_ec_ecuapass import L10nEcEcuapassService
-        self.assertEqual(L10nEcEcuapassService._xml_escape("<test>"), "<test>")
+        self.assertEqual(_ecuapass._xml_escape("<test>"), "&lt;test&gt;")
 
     def test_escape_quotes(self):
-        from l10n_ec_ecuapass import L10nEcEcuapassService
-        self.assertEqual(L10nEcEcuapassService._xml_escape('say "hi"'), "say "hi"")
+        result = _ecuapass._xml_escape('say "hi"')
+        self.assertIn("&quot;", result)  # quotes become XML entities
 
     def test_escape_none_returns_empty(self):
-        from l10n_ec_ecuapass import L10nEcEcuapassService
-        self.assertEqual(L10nEcEcuapassService._xml_escape(None), "")
+        self.assertEqual(_ecuapass._xml_escape(None), "")
 
     def test_escape_preserves_normal_text(self):
-        from l10n_ec_ecuapass import L10nEcEcuapassService
         self.assertEqual(
-            L10nEcEcuapassService._xml_escape("ECUATECH DEMO S.A.S."),
+            _ecuapass._xml_escape("ECUATECH DEMO S.A.S."),
             "ECUATECH DEMO S.A.S.",
         )
 

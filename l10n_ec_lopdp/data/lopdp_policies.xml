@@ -3,7 +3,7 @@
     <data noupdate="1">
         <!-- =================================================================
              Políticas LOPDP (ir.config_parameter)
-             ---------------------------------------------------------------
+             =================================================================
              Los valores por defecto son los plazos legales de la LOPDP
              (R.O. 459 de 26-V-2021).  Una organización puede configurar
              políticas internas más estrictas, nunca desatender el plazo

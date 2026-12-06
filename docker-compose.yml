@@ -92,6 +92,7 @@ services:
       - ./l10n_ec_ice:/mnt/extra-addons/l10n_ec_ice
       - ./l10n_ec_income_tax:/mnt/extra-addons/l10n_ec_income_tax
       - ./l10n_ec_loans:/mnt/extra-addons/l10n_ec_loans
+      - ./l10n_ec_lopdp:/mnt/extra-addons/l10n_ec_lopdp
       - ./l10n_ec_portal:/mnt/extra-addons/l10n_ec_portal
       - ./l10n_ec_pos:/mnt/extra-addons/l10n_ec_pos
       - ./l10n_ec_quality:/mnt/extra-addons/l10n_ec_quality

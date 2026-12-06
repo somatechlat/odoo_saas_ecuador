@@ -21,7 +21,7 @@
 # =============================================================================
 set -u
 DB="${1:-verify_final}"
-MODULES="l10n_ec_base,l10n_ec_income_tax,l10n_ec_edi,l10n_ec_sri,l10n_ec_withholding,l10n_ec_reports,l10n_ec_hr_payroll,l10n_ec_stock,l10n_ec_pos"
+MODULES="l10n_ec_base,l10n_ec_income_tax,l10n_ec_edi,l10n_ec_sri,l10n_ec_withholding,l10n_ec_reports,l10n_ec_hr_payroll,l10n_ec_stock,l10n_ec_pos,l10n_ec_lopdp"
 LOG="/var/log/odoo/verify_suite.log"
 
 for attempt in 1 2 3 4 5 6; do

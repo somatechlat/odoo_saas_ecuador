@@ -16,6 +16,7 @@
 | [03_DOCUMENTACION_DE_PRUEBAS.md](03_DOCUMENTACION_DE_PRUEBAS.md) | Estrategia de pruebas, suites, cobertura real | ✅ Vigente |
 | [04_CONTROL_DE_CAMBIOS.md](04_CONTROL_DE_CAMBIOS.md) | Control de cambios, versionado, trazabilidad de commits | ✅ Vigente |
 | [05_PLAN_DE_MEJORA.md](05_PLAN_DE_MEJORA.md) | Roadmap para alcanzar 100% de cumplimiento regulatorio | ✅ Vigente |
+| [06_CREDITOS_PRESTAMOS_MODULOS.md](06_CREDITOS_PRESTAMOS_MODULOS.md) | Taxonomía completa de créditos/préstamos ecuatorianos + roadmap de 15 módulos faltantes | ✅ Vigente |
 
 ---
 

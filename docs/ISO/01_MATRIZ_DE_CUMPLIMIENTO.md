@@ -132,3 +132,42 @@
 |-----------|--------|---------|
 | Formatos de transferencia bancaria | ⚠️ | 9 bancos, 0 certificados |
 | Reporte BCE | 🔴 | No implementado |
+
+## 12. Créditos y Préstamos (Ver 06_CREDITOS_PRESTAMOS_MODULOS.md)
+
+| Obligación | Estado | Detalle |
+|-----------|--------|---------|
+| Créditos BIESS quirografarios | ✅ | 6 subtipos con tasas nov 2026 |
+| Créditos BIESS hipotecarios | ✅ | 6 subtipos con tasas nov 2026 |
+| Préstamos patronales (anticipos) | ✅ | CT Art. 119 |
+| Tope descuentos (CT Art. 91) | ✅ | 40% general / 33.33% créditos |
+| Pensión alimenticia (derecho preferente) | ✅ | COIP Art. 165 |
+| Descuento por planilla (terceros) | ⚠️ | Parcial |
+| Créditos bancarios (convenios) | ⚠️ | Parcial |
+| Préstamos educativos empresa | 🔴 | No implementado |
+| Préstamos vivienda empresa | 🔴 | No implementado |
+| Préstamos salud/emergencia empresa | 🔴 | No implementado |
+| Créditos vehiculares | 🔴 | No implementado |
+
+## 13. Contratos de Trabajo (Ver 06_CREDITOS_PRESTAMOS_MODULOS.md §4)
+
+| Obligación | Estado | Detalle |
+|-----------|--------|---------|
+| Contrato indefinido (Art. 11) | 🔴 | No implementado |
+| Contrato eventual (Art. 14) | 🔴 | No implementado |
+| Contrato ocasional (Art. 13) | 🔴 | No implementado |
+| Contrato por obra (Art. 15) | 🔴 | No implementado |
+| Contrato aprendizaje (Art. 16) | 🔴 | No implementado |
+| Contrato tiempo parcial (Art. 47) | 🔴 | No implementado |
+| Período de prueba (Art. 17) | 🔴 | No implementado |
+| Cláusulas obligatorias (Art. 14) | 🔴 | No implementado |
+
+## 14. Módulos Faltantes (Roadmap)
+
+| Prioridad | Módulos | Días estimados |
+|-----------|---------|----------------|
+| 🔴 Crítica | contract_types, work_schedule, maternity_leave | 11-15 |
+| 🟡 Alta | employee_loans, municipal_tax, training, disability | 14-18 |
+| 🟢 Media | bank_loans, company_financial, arcsa, environmental, banking_formats | 20-26 |
+| ⚪ Baja | mies, magap, super_banks | 9-12 |
+| **TOTAL** | **15 módulos** | **54-71 días** |

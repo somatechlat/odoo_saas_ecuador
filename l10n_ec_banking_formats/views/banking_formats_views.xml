@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Bank Format Tree -->
+    <record id="view_bank_format_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.bank.format.tree</field>
+        <field name="model">l10n_ec.bank.format</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="bank_code"/>
+                <field name="name"/>
+                <field name="format_type"/>
+                <field name="supports_vendor_payment"/>
+                <field name="supports_payroll"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Bank Format Form -->
+    <record id="view_bank_format_form" model="ir.ui.view">
+        <field name="name">l10n_ec.bank.format.form</field>
+        <field name="model">l10n_ec.bank.format</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="bank_code"/>
+                            <field name="active"/>
+                        </group>
+                        <group>
+                            <field name="format_type"/>
+                            <field name="delimiter"/>
+                            <field name="encoding"/>
+                        </group>
+                    </group>
+                    <group string="Tipos de Pago Soportados">
+                        <field name="supports_vendor_payment"/>
+                        <field name="supports_payroll"/>
+                        <field name="supports_tax_payment"/>
+                        <field name="supports_iess_payment"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Payment Batch Tree -->
+    <record id="view_payment_batch_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.payment.batch.tree</field>
+        <field name="model">l10n_ec.payment.batch</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="payment_type"/>
+                <field name="date"/>
+                <field name="line_count"/>
+                <field name="total_amount"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Payment Batch Form -->
+    <record id="view_payment_batch_form" model="ir.ui.view">
+        <field name="name">l10n_ec.payment.batch.form</field>
+        <field name="model">l10n_ec.payment.batch</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="_l10n_ec_generate_file" string="Generar Archivo"
+                            type="object" class="btn-primary"
+                            invisible="state != 'draft' and state != 'validated'"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="bank_format_id"/>
+                            <field name="payment_type"/>
+                            <field name="date"/>
+                        </group>
+                        <group>
+                            <field name="state"/>
+                            <field name="line_count"/>
+                            <field name="total_amount"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Líneas de Pago">
+                            <field name="line_ids">
+                                <tree editable="bottom">
+                                    <field name="sequence"/>
+                                    <field name="beneficiary_id_number"/>
+                                    <field name="beneficiary_name"/>
+                                    <field name="beneficiary_account"/>
+                                    <field name="amount"/>
+                                    <field name="concept"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Archivo">
+                            <field name="file_filename" invisible="not file_data"/>
+                            <field name="file_data" invisible="not file_data"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Actions -->
+    <record id="action_bank_format" model="ir.actions.act_window">
+        <field name="name">Formatos Bancarios</field>
+        <field name="res_model">l10n_ec.bank.format</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_payment_batch" model="ir.actions.act_window">
+        <field name="name">Lotes de Pago</field>
+        <field name="res_model">l10n_ec.payment.batch</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Menus -->
+    <menuitem id="menu_banking_formats_root"
+              name="Formatos Bancarios"
+              parent="account.menu_finance_configuration"
+              sequence="62"/>
+    <menuitem id="menu_banking_formats_config"
+              name="Configuración Bancos"
+              parent="menu_banking_formats_root"
+              action="action_bank_format"
+              sequence="10"/>
+    <menuitem id="menu_banking_payment_batches"
+              name="Lotes de Pago"
+              parent="menu_banking_formats_root"
+              action="action_payment_batch"
+              sequence="20"/>
+</odoo>

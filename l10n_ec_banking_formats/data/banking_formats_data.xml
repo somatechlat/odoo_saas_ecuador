@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Formatos bancarios predeterminados -->
+        <record id="format_pichincha" model="l10n_ec.bank.format">
+            <field name="name">Banco Pichincha</field>
+            <field name="bank_code">PICH</field>
+            <field name="format_type">txt_delimited</field>
+            <field name="delimiter">|</field>
+        </record>
+        <record id="format_guayaquil" model="l10n_ec.bank.format">
+            <field name="name">Banco Guayaquil</field>
+            <field name="bank_code">GUAY</field>
+            <field name="format_type">txt_delimited</field>
+            <field name="delimiter">|</field>
+        </record>
+        <record id="format_produbanco" model="l10n_ec.bank.format">
+            <field name="name">Produbanco</field>
+            <field name="bank_code">PROD</field>
+            <field name="format_type">txt_fixed</field>
+        </record>
+        <record id="format_pacifico" model="l10n_ec.bank.format">
+            <field name="name">Banco del Pacífico</field>
+            <field name="bank_code">PACI</field>
+            <field name="format_type">txt_delimited</field>
+            <field name="delimiter">|</field>
+        </record>
+        <record id="format_internacional" model="l10n_ec.bank.format">
+            <field name="name">Banco Internacional</field>
+            <field name="bank_code">BINT</field>
+            <field name="format_type">csv</field>
+        </record>
+    </data>
+</odoo>

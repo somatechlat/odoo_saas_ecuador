@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_l10n_ec_bank_format_user,l10n_ec.bank.format user,model_l10n_ec_bank_format,base.group_user,1,0,0,0
+access_l10n_ec_bank_format_manager,l10n_ec.bank.format manager,model_l10n_ec_bank_format,account.group_account_manager,1,1,1,1
+access_l10n_ec_payment_batch_user,l10n_ec.payment.batch user,model_l10n_ec_payment_batch,base.group_user,1,0,0,0
+access_l10n_ec_payment_batch_manager,l10n_ec.payment.batch manager,model_l10n_ec_payment_batch,account.group_account_manager,1,1,1,1
+access_l10n_ec_payment_batch_line_user,l10n_ec.payment.batch.line user,model_l10n_ec_payment_batch_line,base.group_user,1,0,0,0
+access_l10n_ec_payment_batch_line_manager,l10n_ec.payment.batch.line manager,model_l10n_ec_payment_batch_line,account.group_account_manager,1,1,1,1

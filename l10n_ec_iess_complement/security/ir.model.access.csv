@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_l10n_ec_iess_notice_user,l10n_ec.iess.notice user,model_l10n_ec_iess_notice,base.group_user,1,0,0,0
+access_l10n_ec_iess_notice_manager,l10n_ec.iess.notice manager,model_l10n_ec_iess_notice,hr.group_hr_manager,1,1,1,1
+access_l10n_ec_iess_campesino_user,l10n_ec.iess.campesino user,model_l10n_ec_iess_campesino,base.group_user,1,0,0,0
+access_l10n_ec_iess_campesino_manager,l10n_ec.iess.campesino manager,model_l10n_ec_iess_campesino,hr.group_hr_manager,1,1,1,1
+access_l10n_ec_iess_montepio_user,l10n_ec.iess.montepio user,model_l10n_ec_iess_montepio,base.group_user,1,0,0,0
+access_l10n_ec_iess_montepio_manager,l10n_ec.iess.montepio manager,model_l10n_ec_iess_montepio,hr.group_hr_manager,1,1,1,1

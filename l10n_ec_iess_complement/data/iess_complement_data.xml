@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Parámetros IESS complementarios -->
+        <record id="param_iess_notice_deadline" model="ir.config_parameter">
+            <field name="key">l10n_ec.iess_notice_deadline_days</field>
+            <field name="value">15</field>
+        </record>
+        <record id="param_iess_campesino_min_percent" model="ir.config_parameter">
+            <field name="key">l10n_ec.iess_campesino_min_percent</field>
+            <field name="value">2.0</field>
+        </record>
+        <record id="param_iess_campesino_max_percent" model="ir.config_parameter">
+            <field name="key">l10n_ec.iess_campesino_max_percent</field>
+            <field name="value">3.0</field>
+        </record>
+        <record id="param_iess_voluntary_contribution" model="ir.config_parameter">
+            <field name="key">l10n_ec.iess_aporte_voluntario</field>
+            <field name="value">17.60</field>
+        </record>
+    </data>
+</odoo>

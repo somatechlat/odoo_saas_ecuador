@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- IESS Notice Tree -->
+    <record id="view_iess_notice_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.iess.notice.tree</field>
+        <field name="model">l10n_ec.iess.notice</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="employee_id"/>
+                <field name="notice_type"/>
+                <field name="date"/>
+                <field name="contract_date"/>
+                <field name="is_within_deadline"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- IESS Notice Form -->
+    <record id="view_iess_notice_form" model="ir.ui.view">
+        <field name="name">l10n_ec.iess.notice.form</field>
+        <field name="model">l10n_ec.iess.notice</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="employee_id"/>
+                            <field name="notice_type"/>
+                            <field name="date"/>
+                            <field name="contract_date"/>
+                        </group>
+                        <group>
+                            <field name="state"/>
+                            <field name="is_within_deadline"/>
+                            <field name="iess_response"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Campesino Tree -->
+    <record id="view_iess_campesino_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.iess.campesino.tree</field>
+        <field name="model">l10n_ec.iess.campesino</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="employee_id"/>
+                <field name="aportation_percent"/>
+                <field name="base_amount"/>
+                <field name="monthly_contribution"/>
+                <field name="employer_contribution"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Campesino Form -->
+    <record id="view_iess_campesino_form" model="ir.ui.view">
+        <field name="name">l10n_ec.iess.campesino.form</field>
+        <field name="model">l10n_ec.iess.campesino</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="employee_id"/>
+                            <field name="iess_number"/>
+                            <field name="affiliation_date"/>
+                            <field name="state"/>
+                        </group>
+                        <group>
+                            <field name="aportation_percent"/>
+                            <field name="base_amount"/>
+                            <field name="monthly_contribution"/>
+                            <field name="employer_contribution"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Montepio Form -->
+    <record id="view_iess_montepio_form" model="ir.ui.view">
+        <field name="name">l10n_ec.iess.montepio.form</field>
+        <field name="model">l10n_ec.iess.montepio</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="beneficiary_id"/>
+                            <field name="employee_id"/>
+                            <field name="benefit_type"/>
+                            <field name="state"/>
+                        </group>
+                        <group>
+                            <field name="contribution_percent"/>
+                            <field name="monthly_amount"/>
+                            <field name="start_date"/>
+                            <field name="end_date"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Actions -->
+    <record id="action_iess_notice" model="ir.actions.act_window">
+        <field name="name">Avisos Afiliatorios IESS</field>
+        <field name="res_model">l10n_ec.iess.notice</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_iess_campesino" model="ir.actions.act_window">
+        <field name="name">Seguro Social Campesino</field>
+        <field name="res_model">l10n_ec.iess.campesino</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_iess_montepio" model="ir.actions.act_window">
+        <field name="name">Seguro de Montepío</field>
+        <field name="res_model">l10n_ec.iess.montepio</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Menus -->
+    <menuitem id="menu_iess_complement_root"
+              name="IESS Complementario"
+              parent="hr.menu_human_resources_configuration"
+              sequence="55"/>
+    <menuitem id="menu_iess_notices"
+              name="Avisos Afiliatorios"
+              parent="menu_iess_complement_root"
+              action="action_iess_notice"
+              sequence="10"/>
+    <menuitem id="menu_iess_campesino"
+              name="Seguro Campesino"
+              parent="menu_iess_complement_root"
+              action="action_iess_campesino"
+              sequence="20"/>
+    <menuitem id="menu_iess_montepio"
+              name="Montepío"
+              parent="menu_iess_complement_root"
+              action="action_iess_montepio"
+              sequence="30"/>
+</odoo>

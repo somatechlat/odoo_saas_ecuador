@@ -111,6 +111,7 @@ services:
       - ./l10n_ec_training:/mnt/extra-addons/l10n_ec_training
       - ./l10n_ec_disability:/mnt/extra-addons/l10n_ec_disability
       - ./l10n_ec_municipal_tax:/mnt/extra-addons/l10n_ec_municipal_tax
+      - ./l10n_ec_iess_complement:/mnt/extra-addons/l10n_ec_iess_complement
       - ./tests:/mnt/extra-addons/tests
       # ---- OFFICIAL-MODULE SHADOW BLOCK (CHG-2026-008, ver infra/official_shadows/README.md)
       # Odoo community ships its OWN l10n_ec / l10n_ec_stock / l10n_ec_website_sale

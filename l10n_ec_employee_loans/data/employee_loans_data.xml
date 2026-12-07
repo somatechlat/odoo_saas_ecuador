@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Parámetros BIESS préstamos -->
+        <record id="param_biess_quirografario_min_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_quirografario_min_rate</field>
+            <field name="value">6.50</field>
+        </record>
+        <record id="param_biess_quirografario_max_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_quirografario_max_rate</field>
+            <field name="value">12.99</field>
+        </record>
+        <record id="param_biess_hipotecario_min_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_hipotecario_min_rate</field>
+            <field name="value">2.99</field>
+        </record>
+        <record id="param_biess_hipotecario_max_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_hipotecario_max_rate</field>
+            <field name="value">8.74</field>
+        </record>
+        <!-- Tope BIESS: 30% del salario neto (política vigente) -->
+        <record id="param_biess_max_quota_percent" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_max_quota_percent</field>
+            <field name="value">30.0</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_l10n_ec_employee_loan_user,l10n_ec.employee.loan user,model_l10n_ec_employee_loan,base.group_user,1,0,0,0
+access_l10n_ec_employee_loan_manager,l10n_ec.employee.loan manager,model_l10n_ec_employee_loan,hr.group_hr_manager,1,1,1,1
+access_l10n_ec_loan_installment_user,l10n_ec.loan.installment user,model_l10n_ec_loan_installment,base.group_user,1,0,0,0
+access_l10n_ec_loan_installment_manager,l10n_ec.loan.installment manager,model_l10n_ec_loan_installment,hr.group_hr_manager,1,1,1,1

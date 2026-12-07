@@ -1,0 +1,181 @@
+# -*- coding: utf-8 -*-
+"""
+Tests para Préstamos a Empleados — BIESS / Internos.
+"""
+import datetime
+from odoo.tests.common import TransactionCase
+from odoo.exceptions import ValidationError
+
+
+class TestEmployeeLoans(TransactionCase):
+    """Tests para l10n_ec.employee.loan y l10n_ec.loan.installment."""
+
+    def setUp(self):
+        super().setUp()
+        self.Loan = self.env["l10n_ec.employee.loan"]
+        self.Installment = self.env["l10n_ec.loan.installment"]
+        self.Employee = self.env["hr.employee"]
+        self.employee = self.Employee.create({"name": "Juan Pérez"})
+
+    def _make_loan(self, **kw):
+        vals = {
+            "employee_id": self.employee.id,
+            "loan_type": "interno",
+            "principal_amount": 10000.0,
+            "annual_interest_rate": 10.0,
+            "term_months": 12,
+            "date_start": "2026-01-01",
+        }
+        vals.update(kw)
+        return self.Loan.create(vals)
+
+    # ==================================================================
+    # Tests: creación y cálculo
+    # ==================================================================
+    def test_01_loan_created(self):
+        """Préstamo se crea correctamente."""
+        loan = self._make_loan()
+        self.assertTrue(loan.id)
+        self.assertEqual(loan.state, "draft")
+
+    def test_02_monthly_payment_calculation(self):
+        """Sistema francés: cuota mensual."""
+        loan = self._make_loan(
+            principal_amount=10000.0,
+            annual_interest_rate=12.0,
+            term_months=12,
+        )
+        # Cuota ≈ $888.49 (P=10000, r=1%/mes, n=12)
+        self.assertAlmostEqual(loan.monthly_payment, 888.49, places=1)
+
+    def test_03_zero_interest(self):
+        """Sin interés: cuota = principal / meses."""
+        loan = self._make_loan(
+            principal_amount=12000.0,
+            annual_interest_rate=0.0,
+            term_months=12,
+        )
+        self.assertAlmostEqual(loan.monthly_payment, 1000.0)
+
+    def test_04_total_interest(self):
+        """Interés total = total - principal."""
+        loan = self._make_loan(
+            principal_amount=10000.0,
+            annual_interest_rate=12.0,
+            term_months=12,
+        )
+        self.assertAlmostEqual(
+            loan.total_interest,
+            loan.total_amount - 10000.0,
+            places=2,
+        )
+
+    # ==================================================================
+    # Tests: validaciones BIESS
+    # ==================================================================
+    def test_05_quirografario_max_term(self):
+        """BIESS quirografario: máx 60 meses."""
+        with self.assertRaises(ValidationError):
+            self._make_loan(
+                loan_type="quirografario_biess",
+                annual_interest_rate=8.0,
+                term_months=61,
+            )
+
+    def test_06_hipotecario_max_term(self):
+        """BIESS hipotecario: máx 300 meses."""
+        with self.assertRaises(ValidationError):
+            self._make_loan(
+                loan_type="hipotecario_biess",
+                annual_interest_rate=5.0,
+                term_months=301,
+            )
+
+    def test_07_quirografario_rate_range(self):
+        """BIESS quirografario: 6.50-12.99%."""
+        with self.assertRaises(ValidationError):
+            self._make_loan(
+                loan_type="quirografario_biess",
+                annual_interest_rate=5.0,
+                term_months=12,
+            )
+        with self.assertRaises(ValidationError):
+            self._make_loan(
+                loan_type="quirografario_biess",
+                annual_interest_rate=15.0,
+                term_months=12,
+            )
+
+    def test_08_hipotecario_rate_range(self):
+        """BIESS hipotecario: 2.99-8.74%."""
+        with self.assertRaises(ValidationError):
+            self._make_loan(
+                loan_type="hipotecario_biess",
+                annual_interest_rate=1.0,
+                term_months=12,
+            )
+
+    def test_09_negative_principal_rejected(self):
+        """Principal positivo."""
+        with self.assertRaises(ValidationError):
+            self._make_loan(principal_amount=-1000.0)
+
+    def test_10_quota_limit_30_percent(self):
+        """BIESS: cuota ≤30% del salario neto."""
+        loan = self._make_loan(
+            loan_type="quirografario_biess",
+            principal_amount=50000.0,
+            annual_interest_rate=12.99,
+            term_months=60,
+        )
+        # Cuota ≈ $1,120 → salario neto $3,000 → tope $900 → RECHAZADO
+        with self.assertRaises(ValidationError):
+            loan._check_quota_limit(3000.0)
+
+    def test_11_quota_within_limit(self):
+        """Cuota dentro del 30%."""
+        loan = self._make_loan(
+            loan_type="quirografario_biess",
+            principal_amount=5000.0,
+            annual_interest_rate=10.0,
+            term_months=12,
+        )
+        # Cuota ≈ $440 → salario neto $2,000 → tope $600 → OK
+        self.assertTrue(loan._check_quota_limit(2000.0))
+
+    # ==================================================================
+    # Tests: tabla de amortización
+    # ==================================================================
+    def test_12_generate_installments(self):
+        """Generación de tabla de amortización."""
+        loan = self._make_loan(
+            principal_amount=10000.0,
+            annual_interest_rate=12.0,
+            term_months=12,
+        )
+        loan._l10n_ec_activate()
+        self.assertEqual(loan.state, "active")
+        self.assertEqual(len(loan.installment_ids), 12)
+
+    def test_13_installment_balance_decreases(self):
+        """Saldo insoluto decrece mes a mes."""
+        loan = self._make_loan(
+            principal_amount=10000.0,
+            annual_interest_rate=12.0,
+            term_months=12,
+        )
+        loan._l10n_ec_activate()
+        installments = loan.installment_ids.sorted("sequence")
+        balances = [i.remaining_balance for i in installments]
+        for i in range(1, len(balances)):
+            self.assertLessEqual(balances[i], balances[i - 1] + 0.01)
+        self.assertAlmostEqual(balances[-1], 0.0, places=1)
+
+    def test_14_installment_mark_paid(self):
+        """Marcar cuota como pagada."""
+        loan = self._make_loan(term_months=3)
+        loan._l10n_ec_activate()
+        first = loan.installment_ids.sorted("sequence")[0]
+        first._l10n_ec_mark_paid()
+        self.assertTrue(first.paid)
+        self.assertTrue(first.paid_date)

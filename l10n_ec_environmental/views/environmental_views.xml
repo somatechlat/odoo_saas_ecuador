@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Environmental Registration Tree -->
+    <record id="view_environmental_registration_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.environmental.registration.tree</field>
+        <field name="model">l10n_ec.environmental.registration</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="activity_name"/>
+                <field name="activity_classification"/>
+                <field name="province"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Environmental Registration Form -->
+    <record id="view_environmental_registration_form" model="ir.ui.view">
+        <field name="name">l10n_ec.environmental.registration.form</field>
+        <field name="model">l10n_ec.environmental.registration</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="activity_name" placeholder="Nombre de la actividad..."/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="activity_classification"/>
+                            <field name="company_id"/>
+                            <field name="address"/>
+                        </group>
+                        <group>
+                            <field name="state"/>
+                            <field name="registration_number"/>
+                            <field name="registration_date"/>
+                            <field name="expiry_date"/>
+                        </group>
+                    </group>
+                    <group string="Plan de Manejo">
+                        <field name="environmental_plan"/>
+                        <field name="plan_approval_date" invisible="not environmental_plan"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Water Usage Tree -->
+    <record id="view_water_usage_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.water.usage.tree</field>
+        <field name="model">l10n_ec.water.usage</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="water_source"/>
+                <field name="water_volume_m3"/>
+                <field name="effluent_volume_m3"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Water Usage Form -->
+    <record id="view_water_usage_form" model="ir.ui.view">
+        <field name="name">l10n_ec.water.usage.form</field>
+        <field name="model">l10n_ec.water.usage</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="period_year"/>
+                            <field name="period_month"/>
+                            <field name="water_source"/>
+                            <field name="water_use_type"/>
+                        </group>
+                        <group>
+                            <field name="state"/>
+                            <field name="anha_permit_number"/>
+                            <field name="anha_report_date"/>
+                        </group>
+                    </group>
+                    <group string="Consumo">
+                        <field name="water_volume_m3"/>
+                        <field name="effluent_volume_m3"/>
+                        <field name="effluent_quality"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Carbon Footprint Form -->
+    <record id="view_carbon_footprint_form" model="ir.ui.view">
+        <field name="name">l10n_ec.carbon.footprint.form</field>
+        <field name="model">l10n_ec.carbon.footprint</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="period_year"/>
+                            <field name="company_id"/>
+                        </group>
+                        <group>
+                            <field name="state"/>
+                            <field name="report_date"/>
+                        </group>
+                    </group>
+                    <group string="Alcance 1 — Directas">
+                        <field name="scope1_fuel_co2e"/>
+                        <field name="scope1_fleet_co2e"/>
+                        <field name="scope1_other_co2e"/>
+                    </group>
+                    <group string="Alcance 2 — Electricidad">
+                        <field name="scope2_electricity_co2e"/>
+                    </group>
+                    <group string="Alcance 3 — Cadena de Valor">
+                        <field name="scope3_transport_co2e"/>
+                        <field name="scope3_waste_co2e"/>
+                        <field name="scope3_other_co2e"/>
+                    </group>
+                    <group string="Total y Metas">
+                        <field name="total_co2e"/>
+                        <field name="reduction_target_percent"/>
+                        <field name="reduction_achieved_percent"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Carbon Footprint Tree -->
+    <record id="view_carbon_footprint_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.carbon.footprint.tree</field>
+        <field name="model">l10n_ec.carbon.footprint</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="total_co2e"/>
+                <field name="reduction_target_percent"/>
+                <field name="reduction_achieved_percent"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Actions -->
+    <record id="action_environmental_registration" model="ir.actions.act_window">
+        <field name="name">Registros Ambientales</field>
+        <field name="res_model">l10n_ec.environmental.registration</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_waste_manifest" model="ir.actions.act_window">
+        <field name="name">Manifiestos de Residuos</field>
+        <field name="res_model">l10n_ec.waste.manifest</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_water_usage" model="ir.actions.act_window">
+        <field name="name">Uso de Agua</field>
+        <field name="res_model">l10n_ec.water.usage</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_carbon_footprint" model="ir.actions.act_window">
+        <field name="name">Huella de Carbono</field>
+        <field name="res_model">l10n_ec.carbon.footprint</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Menus -->
+    <menuitem id="menu_environmental_root"
+              name="Ambiente MAATE"
+              parent="stock.menu_stock_config_settings"
+              sequence="67"/>
+    <menuitem id="menu_environmental_registrations"
+              name="Registros Ambientales"
+              parent="menu_environmental_root"
+              action="action_environmental_registration"
+              sequence="10"/>
+    <menuitem id="menu_environmental_waste"
+              name="Residuos Peligrosos"
+              parent="menu_environmental_root"
+              action="action_waste_manifest"
+              sequence="20"/>
+    <menuitem id="menu_environmental_water"
+              name="Uso de Agua"
+              parent="menu_environmental_root"
+              action="action_water_usage"
+              sequence="30"/>
+    <menuitem id="menu_environmental_carbon"
+              name="Huella de Carbono"
+              parent="menu_environmental_root"
+              action="action_carbon_footprint"
+              sequence="40"/>
+</odoo>

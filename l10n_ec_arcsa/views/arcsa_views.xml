@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Sanitary Registry Tree -->
+    <record id="view_sanitary_registry_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.sanitary.registry.tree</field>
+        <field name="model">l10n_ec.sanitary.registry</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="registry_number"/>
+                <field name="holder_name"/>
+                <field name="issue_date"/>
+                <field name="expiry_date"/>
+                <field name="days_until_expiry"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Sanitary Registry Form -->
+    <record id="view_sanitary_registry_form" model="ir.ui.view">
+        <field name="name">l10n_ec.sanitary.registry.form</field>
+        <field name="model">l10n_ec.sanitary.registry</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="product_id"/>
+                            <field name="registry_number"/>
+                            <field name="holder_name"/>
+                            <field name="holder_ruc"/>
+                        </group>
+                        <group>
+                            <field name="state"/>
+                            <field name="resolution_number"/>
+                            <field name="resolution_date"/>
+                        </group>
+                    </group>
+                    <group string="Vigencia">
+                        <field name="issue_date"/>
+                        <field name="expiry_date"/>
+                        <field name="renewal_date"/>
+                        <field name="months_before_expiry_alert"/>
+                        <field name="is_expiring_soon"/>
+                        <field name="days_until_expiry"/>
+                    </group>
+                    <group string="Documentos">
+                        <field name="resolution_document"/>
+                        <field name="resolution_filename" invisible="not resolution_document"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Establishment License Tree -->
+    <record id="view_establishment_license_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.establishment.license.tree</field>
+        <field name="model">l10n_ec.establishment.license</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="establishment_type"/>
+                <field name="license_number"/>
+                <field name="expiry_date"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Establishment License Form -->
+    <record id="view_establishment_license_form" model="ir.ui.view">
+        <field name="name">l10n_ec.establishment.license.form</field>
+        <field name="model">l10n_ec.establishment.license</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="establishment_type"/>
+                            <field name="address"/>
+                            <field name="license_number"/>
+                        </group>
+                        <group>
+                            <field name="state"/>
+                            <field name="issue_date"/>
+                            <field name="expiry_date"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Actions -->
+    <record id="action_sanitary_registry" model="ir.actions.act_window">
+        <field name="name">Registros Sanitarios ARCSA</field>
+        <field name="res_model">l10n_ec.sanitary.registry</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_establishment_license" model="ir.actions.act_window">
+        <field name="name">Licencias de Funcionamiento</field>
+        <field name="res_model">l10n_ec.establishment.license</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Menus -->
+    <menuitem id="menu_arcsa_root"
+              name="ARCSA"
+              parent="stock.menu_stock_config_settings"
+              sequence="65"/>
+    <menuitem id="menu_arcsa_registry"
+              name="Registros Sanitarios"
+              parent="menu_arcsa_root"
+              action="action_sanitary_registry"
+              sequence="10"/>
+    <menuitem id="menu_arcsa_licenses"
+              name="Licencias de Funcionamiento"
+              parent="menu_arcsa_root"
+              action="action_establishment_license"
+              sequence="20"/>
+</odoo>

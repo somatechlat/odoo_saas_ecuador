@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Parámetros MAGAP -->
+        <record id="param_bpa_min_score" model="ir.config_parameter">
+            <field name="key">l10n_ec.bpa_min_score</field>
+            <field name="value">80.0</field>
+        </record>
+        <record id="param_magap_certificate_validity_months" model="ir.config_parameter">
+            <field name="key">l10n_ec.magap_certificate_validity_months</field>
+            <field name="value">12</field>
+        </record>
+    </data>
+</odoo>

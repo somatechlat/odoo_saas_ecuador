@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_l10n_ec_environmental_registration_user,l10n_ec.environmental.registration user,model_l10n_ec_environmental_registration,base.group_user,1,0,0,0
+access_l10n_ec_environmental_registration_manager,l10n_ec.environmental.registration manager,model_l10n_ec_environmental_registration,stock.group_stock_manager,1,1,1,1
+access_l10n_ec_waste_manifest_user,l10n_ec.waste.manifest user,model_l10n_ec_waste_manifest,base.group_user,1,0,0,0
+access_l10n_ec_waste_manifest_manager,l10n_ec.waste.manifest manager,model_l10n_ec_waste_manifest,stock.group_stock_manager,1,1,1,1
+access_l10n_ec_water_usage_user,l10n_ec.water.usage user,model_l10n_ec_water_usage,base.group_user,1,0,0,0
+access_l10n_ec_water_usage_manager,l10n_ec.water.usage manager,model_l10n_ec_water_usage,stock.group_stock_manager,1,1,1,1
+access_l10n_ec_carbon_footprint_user,l10n_ec.carbon.footprint user,model_l10n_ec_carbon_footprint,base.group_user,1,0,0,0
+access_l10n_ec_carbon_footprint_manager,l10n_ec.carbon.footprint manager,model_l10n_ec_carbon_footprint,stock.group_stock_manager,1,1,1,1

@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_l10n_ec_sanitary_registry_user,l10n_ec.sanitary.registry user,model_l10n_ec_sanitary_registry,base.group_user,1,0,0,0
+access_l10n_ec_sanitary_registry_manager,l10n_ec.sanitary.registry manager,model_l10n_ec_sanitary_registry,stock.group_stock_manager,1,1,1,1
+access_l10n_ec_establishment_license_user,l10n_ec.establishment.license user,model_l10n_ec_establishment_license,base.group_user,1,0,0,0
+access_l10n_ec_establishment_license_manager,l10n_ec.establishment.license manager,model_l10n_ec_establishment_license,stock.group_stock_manager,1,1,1,1

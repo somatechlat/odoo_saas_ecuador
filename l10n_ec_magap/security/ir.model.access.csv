@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_l10n_ec_agricultural_producer_user,l10n_ec.agricultural.producer user,model_l10n_ec_agricultural_producer,base.group_user,1,0,0,0
+access_l10n_ec_agricultural_producer_manager,l10n_ec.agricultural.producer manager,model_l10n_ec_agricultural_producer,stock.group_stock_manager,1,1,1,1
+access_l10n_ec_magap_crop_user,l10n_ec.magap.crop user,model_l10n_ec_magap_crop,base.group_user,1,0,0,0
+access_l10n_ec_magap_crop_manager,l10n_ec.magap.crop manager,model_l10n_ec_magap_crop,stock.group_stock_manager,1,1,1,1
+access_l10n_ec_phytosanitary_certificate_user,l10n_ec.phytosanitary.certificate user,model_l10n_ec_phytosanitary_certificate,base.group_user,1,0,0,0
+access_l10n_ec_phytosanitary_certificate_manager,l10n_ec.phytosanitary.certificate manager,model_l10n_ec_phytosanitary_certificate,stock.group_stock_manager,1,1,1,1
+access_l10n_ec_good_agricultural_practices_user,l10n_ec.good.agricultural.practices user,model_l10n_ec_good_agricultural_practices,base.group_user,1,0,0,0
+access_l10n_ec_good_agricultural_practices_manager,l10n_ec.good.agricultural.practices manager,model_l10n_ec_good_agricultural_practices,stock.group_stock_manager,1,1,1,1

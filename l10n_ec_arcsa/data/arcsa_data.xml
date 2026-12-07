@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="param_arcsa_alert_months" model="ir.config_parameter">
+            <field name="key">l10n_ec.arcsa_alert_months</field>
+            <field name="value">3</field>
+        </record>
+        <record id="param_arcsa_renewal_months" model="ir.config_parameter">
+            <field name="key">l10n_ec.arcsa_renewal_months</field>
+            <field name="value">6</field>
+        </record>
+    </data>
+</odoo>

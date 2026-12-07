@@ -269,7 +269,185 @@ El BIESS otorga créditos a afiliados activos y jubilados del IESS.
 
 ---
 
-## PARTE 6 — REFERENCIAS LEGALES
+## PARTE 7 — ANÁLISIS DE BRECHAS POR ENTIDAD (auditoría 2026-12-07)
+
+> Fuente: barrido completo del código (23 módulos, ~53k líneas) contra ley ecuatoriana.
+> Criterios: ✅ Implementado · ⚠️ Parcial · 🔴 No implementado · ⚖️ Error de dato legal
+
+### 7.1 MUNICIPIO (COOTAD) — 🔴 AUSENTE TOTAL
+
+| Obligación | Artículo | Estado |
+|-----------|----------|--------|
+| Impuesto predial (urbano/rural) | COOTAD Arts. 493-526 | 🔴 |
+| Alcabala (1% mayor valor/avalúo) | COOTAD Arts. 527-537, Art. 535 | 🔴 |
+| ICIVI (vehículos) | COOTAD | 🔴 |
+| Patente municipal + anticipo | COOTAD Arts. 546-551 | 🔴 |
+| 1,5 por mil activos totales | COOTAD Art. 491 | 🔴 |
+| Descuentos/recargos pronto pago | COOTAD Art. 512 | 🔴 |
+| **CRÍTICO:** Art. 551 patente = requisito para autorización SRI | Art. 551 | 🔴 |
+
+### 7.2 SUPERINTENDENCIA DE COMPAÑÍAS (SCVS) — ⚠️ PARCIAL
+
+| Obligación | Artículo | Estado |
+|-----------|----------|--------|
+| 5 estados financieros | Ley Compañías Art. 20 | ✅ |
+| Libros (diario, mayor, socios, actas) | — | ✅ |
+| **Anexo de estados financieros** | Res. SCVS Art. 4 | 🔴 |
+| **Informe de auditoría externa** | Arts. 318-324 | 🔴 |
+| **Informe de gestión** | Art. 20.a | 🔴 |
+| **Nómina administradores/beneficiarios** | Res. SCVS | 🔴 |
+| **Informe comisario** | — | 🔴 |
+| **Calendario SCVS (30 abril)** | — | 🔴 |
+| Exportación XBRL | — | 🔴 |
+
+### 7.3 IESS — SERVICIOS COMPLEMENTARIOS — ⚠️ PARCIAL
+
+| Obligación | Base Legal | Estado |
+|-----------|------------|--------|
+| Aportes 9.45/11.15 + SECAP/IECE | LSS Art. 11 | ✅ |
+| Planilla electrónica (ancho fijo) | IESS oficial | ⚠️ Sin verificar vs formato vigente |
+| Préstamos BIESS | Tarifario nov 2026 | ✅ |
+| **Avisos entrada/salida afiliatorios** | IESS en línea | 🔴 |
+| **Aportes voluntarios** (17.60% param, 0 usos) | LSS Arts. 152-154 | 🔴 |
+| **Seguro Social Campesino** | LSS Arts. 128-138 | 🔴 CRÍTICO para agro |
+| **Seguro de Montepío** | LSS Art. 15 | 🔴 |
+| **Jubilación patronal en liquidación** | — | 🔴 |
+
+### 7.4 CAPACITACIÓN LABORAL — 🔴 AUSENTE
+
+| Obligación | Base Legal | Estado |
+|-----------|------------|--------|
+| **10 horas mínimas capacitación** | CT Art. 42.2 (RO S-38, 14-V-2025) | 🔴 |
+| **40 horas igualdad salarial** | Ley Org. Igualdad Salarial (RO 481, 19-I-2024) + AM MDT-2025-006 | 🔴 |
+| **Reporte anual enero al MDT-SUT** | AM MDT-2025-006 | 🔴 |
+| Notificación inicio/fin al ente rector | CT Art. 42.2 | 🔴 |
+| Sanción USD 10-20 diarios | CT Art. 42.4 | — |
+
+### 7.5 DISCAPACIDAD — ⚠️ PARCIAL (cita legal obsoleta)
+
+| Obligación | Base Legal | Estado |
+|-----------|------------|--------|
+| Campos discapacidad partner | — | ✅ |
+| **Cuota 4% (≥25 trabajadores)** | Ley Org. Discapacidades Art. 52 (RO 73-4S, 03-VII-2025) | 🔴 |
+| **Sustitutas (tope 25%)** | Art. 53 | 🔴 |
+| **Deducción 150% IR** | Art. 54 | 🔴 |
+| **Exoneración IR** (doble fracción básica) | Art. 81 | 🔴 |
+| **Reintegro IVA** (≤90 días, base ≤2 SBU) | Art. 82 | 🔴 |
+| **Exención predial 50%** | Art. 83 | 🔴 |
+| ⚖️ Cita "Art. 78" = ley derogada (2012) | — | ⚖️ ERROR |
+
+### 7.6 MAGAP / AGROCALIDAD — 🔴 AUSENTE (vertical agro)
+
+| Obligación | Estado |
+|-----------|--------|
+| Registro predios MAGAP/SICPA | 🔴 |
+| Certificaciones orgánicas | 🔴 |
+| Certificados fitosanitarios | 🔴 |
+
+### 7.7 ARCSA — ⚠️ PARCIAL (vertical plantas medicinales)
+
+| Obligación | Estado |
+|-----------|--------|
+| Flag producto regulado + guardrail venta | ✅ |
+| Campo registro sanitario por lote | ✅ |
+| **Expediente registro sanitario** (titular, resolución, vigencia) | 🔴 |
+| **Licencia funcionamiento establecimiento** | 🔴 |
+| **Notificación sanitaria** (cosméticos) | 🔴 |
+
+### 7.8 MINISTERIO DEL AMBIENTE — 🔴 AUSENTE (vertical agro)
+
+| Obligación | Estado |
+|-----------|--------|
+| Licencia ambiental | 🔴 |
+| Gestión de residuos (manifiestos, planes) | 🔴 |
+| Permisos uso de agua | 🔴 |
+
+### 7.9 LOPDP — ⚠️ PARCIAL
+
+| Obligación | Estado |
+|-----------|--------|
+| Consentimiento informado | ✅ |
+| Derechos ARCO (15 días) | ✅ |
+| Retención (cálculo fecha) | ✅ |
+| **Ejecución purga/anonimización** | 🔴 |
+| **Notificación brechas seguridad** (Art. 48) | 🔴 |
+| **Bases legales ≠ consentimiento** (Art. 8) | 🔴 |
+| **Transferencias internacionales** (Arts. 42-44) | 🔴 |
+
+### 7.10 RIMPE — ⚠️ PARCIAL + RISE DEROGADO
+
+| Obligación | Estado |
+|-----------|--------|
+| Clasificación + tablas cuota | ✅ |
+| Códigos retención 332/343 | ✅ |
+| **Notas venta RIMPE (codDoc 02)** | 🔴 |
+| **Declaración anual integración** | 🔴 |
+| **Permanencia 3 ejercicios** (LRTI Art. 97.5) | 🔴 |
+| ⚖️ **RISE = DEROGADO** (Arts. 64-65 Ley COVID-19, RO 587, 29-nov-2021) — código aún lo permite | ⚖️ ERROR |
+
+### 7.11 BANCO CENTRAL / SUPER. BANCOS — ⚠️/🔴
+
+| Obligación | Estado |
+|-----------|--------|
+| 9 formatos transferencia bancaria | ⚠️ 0 certificados |
+| **Reportes prudenciales** | 🔴 |
+| **Reporte BCE** | 🔴 |
+
+### 7.12 MIES — 🔴 AUSENTE
+
+| Obligación | Estado |
+|-----------|--------|
+| Bono Desarrollo Humano | 🔴 |
+| Tarjetas MIES | 🔴 |
+
+---
+
+## PARTE 8 — HALLAZGOS TRANSVERSALES
+
+| # | Hallazgo | Impacto |
+|---|----------|---------|
+| T1 | Documentación sobre-afirma cumplimiento ("100%" en áreas con brechas) | Confianza |
+| T2 | Parámetros muertos: IESS sector público (11.45/9.15) y voluntario (17.60%) definidos, 0 usos | Código muerto |
+| T3 | `mcp_server/rules.py` replica tasas IESS — mantener sincronizado | Mantenimiento |
+| T4 | Retención declarado v2.0.0, renderizado v1.0.0 — SRI rechazará | 🔴 CRÍTICO |
+| T5 | Contabilidad electrónica sin exportación XML | Cumplimiento |
+| T6 | ISD sobre pagos al exterior ausente | 🔴 |
+
+---
+
+## PARTE 9 — PRIORIDADES DE CORRECCIÓN
+
+### P1 — Riesgo legal inmediato
+1. Reporte capacitación MDT-SUT (10h + 40h)
+2. Cuota 4% discapacidad + deducción IR + reintegro IVA
+3. Planilla IESS verificada + avisos afiliatorios + jubilación patronal
+4. Brechas LOPDP (purga, brechas seguridad)
+5. Anexo/auditoría/informe gestión SCVS (plazo 30 abril)
+6. Patente municipal + impuesto predial
+7. **Fix retención v2.0.0 → v1.0.0 mismatch**
+
+### P1 — Solo vertical agro/plantas medicinales
+8. ARCSA expediente registro sanitario
+9. MAGAP/AGROCALIDAD registro predios
+10. Ministerio del Ambiente licencia + residuos
+11. Seguro Social Campesino
+
+### P2 — Calidad de dato legal
+12. RIMPE declarativo + notas codDoc 02
+13. RISE: marcar obsoleto/no seleccionable
+14. LOPDP bases legales + transferencias
+15. Formatos bancarios certificados
+16. Citas legales obsoletas (Discapacidades Art. 78 → Art. 82)
+
+### P3 — Futuro
+17. Reportes prudenciales Super. Bancos
+18. MIES
+19. BCE controles cambiarios
+20. Exportación XBRL
+
+---
+
+## PARTE 10 — REFERENCIAS LEGALES
 
 | Norma | Contenido | Aplicación |
 |-------|-----------|------------|

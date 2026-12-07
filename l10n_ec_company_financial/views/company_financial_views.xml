@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Financial Report Tree -->
+    <record id="view_financial_report_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.financial.report.tree</field>
+        <field name="model">l10n_ec.financial.report</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="period_year"/>
+                <field name="deadline_date"/>
+                <field name="state"/>
+                <field name="fine_amount"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Financial Report Form -->
+    <record id="view_financial_report_form" model="ir.ui.view">
+        <field name="name">l10n_ec.financial.report.form</field>
+        <field name="model">l10n_ec.financial.report</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="company_id"/>
+                            <field name="period_year"/>
+                            <field name="deadline_date"/>
+                            <field name="submission_date"/>
+                            <field name="state"/>
+                        </group>
+                        <group>
+                            <field name="fine_amount" invisible="fine_amount == 0"/>
+                            <field name="scvs_response"/>
+                        </group>
+                    </group>
+                    <group string="Documentos (Art. 20 Ley de Compañías)">
+                        <group>
+                            <field name="balance_sheet"/>
+                            <field name="income_statement"/>
+                            <field name="cash_flow"/>
+                            <field name="equity_changes"/>
+                            <field name="notes"/>
+                        </group>
+                        <group>
+                            <field name="annex"/>
+                            <field name="management_report"/>
+                            <field name="shareholders_list"/>
+                            <field name="commissioner_report"/>
+                            <field name="legal_representative_declaration"/>
+                        </group>
+                    </group>
+                    <group string="Auditoría Externa (Arts. 318-324)">
+                        <field name="requires_external_audit"/>
+                        <field name="external_audit_id" invisible="not requires_external_audit"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- External Audit Form -->
+    <record id="view_external_audit_form" model="ir.ui.view">
+        <field name="name">l10n_ec.external.audit.form</field>
+        <field name="model">l10n_ec.external.audit</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="company_id"/>
+                            <field name="period_year"/>
+                            <field name="auditor_name"/>
+                            <field name="auditor_firm"/>
+                            <field name="auditor_ruc"/>
+                            <field name="auditor_license"/>
+                        </group>
+                        <group>
+                            <field name="state"/>
+                            <field name="engagement_date"/>
+                            <field name="fiscal_year_end"/>
+                            <field name="notification_date"/>
+                            <field name="report_delivery_date"/>
+                        </group>
+                    </group>
+                    <group string="Validación Legal">
+                        <field name="engagement_within_deadline"/>
+                        <field name="notification_within_deadline"/>
+                    </group>
+                    <group string="Informe">
+                        <field name="report_document"/>
+                        <field name="report_filename" invisible="not report_document"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Actions -->
+    <record id="action_financial_report" model="ir.actions.act_window">
+        <field name="name">Informes Anuales SCVS</field>
+        <field name="res_model">l10n_ec.financial.report</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_external_audit" model="ir.actions.act_window">
+        <field name="name">Auditorías Externas</field>
+        <field name="res_model">l10n_ec.external.audit</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Menus -->
+    <menuitem id="menu_scvs_root"
+              name="Superintendencia Compañías"
+              parent="account.menu_finance_configuration"
+              sequence="61"/>
+    <menuitem id="menu_scvs_reports"
+              name="Informes Anuales"
+              parent="menu_scvs_root"
+              action="action_financial_report"
+              sequence="10"/>
+    <menuitem id="menu_scvs_audit"
+              name="Auditorías Externas"
+              parent="menu_scvs_root"
+              action="action_external_audit"
+              sequence="20"/>
+</odoo>

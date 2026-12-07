@@ -306,8 +306,8 @@ class TestVacaciones(unittest.TestCase):
     """CT art. 69: 15 days base, +1/year after year 5, cap 30."""
 
     def test_pay_formula(self):
-        # KB §3.3: (wage / 24) × unused days
-        self.assertEqual(calc.vacaciones_pay(480.0, 10), 200.00)
+        # CT Art. 71: 1/24 of annual for 15 days → monthly/30 per day
+        self.assertEqual(calc.vacaciones_pay(480.0, 10), 160.00)
 
     def test_pay_rejects_negative(self):
         with self.assertRaises(ValueError):

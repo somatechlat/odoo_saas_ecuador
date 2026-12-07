@@ -319,7 +319,7 @@
         <!-- Paternidad: 10 días -->
         <record id="l10n_ec_licencia_paternidad" model="ir.config_parameter">
             <field name="key">l10n_ec.licencia_paternidad_dias</field>
-            <field name="value">10</field>
+            <field name="value">15</field>
         </record>
 
     </data>

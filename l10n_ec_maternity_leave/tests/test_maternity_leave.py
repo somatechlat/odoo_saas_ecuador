@@ -38,12 +38,12 @@ class TestMaternityLeave(TransactionCase):
         )
         self.assertEqual(leave.legal_days, 84)
 
-    def test_02_paternity_10_days(self):
-        """Art. 153 CT: paternidad = 10 días hábiles."""
+    def test_02_paternity_15_days(self):
+        """Art. 152 CT: paternidad = 15 días hábiles."""
         leave = self._make_leave(
             self.male, "paternity", "2026-01-01"
         )
-        self.assertEqual(leave.legal_days, 10)
+        self.assertEqual(leave.legal_days, 15)
 
     def test_03_adoption_56_days(self):
         """Art. 152.3 CT: adopción = 56 días (8 semanas)."""

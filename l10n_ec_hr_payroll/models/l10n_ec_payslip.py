@@ -370,7 +370,7 @@ class L10nEcPayslip(models.Model):
                 continue
             day_hours[day] = day_hours.get(day, 0.0) + hours
             day_is_extraordinary[day] = (
-                day.weekday() == 6 or day in holidays
+                day.weekday() in (5, 6) or day in holidays  # Art. 55(4): Sat + Sun = +100%
             )
 
         by_day = {}

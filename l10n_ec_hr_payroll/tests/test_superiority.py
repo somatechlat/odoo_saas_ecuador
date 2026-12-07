@@ -64,28 +64,28 @@ class TestOvertimeFromAttendance(TransactionCase):
         self.assertAlmostEqual(payslip.overtime_hours, 2.0)
         self.assertAlmostEqual(payslip.supplementary_hours, 0.0)
 
-    def test_saturday_ordinary_hours_not_extraordinaria(self):
-        """CT art. 55: ordinary Saturday work is NOT +100%.
+    def test_saturday_all_hours_extraordinaria(self):
+        """CT art. 55(4): Saturday work is +100% extraordinaria.
 
-        Saturday 10 h → 2 h suplementarias (excess over the 8 h schedule),
-        0 extraordinarias. The old engine wrongly billed every weekend hour
-        at +100%.
+        Art. 55(4): 'El trabajo que se ejecutare el sábado o el domingo
+        deberá ser pagado con el ciento por ciento de recargo.'
+        Saturday 10 h → 10 h extraordinarias (+100%), 0 suplementarias.
         """
         # 2026-01-10 is a Saturday.
         self._attendance(
             datetime(2026, 1, 10, 8, 0), datetime(2026, 1, 10, 18, 0)
         )
         payslip = self._payslip()
-        self.assertAlmostEqual(payslip.overtime_hours, 2.0)
+        self.assertAlmostEqual(payslip.overtime_hours, 10.0)
         self.assertAlmostEqual(payslip.supplementary_hours, 0.0)
 
-        # Saturday below the schedule produces no overtime at all.
+        # Saturday below the schedule still counts as extraordinaria.
         self.attendance_model.search([]).unlink()
         self._attendance(
             datetime(2026, 1, 10, 9, 0), datetime(2026, 1, 10, 13, 0)
         )
         payslip2 = self._payslip()
-        self.assertAlmostEqual(payslip2.overtime_hours, 0.0)
+        self.assertAlmostEqual(payslip2.overtime_hours, 4.0)
         self.assertAlmostEqual(payslip2.supplementary_hours, 0.0)
 
     def test_sunday_all_hours_extraordinaria(self):

@@ -143,12 +143,14 @@ class TestVacationPayBase(unittest.TestCase):
     """CT art. 71 — 1/24 of ALL perceived (m3)."""
 
     def test_legacy_call_unchanged(self):
-        self.assertEqual(calc.vacaciones_pay(480.0, 10), 200.0)
+        # CT Art. 71: monthly/30 per day (15-day period = 1/24 annual)
+        self.assertEqual(calc.vacaciones_pay(480.0, 10), 160.0)
 
     def test_perceived_year_includes_overtime(self):
         # Wage 480 + 1,200 perceived in accessories → base rises.
+        # CT Art. 71: perceived_year / 360 per day (1/24 for 15 days).
         total = calc.vacaciones_pay(480.0, 10, perceived_year=480.0 * 12 + 1200.0)
-        self.assertAlmostEqual(total, 241.67, places=2)
+        self.assertAlmostEqual(total, 193.33, places=2)
 
     def test_negative_inputs(self):
         with self.assertRaises(ValueError):

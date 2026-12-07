@@ -478,26 +478,32 @@ VACATION_MAX_EXTRA_DAYS = 15.0
 
 
 def vacaciones_pay(monthly_wage, unused_days, perceived_year=None):
-    """Vacation pay = (monthly base ÷ 24) × unused days.
+    """Vacation pay per CT art. 71.
 
-    CT art. 71: the liquidación must be computed on 1/24 of **everything
-    perceived** by the worker during a complete year of work — ordinary,
-    supplementary and extraordinary hours and every other accessory
-    remuneration of a normal character in the company (art. 95).
+    The 15-day vacation period = 1/24 of **everything perceived** during
+    a complete year (art. 71).  Therefore:
+
+        pay for 15 days = perceived_year / 24
+        pay for N days  = perceived_year / 24 × (N / 15)
+                        = perceived_year / 360 × N
+                        = monthly_wage / 30 × N   (when perceived_year omitted)
 
     Pass ``perceived_year`` (total perceived during the reference year:
     wages + horas suplementarias/extraordinarias + normal accessory pay)
     to use that legal base; when omitted the monthly wage is used.
+
+    Note: the old formula ``monthly / 24 × days`` overpaid by 25%
+    (the 1/24 factor applies to the 15-day PERIOD, not per day).
     """
     if unused_days < 0:
         raise ValueError("Unused vacation days cannot be negative")
     if perceived_year is not None:
         if perceived_year < 0:
             raise ValueError("Perceived income cannot be negative")
-        base = float(perceived_year) / 12.0
-    else:
-        base = float(monthly_wage)
-    return _money(base / 24.0 * float(unused_days))
+        # Art. 71: perceived_year / 24 for 15 days → per-day = /360
+        return _money(float(perceived_year) / 360.0 * float(unused_days))
+    # Equivalent: monthly / 30 per day
+    return _money(float(monthly_wage) / 30.0 * float(unused_days))
 
 
 def vacaciones_accrued_days(

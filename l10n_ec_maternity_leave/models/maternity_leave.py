@@ -68,7 +68,7 @@ class L10nEcMaternityLeave(models.Model):
         compute="_compute_legal_days",
         store=True,
         help="Art. 152 CT: 84 días (12 semanas).  "
-             "Art. 153 CT: 10 días hábiles paternidad.  "
+             "Art. 152 CT: 15 días hábiles paternidad.  "
              "Art. 152.3 CT: 56 días (8 semanas) adopción.  "
              "Art. 154 CT: hasta 150 días (5 meses) ampliación.",
     )
@@ -119,7 +119,7 @@ class L10nEcMaternityLeave(models.Model):
         """Art. 152-154 CT: duración legal según tipo."""
         days_map = {
             "maternity": 84,    # Art. 152: 12 semanas
-            "paternity": 10,    # Art. 153: 10 días hábiles
+            "paternity": 15,    # Art. 152: 15 días hábiles
             "adoption": 56,     # Art. 152.3: 8 semanas
             "extension": 150,   # Art. 154: hasta 5 meses
         }
@@ -134,7 +134,7 @@ class L10nEcMaternityLeave(models.Model):
                 leave_type = vals.get("leave_type", "maternity")
                 days_map = {
                     "maternity": 84,
-                    "paternity": 10,
+                    "paternity": 15,
                     "adoption": 56,
                     "extension": 150,
                 }
@@ -164,7 +164,7 @@ class L10nEcMaternityLeave(models.Model):
     def _check_leave_type_valid(self):
         for rec in self:
             if rec.leave_type == "paternity":
-                # Art. 153: solo para padres
+                # Art. 152: solo para padres
                 if rec.employee_id.gender == "female":
                     raise ValidationError(
                         _("Art. 153 CT: la licencia de paternidad solo "

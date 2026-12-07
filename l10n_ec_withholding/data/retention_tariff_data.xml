@@ -109,13 +109,13 @@
             <field name="withholding_tax_id" ref="tax_ret_iva_729"/>
         </record>
 
-        <!-- Arrendamiento: IVA 70% obligados (Art. 3.b) / 100% no obligados
-             (Art. 3.b); IR 2% (Tabla 19, código 302). -->
+        <!-- Arrendamiento de bienes inmuebles: IVA 70% obligados (Art. 3.b) / 100% no obligados
+             (Art. 3.b); IR 10% (Tabla 19, código 320 — Res. 26-00000009 §7.g). -->
         <record id="tariff_renta_arrendamiento_any" model="l10n_ec.retention.tariff">
             <field name="tax_type">renta</field>
             <field name="activity">arrendamiento</field>
             <field name="sequence">10</field>
-            <field name="withholding_tax_id" ref="tax_ret_ir_302"/>
+            <field name="withholding_tax_id" ref="tax_ret_ir_320"/>
         </record>
         <record id="tariff_iva_arrendamiento_any" model="l10n_ec.retention.tariff">
             <field name="tax_type">iva</field>

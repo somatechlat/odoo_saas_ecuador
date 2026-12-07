@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================
+         Vistas para hr.contract — campos ecuatorianos
+    ================================================================= -->
+
+    <record id="view_hr_contract_form_l10n_ec" model="ir.ui.view">
+        <field name="name">hr.contract.form.l10n.ec</field>
+        <field name="model">hr.contract</field>
+        <field name="inherit_id" ref="hr_contract.hr_contract_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <notebook>
+                    <page string="Contrato Ecuador" name="l10n_ec_contract">
+                        <group>
+                            <group string="Tipo de Contrato">
+                                <field name="l10n_ec_contract_type_id"/>
+                                <field name="l10n_ec_contract_type_code" invisible="1"/>
+                                <field name="l10n_ec_is_trial" invisible="1"/>
+                                <field name="l10n_ec_is_part_time" invisible="1"/>
+                                <field name="l10n_ec_proportional_benefits" invisible="1"/>
+                                <field name="l10n_ec_surcharge_percent"/>
+                                <field name="l10n_ec_contract_duration_days"/>
+                                <field name="l10n_ec_weekly_hours"
+                                       invisible="not l10n_ec_is_part_time"/>
+                            </group>
+                            <group string="Período de Prueba (Art. 15 CT)"
+                                   invisible="not l10n_ec_is_trial">
+                                <field name="l10n_ec_trial_start"/>
+                                <field name="l10n_ec_trial_end"/>
+                                <field name="l10n_ec_is_domestic"/>
+                            </group>
+                        </group>
+                        <group string="Forma Escrita (Art. 19 CT)">
+                            <field name="l10n_ec_has_written_contract"/>
+                            <field name="l10n_ec_contract_document"/>
+                            <field name="l10n_ec_contract_filename" invisible="not l10n_ec_contract_document"/>
+                        </group>
+                        <group string="Cláusulas Obligatorias (Art. 21 CT)">
+                            <field name="l10n_ec_clause_nature"/>
+                            <field name="l10n_ec_clause_workplace"/>
+                            <field name="l10n_ec_clause_salary_payment"/>
+                            <field name="l10n_ec_clause_schedule"/>
+                            <field name="l10n_ec_clause_other"/>
+                        </group>
+                    </page>
+                </notebook>
+            </xpath>
+        </field>
+    </record>
+</odoo>

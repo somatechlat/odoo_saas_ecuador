@@ -60,16 +60,16 @@
         <!-- 302 · F103 casillero 302 · ATS 302 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_302" model="l10n_ec.withholding.tax">
             <field name="code">302</field>
-            <field name="name">Arrendamiento de bienes inmuebles (2%)</field>
+            <field name="name">Relación de dependencia</field>
             <field name="type">renta</field>
-            <field name="percentage">2.0</field>
+            <field name="percentage">0.0</field>
         </record>
         <record id="ret_ir_302" model="l10n_ec.retention.code">
             <field name="code">302</field>
-            <field name="name">Arrendamiento de bienes inmuebles (2%)</field>
+            <field name="name">Relación de dependencia</field>
             <field name="type">ir</field>
-            <field name="rate">2.0</field>
-            <field name="notes">F103 casillero 302 · ATS 302. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 302 · ATS 302. Relación de dependencia (ingresos laborales). Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026)</field>
         </record>
         <!-- 303 · F103 casillero 303 · ATS 303 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_303" model="l10n_ec.withholding.tax">

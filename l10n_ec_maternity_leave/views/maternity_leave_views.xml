@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Tree -->
+    <record id="view_maternity_leave_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.maternity.leave.tree</field>
+        <field name="model">l10n_ec.maternity.leave</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="leave_type"/>
+                <field name="date_start"/>
+                <field name="date_end"/>
+                <field name="legal_days"/>
+                <field name="protection_end"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Form -->
+    <record id="view_maternity_leave_form" model="ir.ui.view">
+        <field name="name">l10n_ec.maternity.leave.form</field>
+        <field name="model">l10n_ec.maternity.leave</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="employee_id"/>
+                            <field name="contract_id"/>
+                            <field name="leave_type"/>
+                            <field name="state"/>
+                        </group>
+                        <group>
+                            <field name="date_start"/>
+                            <field name="date_end"/>
+                            <field name="legal_days"/>
+                        </group>
+                    </group>
+                    <group string="Parto (Art. 152 CT)">
+                        <field name="expected_birth_date"/>
+                        <field name="actual_birth_date"/>
+                        <field name="child_name"/>
+                    </group>
+                    <group string="Protección contra Despido (Art. 155 CT)">
+                        <field name="protection_start"/>
+                        <field name="protection_end"/>
+                    </group>
+                    <group string="Pago (Art. 152 CT)">
+                        <field name="is_paid"/>
+                        <field name="iess_claim_number"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search -->
+    <record id="view_maternity_leave_search" model="ir.ui.view">
+        <field name="name">l10n_ec.maternity.leave.search</field>
+        <field name="model">l10n_ec.maternity.leave</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="leave_type"/>
+                <filter name="maternity" string="Maternidad" domain="[('leave_type', '=', 'maternity')]"/>
+                <filter name="paternity" string="Paternidad" domain="[('leave_type', '=', 'paternity')]"/>
+                <filter name="adoption" string="Adopción" domain="[('leave_type', '=', 'adoption')]"/>
+                <filter name="extension" string="Ampliación" domain="[('leave_type', '=', 'extension')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_type" string="Tipo" context="{'group_by': 'leave_type'}"/>
+                    <filter name="group_state" string="Estado" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Action -->
+    <record id="action_maternity_leave" model="ir.actions.act_window">
+        <field name="name">Licencias Maternidad/Paternidad</field>
+        <field name="res_model">l10n_ec.maternity.leave</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_maternity_leave_search"/>
+    </record>
+
+    <!-- Menu -->
+    <menuitem id="menu_maternity_leave_root"
+              name="Licencias Maternidad/Paternidad"
+              parent="hr.menu_human_resources_configuration"
+              action="action_maternity_leave"
+              sequence="52"/>
+</odoo>

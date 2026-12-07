@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================
+         Vistas para Tipos de Contrato (Ecuador)
+    ================================================================= -->
+
+    <!-- Tree view -->
+    <record id="view_contract_type_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.hr.contract.type.tree</field>
+        <field name="model">l10n_ec.hr.contract.type</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="legal_article"/>
+                <field name="max_duration_days"/>
+                <field name="surcharge_percent"/>
+                <field name="requires_written_form"/>
+                <field name="severance_type"/>
+                <field name="active" invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Form view -->
+    <record id="view_contract_type_form" model="ir.ui.view">
+        <field name="name">l10n_ec.hr.contract.type.form</field>
+        <field name="model">l10n_ec.hr.contract.type</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="Nombre del tipo..."/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="sequence"/>
+                            <field name="active"/>
+                            <field name="legal_article"/>
+                        </group>
+                        <group>
+                            <field name="max_duration_days"/>
+                            <field name="max_duration_in_period"/>
+                            <field name="renewable"/>
+                            <field name="surcharge_percent"/>
+                            <field name="proportional_benefits"/>
+                            <field name="requires_written_form"/>
+                            <field name="severance_type"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Descripción Legal">
+                            <field name="legal_description" placeholder="Artículo del Código del Trabajo..."/>
+                        </page>
+                        <page string="Conversión Automática">
+                            <group>
+                                <field name="auto_convert_to"/>
+                                <field name="auto_convert_after_periods"/>
+                            </group>
+                        </page>
+                        <page string="Período de Prueba" invisible="not is_trial">
+                            <group>
+                                <field name="trial_max_days"/>
+                                <field name="trial_max_percent"/>
+                            </group>
+                        </page>
+                        <page string="Jornada Parcial" invisible="not is_part_time">
+                            <group>
+                                <field name="max_weekly_hours"/>
+                            </group>
+                        </page>
+                        <page string="Contratos">
+                            <field name="contract_count"/>
+                            <field name="contract_ids" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search view -->
+    <record id="view_contract_type_search" model="ir.ui.view">
+        <field name="name">l10n_ec.hr.contract.type.search</field>
+        <field name="model">l10n_ec.hr.contract.type</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="legal_article"/>
+                <filter name="trial" string="Período de Prueba" domain="[('is_trial', '=', True)]"/>
+                <filter name="part_time" string="Jornada Parcial" domain="[('is_part_time', '=', True)]"/>
+                <filter name="written" string="Forma Escrita" domain="[('requires_written_form', '=', True)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_severance" string="Indemnización" context="{'group_by': 'severance_type'}"/>
+                    <filter name="group_surcharge" string="Recargo" context="{'group_by': 'surcharge_percent'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Action -->
+    <record id="action_contract_type" model="ir.actions.act_window">
+        <field name="name">Tipos de Contrato (Ecuador)</field>
+        <field name="res_model">l10n_ec.hr.contract.type</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_contract_type_search"/>
+    </record>
+
+    <!-- Menu -->
+    <menuitem id="menu_contract_type_root"
+              name="Tipos de Contrato"
+              parent="hr.menu_human_resources_configuration"
+              action="action_contract_type"
+              sequence="50"/>
+</odoo>

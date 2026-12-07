@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Tree -->
+    <record id="view_work_schedule_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.work.schedule.tree</field>
+        <field name="model">l10n_ec.work.schedule</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="employee_id"/>
+                <field name="date_start"/>
+                <field name="regular_hours_week"/>
+                <field name="overtime_suplementary_hours"/>
+                <field name="overtime_extraordinary_hours"/>
+                <field name="is_night_work"/>
+                <field name="total_weekly_hours"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Form -->
+    <record id="view_work_schedule_form" model="ir.ui.view">
+        <field name="name">l10n_ec.work.schedule.form</field>
+        <field name="model">l10n_ec.work.schedule</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="employee_id"/>
+                            <field name="contract_id"/>
+                            <field name="date_start"/>
+                            <field name="date_end"/>
+                        </group>
+                        <group>
+                            <field name="work_days"/>
+                            <field name="weekly_rest_day"/>
+                            <field name="total_weekly_hours"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Jornada Regular (Art. 47 CT)">
+                            <group>
+                                <field name="regular_hours_day"/>
+                                <field name="regular_hours_week"/>
+                            </group>
+                        </page>
+                        <page string="Horas Extras (Art. 55 CT)">
+                            <group>
+                                <field name="overtime_suplementary_hours"/>
+                                <field name="overtime_extraordinary_hours"/>
+                            </group>
+                        </page>
+                        <page string="Trabajo Nocturno (Art. 49 CT)">
+                            <group>
+                                <field name="is_night_work"/>
+                                <field name="night_hours_week"
+                                       invisible="not is_night_work"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Action -->
+    <record id="action_work_schedule" model="ir.actions.act_window">
+        <field name="name">Jornadas de Trabajo</field>
+        <field name="res_model">l10n_ec.work.schedule</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Menu -->
+    <menuitem id="menu_work_schedule_root"
+              name="Jornadas de Trabajo"
+              parent="hr.menu_human_resources_configuration"
+              action="action_work_schedule"
+              sequence="51"/>
+</odoo>

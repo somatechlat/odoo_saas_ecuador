@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Parámetros de capacitación (CT Art. 42.2 + Ley Igualdad Salarial) -->
+        <record id="param_training_min_hours" model="ir.config_parameter">
+            <field name="key">l10n_ec.training_min_hours_annual</field>
+            <field name="value">10.0</field>
+        </record>
+        <record id="param_training_equal_pay_hours" model="ir.config_parameter">
+            <field name="key">l10n_ec.training_equal_pay_hours_annual</field>
+            <field name="value">40.0</field>
+        </record>
+        <record id="param_training_report_month" model="ir.config_parameter">
+            <field name="key">l10n_ec.training_report_month</field>
+            <field name="value">1</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_l10n_ec_training_user,l10n_ec.training user,model_l10n_ec_training,base.group_user,1,0,0,0
+access_l10n_ec_training_manager,l10n_ec.training manager,model_l10n_ec_training,hr.group_hr_manager,1,1,1,1
+access_l10n_ec_training_attendance_user,l10n_ec.training.attendance user,model_l10n_ec_training_attendance,base.group_user,1,0,0,0
+access_l10n_ec_training_attendance_manager,l10n_ec.training.attendance manager,model_l10n_ec_training_attendance,hr.group_hr_manager,1,1,1,1

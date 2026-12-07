@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Parámetros de impuestos municipales (COOTAD) -->
+        <record id="param_alcabala_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.alcabala_rate_percent</field>
+            <field name="value">1.0</field>
+        </record>
+        <record id="param_activos_mil_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.activos_mil_rate</field>
+            <field name="value">0.0015</field>
+        </record>
+        <record id="param_predial_urban_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.predial_urban_rate_percent</field>
+            <field name="value">0.1</field>
+        </record>
+        <record id="param_predial_rural_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.predial_rural_rate_percent</field>
+            <field name="value">0.025</field>
+        </record>
+    </data>
+</odoo>

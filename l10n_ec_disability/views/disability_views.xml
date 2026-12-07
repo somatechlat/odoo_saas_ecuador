@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Quota Tree -->
+    <record id="view_disability_quota_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.disability.quota.tree</field>
+        <field name="model">l10n_ec.disability.quota</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="total_employees"/>
+                <field name="applies_quota"/>
+                <field name="required_quota_count"/>
+                <field name="actual_disabled_count"/>
+                <field name="is_compliant"/>
+                <field name="quota_deficit"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Quota Form -->
+    <record id="view_disability_quota_form" model="ir.ui.view">
+        <field name="name">l10n_ec.disability.quota.form</field>
+        <field name="model">l10n_ec.disability.quota</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="company_id"/>
+                            <field name="period_year"/>
+                            <field name="period_month"/>
+                            <field name="state" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="applies_quota"/>
+                            <field name="is_compliant"/>
+                        </group>
+                    </group>
+                    <group string="Cuota Laboral (Art. 52 Ley Discapacidades)">
+                        <field name="total_employees"/>
+                        <field name="required_quota_percent"/>
+                        <field name="required_quota_count"/>
+                        <field name="actual_disabled_count"/>
+                        <field name="substitute_count"/>
+                        <field name="max_substitute_percent"/>
+                        <field name="quota_deficit"/>
+                    </group>
+                    <group string="Beneficios Tributarios">
+                        <field name="ir_deduction_150"/>
+                        <field name="ir_exemption"/>
+                        <field name="iva_refund"/>
+                        <field name="property_tax_exemption"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Action -->
+    <record id="action_disability_quota" model="ir.actions.act_window">
+        <field name="name">Cuota Discapacidad</field>
+        <field name="res_model">l10n_ec.disability.quota</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Employee form extension for disability fields -->
+    <record id="view_hr_employee_form_l10n_ec_disability" model="ir.ui.view">
+        <field name="name">hr.employee.form.l10n.ec.disability</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='hr_settings']" position="before">
+                <page string="Discapacidad (Ley Org.)">
+                    <group>
+                        <field name="l10n_ec_has_disability"/>
+                        <field name="l10n_ec_disability_percent" invisible="not l10n_ec_has_disability"/>
+                        <field name="l10n_ec_disability_card" invisible="not l10n_ec_has_disability"/>
+                        <field name="l10n_ec_is_disability_substitute"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Menu -->
+    <menuitem id="menu_disability_quota_root"
+              name="Cuota Discapacidad"
+              parent="hr.menu_human_resources_configuration"
+              action="action_disability_quota"
+              sequence="54"/>
+</odoo>

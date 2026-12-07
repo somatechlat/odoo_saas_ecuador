@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Property Tree -->
+    <record id="view_municipal_property_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.municipal.property.tree</field>
+        <field name="model">l10n_ec.municipal.property</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="property_code"/>
+                <field name="name"/>
+                <field name="municipality"/>
+                <field name="property_type"/>
+                <field name="cadastral_value"/>
+                <field name="exemption_percent"/>
+                <field name="taxable_value"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Property Form -->
+    <record id="view_municipal_property_form" model="ir.ui.view">
+        <field name="name">l10n_ec.municipal.property.form</field>
+        <field name="model">l10n_ec.municipal.property</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="Descripción del predio..."/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="property_code"/>
+                            <field name="company_id"/>
+                            <field name="property_type"/>
+                            <field name="area_hectares"/>
+                        </group>
+                        <group>
+                            <field name="municipality"/>
+                            <field name="province"/>
+                            <field name="canton"/>
+                            <field name="parish"/>
+                        </group>
+                    </group>
+                    <group string="Valores">
+                        <field name="cadastral_value"/>
+                        <field name="exemption_reason"/>
+                        <field name="exemption_percent"/>
+                        <field name="taxable_value"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Tax Tree -->
+    <record id="view_municipal_tax_tree" model="ir.ui.view">
+        <field name="name">l10n_ec.municipal.tax.tree</field>
+        <field name="model">l10n_ec.municipal.tax</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="tax_type"/>
+                <field name="base_amount"/>
+                <field name="tax_rate"/>
+                <field name="tax_amount"/>
+                <field name="total_amount"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Tax Form -->
+    <record id="view_municipal_tax_form" model="ir.ui.view">
+        <field name="name">l10n_ec.municipal.tax.form</field>
+        <field name="model">l10n_ec.municipal.tax</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="tax_type"/>
+                            <field name="company_id"/>
+                            <field name="period_year"/>
+                            <field name="period_month"/>
+                            <field name="property_id" invisible="tax_type != 'predial'"/>
+                        </group>
+                        <group>
+                            <field name="state"/>
+                            <field name="due_date"/>
+                            <field name="payment_date"/>
+                        </group>
+                    </group>
+                    <group string="Cálculo">
+                        <field name="base_amount"/>
+                        <field name="tax_rate"/>
+                        <field name="tax_amount"/>
+                        <field name="discount"/>
+                        <field name="surcharge"/>
+                        <field name="total_amount"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Actions -->
+    <record id="action_municipal_property" model="ir.actions.act_window">
+        <field name="name">Predios Municipales</field>
+        <field name="res_model">l10n_ec.municipal.property</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <record id="action_municipal_tax" model="ir.actions.act_window">
+        <field name="name">Impuestos Municipales</field>
+        <field name="res_model">l10n_ec.municipal.tax</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- Menus -->
+    <menuitem id="menu_municipal_root"
+              name="Impuestos Municipales"
+              parent="account.menu_finance_configuration"
+              sequence="60"/>
+    <menuitem id="menu_municipal_property"
+              name="Predios"
+              parent="menu_municipal_root"
+              action="action_municipal_property"
+              sequence="10"/>
+    <menuitem id="menu_municipal_tax"
+              name="Liquidaciones"
+              parent="menu_municipal_root"
+              action="action_municipal_tax"
+              sequence="20"/>
+</odoo>

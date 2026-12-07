@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+
+        <!-- ================================================================
+             TIPOS DE CONTRATO — Código del Trabajo ecuatoriano
+             Arts. 14-17 (RO 906, 20-dic-2016 y reformas)
+        ================================================================= -->
+
+        <!-- 1. INDEFINIDO (Art. 14, tipo) -->
+        <record id="contract_type_indefinido" model="l10n_ec.hr.contract.type">
+            <field name="name">Indefinido</field>
+            <field name="code">indefinido</field>
+            <field name="sequence">1</field>
+            <field name="legal_article">Art. 14 CT (tipo)</field>
+            <field name="legal_description">Contrato indefinido: modalidad típica del contrato de trabajo.  Máxima estabilidad laboral.</field>
+            <field name="max_duration_days">0</field>
+            <field name="max_duration_in_period">0</field>
+            <field name="renewable" eval="True"/>
+            <field name="surcharge_percent">0.0</field>
+            <field name="proportional_benefits" eval="False"/>
+            <field name="requires_written_form" eval="False"/>
+            <field name="severance_type">art_188</field>
+        </record>
+
+        <!-- 2. EVENTUAL / MAYOR DEMANDA (Art. 17) -->
+        <record id="contract_type_eventual" model="l10n_ec.hr.contract.type">
+            <field name="name">Eventual (Mayor Demanda)</field>
+            <field name="code">eventual</field>
+            <field name="sequence">2</field>
+            <field name="legal_article">Art. 17 CT</field>
+            <field name="legal_description">Contrato eventual: por mayor demanda u otras circunstancias que exijan mayor necesidad de trabajo.  Máximo 180 días continuos o discontinuos en un período de 365 días.  Recargo +35% sobre valor hora sectorial.</field>
+            <field name="max_duration_days">180</field>
+            <field name="max_duration_in_period">365</field>
+            <field name="renewable" eval="False"/>
+            <field name="auto_convert_to" ref="contract_type_temporada"/>
+            <field name="auto_convert_after_periods">2</field>
+            <field name="surcharge_percent">35.0</field>
+            <field name="proportional_benefits" eval="False"/>
+            <field name="requires_written_form" eval="True"/>
+            <field name="severance_type">art_188</field>
+        </record>
+
+        <!-- 3. OCASIONAL (Art. 17) -->
+        <record id="contract_type_ocasional" model="l10n_ec.hr.contract.type">
+            <field name="name">Ocasional</field>
+            <field name="code">ocasional</field>
+            <field name="sequence">3</field>
+            <field name="legal_article">Art. 17 CT</field>
+            <field name="legal_description">Contrato ocasional: por necesidades accidentales de la empresa.  Máximo 30 días en un año.  Recargo +35% sobre valor hora sectorial.  Debe ser ajeno a la actividad habitual del empleador.</field>
+            <field name="max_duration_days">30</field>
+            <field name="max_duration_in_period">365</field>
+            <field name="renewable" eval="False"/>
+            <field name="surcharge_percent">35.0</field>
+            <field name="proportional_benefits" eval="False"/>
+            <field name="requires_written_form" eval="True"/>
+            <field name="severance_type">none</field>
+        </record>
+
+        <!-- 4. TEMPORADA (Art. 17) -->
+        <record id="contract_type_temporada" model="l10n_ec.hr.contract.type">
+            <field name="name">Temporada</field>
+            <field name="code">temporada</field>
+            <field name="sequence">4</field>
+            <field name="legal_article">Art. 17 CT</field>
+            <field name="legal_description">Contrato de temporada: para trabajos cíclicos o estacionales.  Estabilidad laboral durante la temporada.  Si el empleador no re-llama al trabajador para la siguiente temporada = despido intempestivo.</field>
+            <field name="max_duration_days">0</field>
+            <field name="max_duration_in_period">0</field>
+            <field name="renewable" eval="True"/>
+            <field name="surcharge_percent">0.0</field>
+            <field name="proportional_benefits" eval="False"/>
+            <field name="requires_written_form" eval="True"/>
+            <field name="severance_type">art_188</field>
+        </record>
+
+        <!-- 5. OBRA CIERTA / TAREA / DESTAJO (Art. 16) -->
+        <record id="contract_type_obra" model="l10n_ec.hr.contract.type">
+            <field name="name">Obra Cierta / Tarea / Destajo</field>
+            <field name="code">obra</field>
+            <field name="sequence">5</field>
+            <field name="legal_article">Art. 16 CT</field>
+            <field name="legal_description">Contrato por obra cierta, tarea o destajo: termina al finalizar la obra o tarea determinada.</field>
+            <field name="max_duration_days">0</field>
+            <field name="max_duration_in_period">0</field>
+            <field name="renewable" eval="False"/>
+            <field name="surcharge_percent">0.0</field>
+            <field name="proportional_benefits" eval="False"/>
+            <field name="requires_written_form" eval="True"/>
+            <field name="severance_type">art_188</field>
+        </record>
+
+        <!-- 6. OBRA O SERVICIO DENTRO DEL GIRO (Art. 16.1) -->
+        <record id="contract_type_obra_giro" model="l10n_ec.hr.contract.type">
+            <field name="name">Obra o Servicio dentro del Giro</field>
+            <field name="code">obra_giro</field>
+            <field name="sequence">6</field>
+            <field name="legal_article">Art. 16.1 CT</field>
+            <field name="legal_description">Contrato por obra o servicio determinado DENTRO del giro del empleador: termina al finalizar la obra, CON derecho a bonificación por desahucio (Art. 185) y derecho de recontratación para nuevas obras (no re-llamar = despido intempestivo).</field>
+            <field name="max_duration_days">0</field>
+            <field name="max_duration_in_period">0</field>
+            <field name="renewable" eval="True"/>
+            <field name="surcharge_percent">0.0</field>
+            <field name="proportional_benefits" eval="False"/>
+            <field name="requires_written_form" eval="True"/>
+            <field name="severance_type">art_188_plus_185</field>
+        </record>
+
+        <!-- 7. APRENDIZAJE (Art. 14 c) -->
+        <record id="contract_type_aprendizaje" model="l10n_ec.hr.contract.type">
+            <field name="name">Aprendizaje</field>
+            <field name="code">aprendizaje</field>
+            <field name="sequence">7</field>
+            <field name="legal_article">Art. 14 c) CT</field>
+            <field name="legal_description">Contrato de aprendizaje: formación teórico-práctica.  Duración máxima 2 años (730 días).  No genera relación de dependencia.</field>
+            <field name="max_duration_days">730</field>
+            <field name="max_duration_in_period">0</field>
+            <field name="renewable" eval="False"/>
+            <field name="surcharge_percent">0.0</field>
+            <field name="proportional_benefits" eval="False"/>
+            <field name="requires_written_form" eval="True"/>
+            <field name="severance_type">none</field>
+        </record>
+
+        <!-- 8. TRABAJO JUVENIL (Arts. 34.1-34.4) -->
+        <record id="contract_type_juvenil" model="l10n_ec.hr.contract.type">
+            <field name="name">Trabajo Juvenil</field>
+            <field name="code">juvenil</field>
+            <field name="sequence">8</field>
+            <field name="legal_article">Arts. 34.1-34.4 CT</field>
+            <field name="legal_description">Trabajo juvenil: 18-26 años.  Contribución patronal hasta 2 SBU cubierta por el Estado.  Tope 20% de la plantilla.</field>
+            <field name="max_duration_days">0</field>
+            <field name="max_duration_in_period">0</field>
+            <field name="renewable" eval="True"/>
+            <field name="surcharge_percent">0.0</field>
+            <field name="proportional_benefits" eval="False"/>
+            <field name="requires_written_form" eval="True"/>
+            <field name="severance_type">art_188</field>
+            <field name="is_youth" eval="True"/>
+        </record>
+
+        <!-- 9. JORNADA PARCIAL (Art. 47 ss.) -->
+        <record id="contract_type_parcial" model="l10n_ec.hr.contract.type">
+            <field name="name">Jornada Parcial</field>
+            <field name="code">parcial</field>
+            <field name="sequence">9</field>
+            <field name="legal_article">Art. 47 ss. CT</field>
+            <field name="legal_description">Jornada parcial: máximo 20 horas semanales.  Beneficios (décimos, vacaciones, utilidades) proporcionales a las horas trabajadas.</field>
+            <field name="max_duration_days">0</field>
+            <field name="max_duration_in_period">0</field>
+            <field name="renewable" eval="True"/>
+            <field name="surcharge_percent">0.0</field>
+            <field name="proportional_benefits" eval="True"/>
+            <field name="requires_written_form" eval="False"/>
+            <field name="severance_type">proportional</field>
+            <field name="is_part_time" eval="True"/>
+            <field name="max_weekly_hours">20</field>
+        </record>
+
+        <!-- 10. PERÍODO DE PRUEBA (Art. 15) -->
+        <record id="contract_type_prueba" model="l10n_ec.hr.contract.type">
+            <field name="name">Período de Prueba</field>
+            <field name="code">prueba</field>
+            <field name="sequence">10</field>
+            <field name="legal_article">Art. 15 CT</field>
+            <field name="legal_description">Período de prueba: máximo 90 días (15 días servicio doméstico).  Un solo período entre las mismas partes.  Tope 15% de la plantilla simultáneamente a prueba.</field>
+            <field name="max_duration_days">90</field>
+            <field name="max_duration_in_period">0</field>
+            <field name="renewable" eval="False"/>
+            <field name="surcharge_percent">0.0</field>
+            <field name="proportional_benefits" eval="False"/>
+            <field name="requires_written_form" eval="True"/>
+            <field name="severance_type">none</field>
+            <field name="is_trial" eval="True"/>
+            <field name="trial_max_days">90</field>
+            <field name="trial_max_percent">15.0</field>
+        </record>
+
+    </data>
+</odoo>

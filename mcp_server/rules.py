@@ -8,6 +8,15 @@ its inputs through these rules before touching the ERP.
 
 Regulatory references:
   * SRI Res. NAC-DGERCGC25-00000017 — electrónica, anulación día 7, CF $50.
+  * SRI Res. NAC-DGERCGC25-00000014 — anulación comprobantes electrónicos,
+    aceptación receptor 5 días hábiles, NC/ND plazo 12 meses ELIMINADO.
+  * Reglamento de Comprobantes de Venta (D.E. 430) —
+    Art. 15 NC (anular/devoluciones/descuentos), Art. 16 ND (mora/costos),
+    Art. 25 requisitos de llenado NC/ND.
+  * Ley Orgánica de Defensa del Consumidor (Ley 21, RO Supl. 116,
+    última reforma 11-feb-2022) —
+    Art. 11 garantía, Art. 20 vicios ocultos, Art. 22 reparación defectuosa,
+    Art. 45 derecho devolución/cambio 15 días, Art. 71 indemnización.
   * SRI Tabla 19 (Res. NAC-DGERCGC26-00000009, RO 233, 27-feb-2026) —
     códigos de retención IR; F.104 / Res. NAC-DGERCGC20-00000061 —
     retención IVA (casilleros 721-731).
@@ -527,6 +536,352 @@ def annulment_ok(doc_type, issued_date, today=None):
                                           today.isoformat()))
     return {"allowed": allowed, "deadline": deadline.isoformat(),
             "reason": reason}
+
+
+# ---------------------------------------------------------------------------
+# Notas de Crédito / Débito — Reglamento de Comprobantes de Venta (D.E. 430)
+# ---------------------------------------------------------------------------
+# Art. 15: NC solo para (a) anular operaciones, (b) aceptar devoluciones,
+#          (c) conceder descuentos o bonificaciones.
+# Art. 16: ND solo para (a) intereses de mora, (b) recuperar costos/gastos,
+#          (c) cobro de tributos/recargos.
+# Art. 25: 9 requisitos de llenado para NC y ND.
+# Res. NAC-DGERCGC25-00000014 Art. 4: NC/ND anulables solo con aceptación
+#          del receptor (5 días hábiles).
+# Res. NAC-DGERCGC25-00000017: plazo 12 meses para NC ELIMINADO (ago-2025).
+#          CF facturas: NO anulables, NO NC (ene-2026).
+
+NC_LEGAL_REASONS = {
+    "annulment": "Anulación de operación",
+    "return": "Aceptación de devolución",
+    "discount": "Descuento o bonificación",
+}
+
+ND_LEGAL_REASONS = {
+    "late_interest": "Cobro de intereses de mora",
+    "cost_recovery": "Recuperación de costos y gastos",
+    "tax_charge": "Cobro de tributos o recargos",
+}
+
+
+def credit_note_ok(doc_type, issued_date, nc_reason, partner_vat=None,
+                   is_negotiated=False, sustains_tax_refund=False,
+                   today=None):
+    """Validate whether a nota de crédito (codDoc 04) is legally valid.
+
+    Rules enforced (2026):
+    1. NC only for 3 legal reasons (RCV Art. 15): annulment, return,
+       discount.  Anything else is REJECTED.
+    2. CF facturas (consumidor final): NO credit notes at all
+       (NAC-DGERCGC25-00000017, effective 01-ene-2026).
+    3. Facturas comerciales negociables that HAVE been negotiated: NO NC
+       (RCV Art. 15).
+    4. Comprobantes sustaining tax refunds (devolución de impuestos):
+       NO NC (NAC-DGERCGC25-00000014).
+    5. No 12-month limit (ELIMINATED by NAC-DGERCGC25-00000017, ago-2025).
+       NC can be issued at any time for the 3 legal cases.
+
+    Returns {allowed: bool, reason: str|None, nc_legal_reason: str|None}.
+    """
+    today = today or datetime.date.today()
+    # Rule 1: legal reason
+    if nc_reason not in NC_LEGAL_REASONS:
+        return {
+            "allowed": False,
+            "nc_legal_reason": None,
+            "reason": (
+                "El motivo '%s' no es válido para nota de crédito. "
+                "Solo se permiten 3 casos (Reglamento de Comprobantes de "
+                "Venta, Art. 15): (a) anular operación, (b) aceptar "
+                "devolución, (c) conceder descuento o bonificación."
+                % nc_reason),
+        }
+    # Rule 2: CF facturas — NO NC ever
+    if doc_type == "consumidor_final" or (
+        partner_vat and is_consumidor_final(partner_vat)
+    ):
+        return {
+            "allowed": False,
+            "nc_legal_reason": None,
+            "reason": (
+                "Las facturas a consumidor final NO admiten nota de crédito "
+                "(Res. NAC-DGERCGC25-00000017, vigente 01-ene-2026). "
+                "No hay mecanismo de corrección para CF."),
+        }
+    # Rule 3: comercial negociable
+    if is_negotiated:
+        return {
+            "allowed": False,
+            "nc_legal_reason": None,
+            "reason": (
+                "Las facturas comerciales negociables que han sido "
+                "negociadas NO admiten nota de crédito (Reglamento de "
+                "Comprobantes de Venta, Art. 15)."),
+        }
+    # Rule 4: tax refund sustenance
+    if sustains_tax_refund:
+        return {
+            "allowed": False,
+            "nc_legal_reason": None,
+            "reason": (
+                "Los comprobantes que sustentan devolución de impuestos NO "
+                "admiten nota de crédito (Res. NAC-DGERCGC25-00000014)."),
+        }
+    # Rule 5: no time limit (12-month rule ELIMINATED)
+    return {
+        "allowed": True,
+        "nc_legal_reason": NC_LEGAL_REASONS[nc_reason],
+        "reason": None,
+    }
+
+
+def debit_note_ok(doc_type, nd_reason, partner_vat=None,
+                  is_negotiated=False, today=None):
+    """Validate whether a nota de débito (codDoc 05) is legally valid.
+
+    Rules enforced (2026):
+    1. ND only for 3 legal reasons (RCV Art. 16): late_interest,
+       cost_recovery, tax_charge.  Anything else is REJECTED.
+    2. CF facturas: NO debit notes (same as NC).
+    3. Comercial negociable negociadas: NO ND (RCV Art. 16).
+    4. ND anulable only with receptor acceptance (5 business days).
+
+    Returns {allowed: bool, reason: str|None, nd_legal_reason: str|None}.
+    """
+    today = today or datetime.date.today()
+    if nd_reason not in ND_LEGAL_REASONS:
+        return {
+            "allowed": False,
+            "nd_legal_reason": None,
+            "reason": (
+                "El motivo '%s' no es válido para nota de débito. "
+                "Solo se permiten 3 casos (Reglamento de Comprobantes de "
+                "Venta, Art. 16): (a) intereses de mora, (b) recuperar "
+                "costos y gastos, (c) cobro de tributos o recargos."
+                % nd_reason),
+        }
+    if doc_type == "consumidor_final" or (
+        partner_vat and is_consumidor_final(partner_vat)
+    ):
+        return {
+            "allowed": False,
+            "nd_legal_reason": None,
+            "reason": (
+                "Las facturas a consumidor final NO admiten nota de débito."),
+        }
+    if is_negotiated:
+        return {
+            "allowed": False,
+            "nd_legal_reason": None,
+            "reason": (
+                "Las facturas comerciales negociables negociadas NO admiten "
+                "nota de débito (Reglamento de Comprobantes de Venta, "
+                "Art. 16)."),
+        }
+    return {
+        "allowed": True,
+        "nd_legal_reason": ND_LEGAL_REASONS[nd_reason],
+        "reason": None,
+    }
+
+
+# Art. 25 — 9 requisitos de llenado para NC/ND
+NC_ND_REQUIRED_FIELDS = [
+    "buyer_name",          # 1. Apellidos y nombres / razón social
+    "buyer_identification", # 2. RUC / cédula / pasaporte
+    "modified_doc",        # 3. Denominación y número del comprobante modificado
+    "reason",              # 4. Razón de la modificación
+    "modified_value",      # 5. Valor por el que se modifica
+    "ice_amount",          # 6. ICE (si procede)
+    "vat_amount",          # 7. IVA
+    "total_amount",        # 8. Valor total incluido impuestos
+    "emission_date",       # 9. Fecha de emisión
+]
+
+
+def validate_nc_nd_fields(fields_dict):
+    """Validate the 9 required fields of RCV Art. 25 for NC/ND.
+
+    Returns {valid: bool, missing: list[str]}.
+    """
+    missing = [
+        f for f in NC_ND_REQUIRED_FIELDS
+        if not fields_dict.get(f) and fields_dict.get(f) != 0.0
+    ]
+    return {"valid": not missing, "missing": missing}
+
+
+# ---------------------------------------------------------------------------
+# Consumer Law — Ley Orgánica de Defensa del Consumidor (Ley 21)
+# ---------------------------------------------------------------------------
+# Art. 45: derecho de devolución o cambio en 15 días (bien en mismo estado).
+# Art. 11: garantía obligatoria para bienes duraderos.
+# Art. 20: vicios ocultos → rescisión, reposición o reducción de precio.
+# Art. 22: reparación defectuosa → 90 días para reclamar, 30 para reponer.
+# Art. 71: reparación gratuita → reposición → devolución en 30 días.
+
+CONSUMER_RETURN_WINDOW_DAYS = 15    # Art. 45
+CONSUMER_WARRANTY_CLAIM_DAYS = 90   # Art. 22
+CONSUMER_REPAIR_MAX_DAYS = 30       # Art. 22 / Art. 71
+CONSUMER_PRESCRIPTION_MONTHS = 12   # Art. 31
+
+
+def consumer_return_ok(purchase_date, return_date=None, product_state="same",
+                       product_type="general", today=None):
+    """Ley 21 Art. 45: consumer return/exchange right.
+
+    * 15 calendar days from receipt.
+    * Product must be in the SAME state as received.
+    * Nature must allow return (perishables excluded).
+    * NO credit notes or store credit — must refund the money paid.
+
+    Returns {allowed, reason, days_elapsed, deadline}.
+    """
+    return_date = return_date or today or datetime.date.today()
+    if isinstance(purchase_date, str):
+        purchase_date = _parse_iso(purchase_date)
+    if isinstance(return_date, str):
+        return_date = _parse_iso(return_date)
+    if purchase_date is None:
+        return {"allowed": False, "reason": "fecha de compra no válida"}
+    deadline = purchase_date + datetime.timedelta(
+        days=CONSUMER_RETURN_WINDOW_DAYS
+    )
+    days_elapsed = (return_date - purchase_date).days
+    if return_date > deadline:
+        return {
+            "allowed": False,
+            "days_elapsed": days_elapsed,
+            "deadline": deadline.isoformat(),
+            "reason": (
+                "Fuera del plazo de devolución de %d días (Ley 21, Art. 45). "
+                "Pasaron %d días desde la compra. Fecha límite: %s."
+                % (CONSUMER_RETURN_WINDOW_DAYS, days_elapsed,
+                   deadline.isoformat())),
+        }
+    if product_state != "same":
+        return {
+            "allowed": False,
+            "days_elapsed": days_elapsed,
+            "deadline": deadline.isoformat(),
+            "reason": (
+                "El bien debe estar en el mismo estado en que se recibió "
+                "(Ley 21, Art. 45).  Estado actual: '%s'." % product_state),
+        }
+    if product_type == "perishable":
+        return {
+            "allowed": False,
+            "days_elapsed": days_elapsed,
+            "deadline": deadline.isoformat(),
+            "reason": (
+                "Los bienes perecederos no admiten devolución por "
+                "naturaleza (Ley 21, Art. 45: 'siempre y cuando lo permita "
+                "su naturaleza')."),
+        }
+    return {
+        "allowed": True,
+        "days_elapsed": days_elapsed,
+        "deadline": deadline.isoformat(),
+        "reason": None,
+    }
+
+
+def warranty_claim_ok(purchase_date, claim_date=None, warranty_months=None,
+                      today=None):
+    """Ley 21 Art. 11/22/31: warranty claim validity.
+
+    * Art. 11: durable goods MUST be warranted (terms must be clear).
+    * Art. 22: claim within 90 days of receiving repaired item.
+    * Art. 31: prescription is 12 months OR the warranty period, whichever
+      is longer.
+    * Art. 71: repair free → replacement → refund, max 30 days.
+
+    Returns {allowed, prescription_deadline, warranty_deadline, reason}.
+    """
+    claim_date = claim_date or today or datetime.date.today()
+    if isinstance(purchase_date, str):
+        purchase_date = _parse_iso(purchase_date)
+    if isinstance(claim_date, str):
+        claim_date = _parse_iso(claim_date)
+    if purchase_date is None:
+        return {"allowed": False, "reason": "fecha de compra no válida"}
+    # Prescription: 12 months or warranty, whichever is longer
+    prescription = purchase_date + datetime.timedelta(
+        days=CONSUMER_PRESCRIPTION_MONTHS * 30
+    )
+    warranty_deadline = None
+    if warranty_months:
+        warranty_deadline = purchase_date + datetime.timedelta(
+            days=warranty_months * 30
+        )
+    effective_deadline = max(
+        prescription,
+        warranty_deadline or prescription,
+    )
+    if claim_date > effective_deadline:
+        return {
+            "allowed": False,
+            "prescription_deadline": prescription.isoformat(),
+            "warranty_deadline": (
+                warranty_deadline.isoformat() if warranty_deadline else None),
+            "reason": (
+                "Acción prescrita (Ley 21, Art. 31): plazo de %d meses "
+                "desde la recepción.  Fecha límite: %s."
+                % (CONSUMER_PRESCRIPTION_MONTHS,
+                   effective_deadline.isoformat())),
+        }
+    return {
+        "allowed": True,
+        "prescription_deadline": prescription.isoformat(),
+        "warranty_deadline": (
+            warranty_deadline.isoformat() if warranty_deadline else None),
+        "reason": None,
+    }
+
+
+def repair_replacement_ok(repair_date, claim_date=None, today=None):
+    """Ley 21 Art. 22: defective repair → free re-repair or replacement.
+
+    * 90 days from receiving the repaired item to claim.
+    * Replacement within 30 days.
+    """
+    claim_date = claim_date or today or datetime.date.today()
+    if isinstance(repair_date, str):
+        repair_date = _parse_iso(repair_date)
+    if isinstance(claim_date, str):
+        claim_date = _parse_iso(claim_date)
+    if repair_date is None:
+        return {"allowed": False, "reason": "fecha de reparación no válida"}
+    deadline = repair_date + datetime.timedelta(
+        days=CONSUMER_WARRANTY_CLAIM_DAYS
+    )
+    days_elapsed = (claim_date - repair_date).days
+    if claim_date > deadline:
+        return {
+            "allowed": False,
+            "days_elapsed": days_elapsed,
+            "deadline": deadline.isoformat(),
+            "reason": (
+                "Fuera del plazo de %d días para reclamo por reparación "
+                "defectuosa (Ley 21, Art. 22).  Pasaron %d días."
+                % (CONSUMER_WARRANTY_CLAIM_DAYS, days_elapsed)),
+        }
+    return {
+        "allowed": True,
+        "days_elapsed": days_elapsed,
+        "deadline": deadline.isoformat(),
+        "replacement_max_days": CONSUMER_REPAIR_MAX_DAYS,
+        "reason": None,
+    }
+
+
+def _parse_iso(value):
+    if not value:
+        return None
+    try:
+        return datetime.datetime.strptime(str(value)[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
 
 
 # ---------------------------------------------------------------------------

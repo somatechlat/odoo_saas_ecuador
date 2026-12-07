@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+
+    <!-- SOMA Farm-to-Fork POS — Splash / Loading Screen -->
+    <t t-name="l10n_ec_farm_pos.SomaSplashScreen">
+        <div class="o_pos_loading_screen soma-splash"
+             style="display: flex; flex-direction: column; align-items: center;
+                    justify-content: center; min-height: 100vh; width: 100%;
+                    background-color: #1a1a1a; background-size: cover;
+                    background-position: center;">
+            <div class="soma-splash-logo"
+                 style="width: 280px; height: 200px; margin-bottom: 24px;
+                        background-image: url('/l10n_ec_farm_pos/static/src/img/soma_splash_dark.png');
+                        background-size: contain; background-repeat: no-repeat;
+                        background-position: center;">
+            </div>
+            <div class="soma-splash-title"
+                 style="font-family: 'Segoe UI', Arial, sans-serif; font-size: 28px;
+                        font-weight: 700; color: #E8770A; letter-spacing: 6px;
+                        text-transform: uppercase; margin: 0;">
+                SOMA
+            </div>
+            <div class="soma-splash-subtitle"
+                 style="font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px;
+                        font-weight: 400; color: #a0a0a0; letter-spacing: 3px;
+                        text-transform: uppercase; margin: 4px 0 32px 0;">
+                Farm to Fork POS
+            </div>
+            <div class="soma-splash-spinner"
+                 style="width: 40px; height: 40px; border: 3px solid #333;
+                        border-top: 3px solid #E8770A; border-radius: 50%;
+                        animation: soma-spin 1s linear infinite;">
+            </div>
+            <div class="soma-splash-status"
+                 style="font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px;
+                        color: #666; margin-top: 16px; letter-spacing: 1px;">
+                Cargando sistema SRI...
+            </div>
+            <style>
+                @keyframes soma-spin {
+                    0% { transform: rotate(0deg); }
+                    100% { transform: rotate(360deg); }
+                }
+            </style>
+        </div>
+    </t>
+
+    <!-- SOMA POS Branding Header (for receipt + navbar) -->
+    <t t-name="l10n_ec_farm_pos.SomaPosBranding">
+        <div class="soma-pos-branding" style="text-align: center; padding: 8px 0;">
+            <div class="soma-logo"
+                 style="width: 120px; height: 80px; margin: 0 auto;
+                        background-image: url('/l10n_ec_farm_pos/static/src/img/soma_logo_light.png');
+                        background-size: contain; background-repeat: no-repeat;
+                        background-position: center;">
+            </div>
+        </div>
+    </t>
+
+    <!-- SOMA Receipt Header — SRI legal fields -->
+    <t t-name="l10n_ec_farm_pos.SomaReceiptHeader">
+        <div class="soma-receipt-header" style="text-align: center; margin-bottom: 8px;">
+            <div class="soma-receipt-logo"
+                 style="width: 100px; height: 65px; margin: 0 auto 6px auto;
+                        background-image: url('/l10n_ec_farm_pos/static/src/img/soma_logo_light.png');
+                        background-size: contain; background-repeat: no-repeat;
+                        background-position: center;">
+            </div>
+            <div style="font-size: 14px; font-weight: bold;">
+                <t t-esc="company_name"/>
+            </div>
+            <div style="font-size: 11px;">
+                RUC: <t t-esc="company_ruc"/>
+            </div>
+            <div t-if="company_address" style="font-size: 10px;">
+                <t t-esc="company_address"/>
+            </div>
+            <div t-if="establishment" style="font-size: 10px;">
+                Estab: <t t-esc="establishment"/> — Pto Emi: <t t-esc="emission_point"/>
+            </div>
+        </div>
+    </t>
+
+</templates>

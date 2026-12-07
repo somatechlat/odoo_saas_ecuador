@@ -1,12 +1,99 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
-    <!-- SRI Receipt Header for POS Tickets -->
+
+    <!-- ============================================================
+         SRI Receipt Header — LEGAL FIELDS (RIDE-compliant)
+
+         SRI requires on every printed receipt ("Representación impresa
+         del comprobante electrónico"):
+           - Razón social + RUC del emisor
+           - Dirección matriz + establecimiento
+           - Tipo de identificación + RUC/cédula del comprador
+           - Clave de acceso (49 digits)
+           - Número de autorización del SRI
+           - Fecha de autorización
+           - Ambiente (pruebas / producción)
+           - Tipo de emisión (normal / contingencia)
+           - Número de comprobante (estab-ptoEmi-secuencial)
+           - "Representación impresa del comprobante electrónico"
+         ============================================================ -->
     <t t-name="l10n_ec_pos.SriReceiptHeader">
-        <div class="sri-header pos-receipt-header">
-            <div t-if="receipt.access_key" class="access-key">
-                <span class="label">Clave de Acceso:</span>
-                <span t-esc="receipt.access_key"/>
+        <div class="sri-receipt-header" style="text-align: center; font-size: 11px; margin-bottom: 4px;">
+            <!-- Company identity -->
+            <div style="font-size: 13px; font-weight: bold;">
+                <t t-esc="receipt.company_name or receipt.company?.name or ''"/>
+            </div>
+            <div>
+                RUC: <t t-esc="receipt.company_ruc or receipt.company?.vat or ''"/>
+            </div>
+            <div t-if="receipt.company_address or receipt.company?.street">
+                <t t-esc="receipt.company_address or receipt.company?.street or ''"/>
+            </div>
+            <div t-if="receipt.establishment or receipt.config?.l10n_ec_entity">
+                Estab: <t t-esc="receipt.establishment or receipt.config?.l10n_ec_entity or '001'"/>
+                — Pto Emi: <t t-esc="receipt.emission_point or receipt.config?.l10n_ec_emission_point or '001'"/>
+            </div>
+
+            <!-- Document info -->
+            <div style="margin-top: 4px;">
+                <t t-esc="receipt.doc_type_label or 'FACTURA'"/>
+                No: <t t-esc="receipt.doc_number or ''"/>
+            </div>
+
+            <!-- Customer identification -->
+            <div t-if="receipt.partner_name">
+                Cliente: <t t-esc="receipt.partner_name"/>
+            </div>
+            <div t-if="receipt.partner_vat">
+                <t t-esc="receipt.partner_id_type or 'IDENTIFICACIÓN'"/>:
+                <t t-esc="receipt.partner_vat"/>
+            </div>
+
+            <!-- SRI authorization block -->
+            <div style="margin-top: 6px; border-top: 1px dashed #000; padding-top: 4px;">
+                <div t-if="receipt.access_key">
+                    <span style="font-weight: bold;">Clave de Acceso:</span><br/>
+                    <span style="font-family: monospace; font-size: 10px; word-break: break-all;">
+                        <t t-esc="receipt.access_key"/>
+                    </span>
+                </div>
+                <div t-if="receipt.sri_auth_number" style="margin-top: 2px;">
+                    <span style="font-weight: bold;">No. Autorización:</span>
+                    <t t-esc="receipt.sri_auth_number"/>
+                </div>
+                <div t-if="receipt.authorization_date" style="margin-top: 2px;">
+                    Fecha Autorización:
+                    <t t-esc="receipt.authorization_date"/>
+                </div>
+                <div style="margin-top: 2px;">
+                    Ambiente:
+                    <t t-esc="receipt.environment == '1' and 'PRUEBAS' or 'PRODUCCIÓN'"/>
+                </div>
+                <div>
+                    Tipo Emisión:
+                    <t t-esc="receipt.tipo_emision == '2' and 'CONTINGENCIA' or 'NORMAL'"/>
+                </div>
+            </div>
+
+            <!-- Legal legend (MANDATORY) -->
+            <div style="margin-top: 6px; font-size: 9px; font-style: italic;">
+                REPRESENTACIÓN IMPRESA DEL COMPROBANTE ELECTRÓNICO
             </div>
         </div>
     </t>
+
+    <!-- ============================================================
+         SRI Receipt Footer — mandatory legal text
+         ============================================================ -->
+    <t t-name="l10n_ec_pos.SriReceiptFooter">
+        <div class="sri-receipt-footer" style="text-align: center; font-size: 9px; margin-top: 6px; border-top: 1px dashed #000; padding-top: 4px;">
+            <div>
+                REPRESENTACIÓN IMPRESA DEL COMPROBANTE ELECTRÓNICO
+            </div>
+            <div t-if="receipt.access_key" style="margin-top: 2px;">
+                Consulte su comprobante en: www.sri.gob.ec
+            </div>
+        </div>
+    </t>
+
 </templates>

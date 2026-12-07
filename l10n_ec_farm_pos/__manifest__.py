@@ -40,6 +40,13 @@ medicinales, SRI data verified 2026-12-06).
     "demo": [
         "data/farm_pos_data.xml",
     ],
+    "assets": {
+        "point_of_sale._assets_pos": [
+            "l10n_ec_farm_pos/static/src/css/**/*",
+            "l10n_ec_farm_pos/static/src/js/**/*",
+            "l10n_ec_farm_pos/static/src/xml/**/*",
+        ],
+    },
     "installable": True,
     "application": False,
     "auto_install": False,

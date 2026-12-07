@@ -1,0 +1,120 @@
+/* ==========================================================================
+   SOMA Farm-to-Fork POS — Branding (light + dark themes)
+   ==========================================================================
+   Logo variants:
+     - soma_logo_light.png  → dark text on cream background
+     - soma_logo_dark.png   → dark text on grey concrete
+     - soma_logo_orange.png → orange logo on grey concrete
+   Splash variants:
+     - soma_splash_light.png → cream background (light mode)
+     - soma_splash_dark.png  → grey concrete (dark mode)
+   ========================================================================== */
+
+/* --- POS Navbar Logo ---------------------------------------------------- */
+.pos .pos-topheader .pos-branding {
+    background-color: #1a1a1a;
+}
+
+.pos .pos-topheader .pos-branding .pos-logo {
+    background-image: url('../img/soma_logo_dark.png');
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    height: 48px;
+    width: 160px;
+}
+
+/* --- POS Splash Screen ------------------------------------------------- */
+.pos .o_pos_loading_screen,
+.pos .pos-load-screen {
+    background-color: #2c2c2c;
+    background-image: url('../img/soma_splash_dark.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+/* --- POS Product Screen Header ------------------------------------------ */
+.pos .product-screen .search-bar {
+    background-color: #1a1a1a;
+}
+
+/* --- POS Buttons — SOMA Orange ----------------------------------------- */
+.pos .button .fa,
+.pos .control-button {
+    --pos-brand-primary: #E8770A;
+    --pos-brand-secondary: #1a1a1a;
+}
+
+.pos .control-button.primary {
+    background-color: #E8770A;
+    color: #ffffff;
+    border-color: #E8770A;
+}
+
+.pos .control-button.primary:hover {
+    background-color: #c96508;
+    border-color: #c96508;
+}
+
+/* --- Payment Screen — SOMA accent -------------------------------------- */
+.pos .payment-screen .paymentmethods .paymentmethod {
+    border-left: 3px solid #E8770A;
+}
+
+/* --- Receipt Screen — SOMA header -------------------------------------- */
+.pos .receipt-screen .receipt .pos-receipt-header {
+    text-align: center;
+}
+
+.pos .receipt-screen .receipt .pos-receipt-header .soma-logo {
+    background-image: url('../img/soma_logo_light.png');
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    height: 60px;
+    margin: 0 auto;
+}
+
+/* ==========================================================================
+   LIGHT THEME OVERRIDES
+   ========================================================================== */
+.pos.pos-light .pos-topheader .pos-branding {
+    background-color: #f5f0e8;
+}
+
+.pos.pos-light .pos-topheader .pos-branding .pos-logo {
+    background-image: url('../img/soma_logo_light.png');
+}
+
+.pos.pos-light .o_pos_loading_screen,
+.pos.pos-light .pos-load-screen {
+    background-color: #f5f0e8;
+    background-image: url('../img/soma_splash_light.png');
+}
+
+.pos.pos-light .product-screen .search-bar {
+    background-color: #f5f0e8;
+}
+
+.pos.pos-light .control-button.primary {
+    background-color: #E8770A;
+    color: #ffffff;
+}
+
+/* ==========================================================================
+   DARK THEME (default)
+   ========================================================================== */
+.pos.pos-dark .pos-topheader .pos-branding {
+    background-color: #1a1a1a;
+}
+
+.pos.pos-dark .pos-topheader .pos-branding .pos-logo {
+    background-image: url('../img/soma_logo_dark.png');
+}
+
+.pos.pos-dark .o_pos_loading_screen,
+.pos.pos-dark .pos-load-screen {
+    background-color: #2c2c2c;
+    background-image: url('../img/soma_splash_dark.png');
+}

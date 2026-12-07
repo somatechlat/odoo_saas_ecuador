@@ -20,26 +20,27 @@
 <odoo noupdate="1">
 
     <!-- ============================================================= -->
-    <!-- 1. PAYMENT METHODS — SRI Tabla 01 (forma de pago)              -->
+    <!-- 1. PAYMENT METHODS — SRI Tabla 24 (Formas de Pago, catálogo ATS) -->
     <!-- ============================================================= -->
+    <!-- 01=efectivo, 16=débito, 19=crédito, 20=transferencia/cheque   -->
     <record id="farm_pay_cash" model="pos.payment.method">
         <field name="name">Efectivo</field>
-        <field name="l10n_ec_payment_code">20</field>
+        <field name="l10n_ec_payment_code">01</field>
     </record>
 
     <record id="farm_pay_credit" model="pos.payment.method">
         <field name="name">Tarjeta de Crédito</field>
-        <field name="l10n_ec_payment_code">03</field>
+        <field name="l10n_ec_payment_code">19</field>
     </record>
 
     <record id="farm_pay_debit" model="pos.payment.method">
         <field name="name">Tarjeta de Débito</field>
-        <field name="l10n_ec_payment_code">04</field>
+        <field name="l10n_ec_payment_code">16</field>
     </record>
 
     <record id="farm_pay_transfer" model="pos.payment.method">
         <field name="name">Transferencia</field>
-        <field name="l10n_ec_payment_code">01</field>
+        <field name="l10n_ec_payment_code">20</field>
     </record>
 
     <!-- ============================================================= -->

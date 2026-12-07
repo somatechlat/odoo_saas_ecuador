@@ -88,6 +88,7 @@ services:
       - ./l10n_ec_base:/mnt/extra-addons/l10n_ec_base
       - ./l10n_ec_customs:/mnt/extra-addons/l10n_ec_customs
       - ./l10n_ec_edi:/mnt/extra-addons/l10n_ec_edi
+      - ./l10n_ec_farm_pos:/mnt/extra-addons/l10n_ec_farm_pos
       - ./l10n_ec_hr_payroll:/mnt/extra-addons/l10n_ec_hr_payroll
       - ./l10n_ec_ice:/mnt/extra-addons/l10n_ec_ice
       - ./l10n_ec_income_tax:/mnt/extra-addons/l10n_ec_income_tax
@@ -199,9 +200,26 @@ networks:
     internal: false
 
 volumes:
-  dbdata:            # LIVE — Postgres data directory
+  dbdata:            # LIVE — Postgres data directory (MUST survive rebuilds)
+    labels:
+      com.soma.resilient: "true"
+      com.soma.backup-critical: "true"
+      com.soma.description: "PostgreSQL data — ALL transaction history, SRI records, facturas"
   dblogs:
+    labels:
+      com.soma.resilient: "true"
   dbbackups:
-  odoo-filestore:    # LIVE — attachments / signed XML / RIDE
+    labels:
+      com.soma.resilient: "true"
+      com.soma.backup-critical: "true"
+  odoo-filestore:    # LIVE — attachments / signed XML / RIDE (MUST survive rebuilds)
+    labels:
+      com.soma.resilient: "true"
+      com.soma.backup-critical: "true"
+      com.soma.description: "Odoo filestore — signed XML, RIDE PDFs, SRI responses"
   odoo-sessions:
+    labels:
+      com.soma.resilient: "true"
   odoo-logs:
+    labels:
+      com.soma.resilient: "true"

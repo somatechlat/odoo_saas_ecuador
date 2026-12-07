@@ -163,34 +163,88 @@ El BIESS otorga créditos a afiliados activos y jubilados del IESS.
 
 ## PARTE 4 — TIPOS DE CONTRATO (CÓDIGO DEL TRABAJO)
 
-### 4.1 TIPOS IMPLEMENTADOS vs FALTANTES
+> **CORRECCIÓN LEGAL 2026-12-07:** Las cifras iniciales de esta sección fueron
+> corregidas contra el texto del Código del Trabajo por auditoría independiente.
+> Las fórmulas de indemnización "25 días/año" son de ley EXTRANJERA y NO aplican
+> en Ecuador. Art. 188 CT: 3 remuneraciones hasta 3 años, +1 por año adicional,
+> máx. 25 remuneraciones.
 
-| # | Tipo | Artículo | Duración Máx | Indemnización | Estado |
-|---|------|----------|--------------|---------------|--------|
-| 1 | **Indefinido** | Art. 11 | Sin límite | 25 días/año (máx 25 salarios) | ❌ FALTA |
-| 2 | **Eventual** | Art. 14 | 1 año | 25 días/año | ❌ FALTA |
-| 3 | **Ocasional** | Art. 13 | 60 días/año | Ninguna | ❌ FALTA |
-| 4 | **Por obra o servicio** | Art. 15 | Hasta finalizar obra | 25 días/año | ❌ FALTA |
-| 5 | **Aprendizaje** | Art. 16 | 2 años | Ninguna | ❌ FALTA |
-| 6 | **Tiempo parcial** | Art. 47 | Sin límite | Proporcional | ❌ FALTA |
-| 7 | **Período de prueba** | Art. 17 | 90 días (180 confianza) | Ninguna | ❌ FALTA |
+### 4.1 TIPOS DE CONTRATO (Art. 15-17 Código del Trabajo)
 
-### 4.2 CLÁUSULAS OBLIGATORIAS (Art. 14 Código del Trabajo)
+| # | Tipo | Artículo | Duración Máx | Recargo | Indemnización | Estado |
+|---|------|----------|--------------|---------|---------------|--------|
+| 1 | **Indefinido** | Art. 14 (tipo) | Sin límite | — | Art. 188 (3 rems ≤3 años, +1/año, máx 25) | ❌ FALTA |
+| 2 | **Eventual** (mayor demanda) | Art. 17 | 180 días continuos/discontinuos en 365 días | **+35% valor hora** | Art. 188 | ❌ FALTA |
+| 3 | **Ocasional** | Art. 17 | 30 días en un año | **+35% valor hora** | Ninguna | ❌ FALTA |
+| 4 | **Temporada** | Art. 17 | Ciclos anuales | — | Art. 188 (no re-llamar = despido) | ❌ FALTA |
+| 5 | **Obra cierta / tarea / destajo** | Art. 16 | Hasta finalizar obra | — | Art. 188 | ❌ FALTA |
+| 6 | **Obra o servicio dentro del giro** | Art. 16.1 | Hasta finalizar | — | **+ Bonificación desahucio (Art. 185)** | ❌ FALTA |
+| 7 | **Aprendizaje** | Art. 14 c) | 2 años | — | Ninguna | ❌ FALTA |
+| 8 | **Trabajo juvenil** | Arts. 34.1-34.4 | Según acuerdo | — | Proporcional | ❌ FALTA |
+| 9 | **Jornada parcial** | Art. 47 ss. | ≤20 horas/semana | — | **Proporcional** (décimos, vacaciones) | ❌ FALTA |
+| 10 | **Período de prueba** | Art. 15 | 90 días (15 doméstico) | — | Ninguna | ❌ FALTA |
 
-| # | Cláusula | Requerida | Estado |
-|---|----------|-----------|--------|
-| 1 | Nombres completos, cédulas, domicilios | ✅ Sí | ❌ FALTA |
-| 2 | Lugar y fecha de celebración | ✅ Sí | ❌ FALTA |
-| 3 | Naturaleza del servicio | ✅ Sí | ❌ FALTA |
-| 4 | Monto del salario, forma y lugar de pago | ✅ Sí | ❌ FALTA |
-| 5 | Jornada de trabajo | ✅ Sí | ❌ FALTA |
-| 6 | Lugar de prestación del servicio | ✅ Sí | ❌ FALTA |
-| 7 | Duración del contrato | ✅ Sí | ❌ FALTA |
-| 8 | Otras estipulaciones pactadas | ✅ Sí | ❌ FALTA |
+**Notas legales críticas:**
+- Eventual/ocasional: recargo **+35%** sobre valor hora sectorial (Art. 17)
+- Eventual: si excede 2 períodos anuales → se convierte en **temporada**
+- Prueba: **un solo período** entre las mismas partes, tope **15% de plantilla** simultáneamente
+- Art. 16.1: obra dentro del giro → **SÍ tiene bonificación desahucio** (bug actual: paga 0)
+- Jornada parcial: beneficios **proporcionalmente calculados** (actualmente calcula igual para todos)
+
+### 4.2 CLÁUSULAS OBLIGATORIAS (Art. 21 Código del Trabajo)
+
+> **CORRECCIÓN:** Las cláusulas obligatorias son del **Art. 21**, no Art. 14.
+> Art. 19: los contratos eventual/ocasional/temporada/aprendizaje/prueba
+> **deben constar por escrito**.
+
+| # | Cláusula | Artículo | Estado |
+|---|----------|----------|--------|
+| 1 | Nombres completos, cédulas, domicilios | Art. 21 | ❌ FALTA |
+| 2 | Lugar y fecha de celebración | Art. 21 | ❌ FALTA |
+| 3 | Naturaleza del servicio | Art. 21 | ❌ FALTA |
+| 4 | Monto del salario, forma y lugar de pago | Art. 21 | ❌ FALTA |
+| 5 | Jornada de trabajo | Art. 21 | ❌ FALTA |
+| 6 | Lugar de prestación del servicio | Art. 21 | ❌ FALTA |
+| 7 | Duración del contrato | Art. 21 | ❌ FALTA |
+| 8 | Otras estipulaciones pactadas | Art. 21 | ❌ FALTA |
+
+**Forma escrita obligatoria (Art. 19):** eventual, ocasional, temporada, aprendizaje, prueba.
+
+### 4.3 VALIDACIONES DE CONTRATO FALTANTES
+
+| # | Validación | Artículo | Estado |
+|---|------------|----------|--------|
+| 1 | Tope duración eventual (180 días/365) | Art. 17 | ❌ FALTA |
+| 2 | Tope duración ocasional (30 días/año) | Art. 17 | ❌ FALTA |
+| 3 | Tope período prueba (90 días, 15 doméstico) | Art. 15 | ❌ FALTA |
+| 4 | Un solo período de prueba | Art. 15 | ❌ FALTA |
+| 5 | Tope 15% plantilla en prueba simultánea | Art. 15 | ❌ FALTA |
+| 6 | Tope jornada parcial (20 h/semana) | Art. 47 | ❌ FALTA |
+| 7 | Recargo +35% eventual/ocasional | Art. 17 | ❌ FALTA |
+| 8 | Forma escrita (Art. 19) | Art. 19 | ❌ FALTA |
+| 9 | Registro MDT/SUT (Art. 20) | Art. 20 | ❌ FALTA |
+| 10 | Aviso entrada/salida IESS | LSS | ❌ FALTA |
 
 ---
 
-## PARTE 5 — RESUMEN EJECUTIVO
+## PARTE 5 — BUGS LEGALES CRÍTICOS ENCONTRADOS
+
+> Auditoría independiente 2026-12-07 — código verificado contra Código del Trabajo.
+
+| # | Bug | Archivo | Artículo | Impacto | Severidad |
+|---|-----|---------|----------|---------|-----------|
+| **B1** | **Art. 16.1 bonificación NO pagada**: `fin_contrato` paga $0 de bonificación desahucio, pero Art. 16.1 la EXIGE para obra dentro del giro | `l10n_ec_liquidacion_wizard.py` | Art. 16.1 + 185 | Trabajador pierde bonificación legal | 🔴 CRÍTICO |
+| **B2** | **Vacaciones: balance negativo enmascarado**: si días tomados > ganados, el fallback reemplaza silenciosamente con fórmula | `hr_contract_vacation.py` | Art. 69-73 | Oculta sobreconsumo/pasivo | 🔴 ALTO |
+| **B3** | **Sin tipos de contrato**: no existe campo `l10n_ec_contract_type` — cualquier contrato puede ser ilegal | `hr_contract_ec.py` | Arts. 14-17 | Contratos ilegales posibles | 🔴 CRÍTICO |
+| **B4** | **Sin validación duración eventual/ocasional**: eventual puede durar 3 años sin warning | `hr_contract_ec.py` | Art. 17 | Contrato ilegal | 🔴 CRÍTICO |
+| **B5** | **Sin recargo +35% eventual/ocasional**: no se aplica el recargo legal | `l10n_ec_payslip.py` | Art. 17 | Pago inferior al legal | 🟡 ALTO |
+| **B6** | **Jornada parcial sin proporcionalidad**: beneficios calculados igual que tiempo completo | `l10n_ec_payroll_calc.py` | Art. 47 | Pago incorrecto | 🟡 ALTO |
+| **B7** | **Sin forma escrita**: contratos eventuales/pueba pueden ser verbales | `hr_contract_ec.py` | Art. 19 | Nulidad contractual | 🟡 ALTO |
+| **B8** | **Vacaciones base 1/24 incluye décimos**: decisión legal no documentada | `l10n_ec_liquidacion_wizard.py` | Art. 71 | Cálculo debatible | 🟢 MEDIO |
+
+---
+
+## PARTE 6 — RESUMEN EJECUTIVO
 
 ### Estado Actual
 - **23 módulos** implementados

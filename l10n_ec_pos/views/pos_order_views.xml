@@ -38,6 +38,31 @@
                             type="object" class="btn-secondary"
                             invisible="state == 'cancel'"/>
                 </group>
+                <group string="Reimpresión" name="l10n_ec_reprint">
+                    <button name="action_l10n_ec_reprint_receipt" string="Reimprimir Recibo"
+                            type="object" class="btn-secondary"
+                            invisible="not l10n_ec_sri_access_key"/>
+                    <button name="action_l10n_ec_reprint_ride" string="Reimprimir RIDE"
+                            type="object" class="btn-secondary"
+                            invisible="not l10n_ec_sri_access_key"/>
+                </group>
+                <group string="Notas de Crédito / Débito" name="l10n_ec_notes">
+                    <button name="action_l10n_ec_create_credit_note" string="Generar Nota de Crédito"
+                            type="object" class="btn-warning"
+                            invisible="l10n_ec_sri_status != 'authorized' or l10n_ec_nc_id"/>
+                    <button name="action_l10n_ec_create_debit_note" string="Generar Nota de Débito"
+                            type="object" class="btn-warning"
+                            invisible="l10n_ec_sri_status != 'authorized'"/>
+                    <button name="action_l10n_ec_exchange" string="Cambio de Producto"
+                            type="object" class="btn-info"
+                            invisible="l10n_ec_sri_status != 'authorized'"/>
+                    <button name="action_l10n_ec_partial_return" string="Devolución Parcial"
+                            type="object" class="btn-info"
+                            invisible="l10n_ec_sri_status != 'authorized'"/>
+                    <button name="action_l10n_ec_price_adjustment" string="Ajuste de Precio"
+                            type="object" class="btn-info"
+                            invisible="l10n_ec_sri_status != 'authorized'"/>
+                </group>
             </xpath>
         </field>
     </record>

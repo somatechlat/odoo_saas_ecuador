@@ -167,8 +167,12 @@ class PosOrder(models.Model):
     # ==================================================================
     # Access key (kept from previous implementation, sequential fixed)
     # ==================================================================
-    def _generate_pos_access_key(self):
-        """49-digit access key for the POS ticket (codDoc 01)."""
+    def _generate_pos_access_key(self, doc_type="01"):
+        """49-digit access key for the POS ticket.
+
+        :param doc_type: SRI codDoc — '01' factura, '04' nota crédito,
+                         '05' nota débito.
+        """
         for order in self:
             if order.l10n_ec_sri_access_key:
                 continue
@@ -177,19 +181,21 @@ class PosOrder(models.Model):
             env = (
                 "2" if order.company_id.l10n_ec_sri_environment == "production" else "1"
             )
-            # Extract the 9-digit sequential from the POS reference
-            # ('Order 00001-001-0001' -> last digits) and zero-pad to 9.
-            seq_raw = order.pos_reference or order.name or ""
-            seq_num = "".join(filter(str.isdigit, seq_raw))[-9:]
-            seq_num = seq_num.zfill(9)
+            estab = order.config_id.l10n_ec_entity or "001"
+            pto_emision = order.config_id.l10n_ec_emission_point or "001"
+            # Use the REAL per-(company, estab, pto, docType) SRI sequence
+            # instead of extracting digits from pos_reference.
+            seq_num = order.company_id._l10n_ec_sri_next_sequential(
+                estab, pto_emision, doc_type
+            )
 
             key = AccessKey.generate(
                 invoice_date=order.date_order.date() if order.date_order else fields.Date.today(),
-                doc_type="01",
+                doc_type=doc_type,
                 ruc=order.company_id.vat,
                 environment=env,
-                establishment=order.config_id.l10n_ec_entity or "001",
-                emission_point=order.config_id.l10n_ec_emission_point or "001",
+                establishment=estab,
+                emission_point=pto_emision,
                 sequential=seq_num,
             )
             order.l10n_ec_sri_access_key = key
@@ -635,7 +641,7 @@ class PosOrder(models.Model):
                   "for this refund.")
             )
         if not self.l10n_ec_sri_access_key:
-            self._generate_pos_access_key()
+            self._generate_pos_access_key(doc_type="04")
         if not original_order.l10n_ec_sri_access_key:
             raise UserError(
                 _("The original order %s has no SRI access key — it was "
@@ -1050,7 +1056,7 @@ class PosOrder(models.Model):
         date_order = nd_order.date_order or fields.Datetime.now()
         orig_date = original.date_order or fields.Datetime.now()
         if not nd_order.l10n_ec_sri_access_key:
-            nd_order._generate_pos_access_key()
+            nd_order._generate_pos_access_key(doc_type="05")
         values = {
             "order": nd_order,
             "original_order": original,

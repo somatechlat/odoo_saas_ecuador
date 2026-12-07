@@ -607,6 +607,34 @@
             <field name="rate">0.0</field>
             <field name="notes">F103 casillero 332 · ATS 332B. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026</field>
         </record>
+        <!-- 332C · F103 casillero 332 · ATS 332C · Res. NAC-DGERCGC26-00000009 -->
+        <record id="tax_ret_ir_332c" model="l10n_ec.withholding.tax">
+            <field name="code">332C</field>
+            <field name="name">Servicios de salud humana prestados por profesionales legalmente autorizados (0%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.0</field>
+        </record>
+        <record id="ret_ir_332c" model="l10n_ec.retention.code">
+            <field name="code">332C</field>
+            <field name="name">Servicios de salud humana prestados por profesionales legalmente autorizados (0%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 332 · ATS 332C. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026)</field>
+        </record>
+        <!-- 332G · F103 casillero 332 · ATS 332G · Res. NAC-DGERCGC26-00000009 -->
+        <record id="tax_ret_ir_332g" model="l10n_ec.withholding.tax">
+            <field name="code">332G</field>
+            <field name="name">Servicios de educación prestados por instituciones legalmente autorizadas (0%)</field>
+            <field name="type">renta</field>
+            <field name="percentage">0.0</field>
+        </record>
+        <record id="ret_ir_332g" model="l10n_ec.retention.code">
+            <field name="code">332G</field>
+            <field name="name">Servicios de educación prestados por instituciones legalmente autorizadas (0%)</field>
+            <field name="type">ir</field>
+            <field name="rate">0.0</field>
+            <field name="notes">F103 casillero 332 · ATS 332G. Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026)</field>
+        </record>
         <!-- 333 · F103 casillero 333 · ATS 333 · Res. NAC-DGERCGC26-00000009 (RO 4º Sup. 233, 27-02-2026), vigente desde 01-03-2026 -->
         <record id="tax_ret_ir_333" model="l10n_ec.withholding.tax">
             <field name="code">333</field>

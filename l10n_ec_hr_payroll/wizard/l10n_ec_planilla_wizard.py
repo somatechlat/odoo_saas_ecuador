@@ -230,6 +230,16 @@ class L10nEcPayrollPlanillaWizard(models.TransientModel):
             )
         rows = self._build_rows(date_start, date_end, company_id)
         totals = planilla_export.planilla_totals(rows)
+        # LSS Art. 73: planilla must be submitted by the 15th of the
+        # following month.  Compute the deadline for informational output.
+        from datetime import date as _date
+        deadline_month = date_end.month + 1
+        deadline_year = date_end.year
+        if deadline_month > 12:
+            deadline_month = 1
+            deadline_year += 1
+        deadline = _date(deadline_year, deadline_month, 15)
+        days_remaining = (deadline - _date.today()).days
         return {
             "rows": rows,
             "totals": totals,
@@ -238,6 +248,10 @@ class L10nEcPayrollPlanillaWizard(models.TransientModel):
             "format_note": planilla_export.PLANILLA_DISCLAIMER,
             "delimiter": planilla_export.CSV_DELIMITER,
             "encoding": planilla_export.CSV_ENCODING,
+            "deadline": deadline.isoformat(),
+            "deadline_legal": "LSS Art. 73: presentar hasta el 15 del mes siguiente",
+            "days_remaining": days_remaining,
+            "is_overdue": days_remaining < 0,
         }
 
 

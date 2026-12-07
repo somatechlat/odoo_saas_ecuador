@@ -100,5 +100,17 @@
             <field name="basic_tax">24572.0</field>
             <field name="marginal_rate">37.0</field>
         </record>
+
+        <!-- Non-resident rates (LRTI Art. 10) -->
+        <!-- 37% on Ecuadorian-source income for residents of tax havens -->
+        <record id="param_nonresident_paradise_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.nonresident_paradise_rate_percent</field>
+            <field name="value">37.0</field>
+        </record>
+        <!-- 25% on Ecuadorian-source income for other non-residents -->
+        <record id="param_nonresident_standard_rate" model="ir.config_parameter">
+            <field name="key">l10n_ec.nonresident_standard_rate_percent</field>
+            <field name="value">25.0</field>
+        </record>
     </data>
 </odoo>

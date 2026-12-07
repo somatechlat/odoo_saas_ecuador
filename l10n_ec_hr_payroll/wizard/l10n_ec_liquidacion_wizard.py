@@ -81,6 +81,13 @@ class L10nEcLiquidacionWizard(models.TransientModel):
         default="renuncia",
         required=True,
     )
+    obra_within_giro = fields.Boolean(
+        string="Obra Cierta Within Company Giro",
+        default=False,
+        help="CT Art. 16.1: obra cierta within the company's regular activity\n"
+             "(giro del negocio) is treated as an indefinite contract —\n"
+             "the worker is entitled to bonificación por desahucio (Art. 185).",
+    )
     region = fields.Selection(
         [
             ("costa", "Costa / Galápagos (pago 15 marzo)"),
@@ -291,7 +298,9 @@ class L10nEcLiquidacionWizard(models.TransientModel):
                     rec.months_service or 0,
                     rec.years_service or 0,
                 )
-            rec.vacation_days = max(0.0, days)
+            # CT Art. 72: negative balance = worker took excess vacation;
+            # it is a debt deductible from the liquidación — do NOT mask to 0.
+            rec.vacation_days = days
 
     @api.depends("vacation_days", "contract_id")
     def _compute_vacation_pay(self):
@@ -447,9 +456,15 @@ class L10nEcLiquidacionWizard(models.TransientModel):
         )
         for rec in self:
             years_full = calc.years_of_service(rec.date_start, rec.date_end)
+            # CT Art. 16.1: obra cierta within giro = indefinite contract
+            # → bonificación por desahucio (Art. 185) applies.
+            pay_bonificacion = (
+                rec.termination_type in desahucio_types
+                or (rec.termination_type == "fin_contrato" and rec.obra_within_giro)
+            )
             rec.bonificacion_desahucio = (
                 calc.bonificacion_desahucio(rec.wage, years_full)
-                if rec.termination_type in desahucio_types
+                if pay_bonificacion
                 else 0.0
             )
             rec.indemnizacion = (

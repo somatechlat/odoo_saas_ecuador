@@ -156,8 +156,10 @@
     </record>
     <record id="contrib_rise" model="l10n_ec.contributor.type">
         <field name="code">05</field>
-        <field name="name">RISE (Régimen Simplificado)</field>
+        <field name="name">RISE (Régimen Simplificado) — DEROGADO</field>
         <field name="obligado_contabilidad" eval="False"/>
+        <!-- RISE derogado por Ley COVID-19 (RO 587, 29-nov-2021) -->
+        <field name="active" eval="False"/>
     </record>
     <record id="contrib_rimpe_emprendedor" model="l10n_ec.contributor.type">
         <field name="code">06</field>

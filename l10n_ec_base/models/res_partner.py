@@ -78,13 +78,13 @@ class ResPartner(models.Model):
                 partner.l10n_ec_tercera_edad = False
 
     # =========================================================================
-    # Ley Orgánica de Discapacidades Art. 78: IVA Refund
+    # Ley Orgánica de Discapacidades Art. 82: IVA Refund
     # =========================================================================
     l10n_ec_discapacidad = fields.Boolean(
         string="Persona con Discapacidad",
         default=False,
         help="Persona con discapacidad calificada por CONADIS. "
-             "Derecho a devolución de IVA según Ley de Discapacidades Art. 78.",
+             "Derecho a devolución de IVA según Ley de Discapacidades Art. 82.",
     )
     l10n_ec_discapacidad_porcentaje = fields.Integer(
         string="Porcentaje Discapacidad",

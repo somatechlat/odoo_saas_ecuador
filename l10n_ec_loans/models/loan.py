@@ -71,13 +71,37 @@ class L10nEcLoan(models.Model):
     employee_id = fields.Many2one("hr.employee", string="Employee", required=True)
     loan_type = fields.Selection(
         [
+            # 1.2 — Créditos IESS directos
             ("iess_qui", "IESS Quirografario"),
             ("iess_hip", "IESS Hipotecario"),
+            ("iess_cesantia", "Anticipo de Cesantía (IESS)"),
+            ("iess_educativo", "Crédito Educativo IECE"),
+            # 1.3 — Créditos internos de la empresa (patronales)
             ("company", "Company Advance/Loan"),
+            ("anticipo_remuneracion", "Anticipo de Remuneración (Art. 119)"),
+            ("patronal_consumo", "Préstamo Patronal (Consumo)"),
+            ("patronal_emergencia", "Préstamo Patronal (Emergencia)"),
+            ("adelanto_vacaciones", "Adelanto de Vacaciones (Art. 69-73)"),
+            ("adelanto_decimos", "Adelanto de Décimos (Art. 111/113)"),
+            ("adelanto_utilidades", "Adelanto de Utilidades (Art. 97)"),
+            ("patronal_vivienda", "Préstamo para Vivienda"),
+            ("patronal_educativo", "Préstamo Educativo"),
+            ("patronal_salud", "Préstamo Salud / Emergencia"),
+            ("descuento_terceros", "Descuento por Planilla (Terceros)"),
+            # 1.4 — Créditos bancarios (descuento por planilla)
+            ("banco_personal", "Préstamo Personal Bancario"),
+            ("banco_tarjeta", "Tarjeta de Crédito (Descuento)"),
+            ("banco_hipotecario", "Crédito Hipotecario Bancario"),
+            ("banco_vehicular", "Crédito Vehicular"),
+            ("banco_educativo", "Crédito Educativo Bancario"),
+            ("banco_microcredito", "Microcrédito"),
         ],
         string="Type",
         required=True,
         default="company",
+        help="Taxonomía completa de créditos/préstamos ecuatorianos "
+        "(ISO-EC-06 §1): IESS directos (§1.2), internos patronales (§1.3), "
+        "bancarios por descuento de planilla (§1.4).",
     )
 
     amount_total = fields.Float("Total Amount", required=True)

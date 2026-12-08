@@ -82,6 +82,38 @@ IESS_PATRONAL_RATE = 11.15
 IESS_SECAP_RATE = 0.5
 IESS_IECE_RATE = 0.5
 SBU_2026 = 482.0
+# SBU (Salario Básico Unificado) — Acuerdo MDT-2025-195 (2026: $482) y
+# Decreto 538 (2027 en adelante: $500 desde 2027-01-01).  El SBU cambia por
+# año calendario; use ``sbu_for_date()`` para resolver el valor correcto en
+# lugar de leer una constante fija (evita pagar décimos/utilidades con un
+# SBU vencido tras el cambio de año).
+SBU_BY_YEAR = {
+    2026: 482.0,   # Acuerdo MDT-2025-195 (RO Supl. 187)
+    2027: 500.0,   # Decreto 538 — vigente desde 2027-01-01
+}
+SBU_DEFAULT = SBU_BY_YEAR[2026]
+
+
+def sbu_for_date(date_value):
+    """Return the SBU in force on ``date_value`` (Decreto 538 rollover).
+
+    * 2026 → 482.00 (Acuerdo MDT-2025-195)
+    * 2027-01-01 onwards → 500.00 (Decreto 538)
+
+    Falls back to the latest known year for dates beyond the table and to
+    ``SBU_DEFAULT`` when the year is before the first table entry.  Accepts a
+    ``datetime.date``/``datetime.datetime`` or an ISO ``YYYY-MM-DD`` string.
+    """
+    if isinstance(date_value, str):
+        date_value = datetime.date.fromisoformat(date_value[:10])
+    year = getattr(date_value, "year", None)
+    if year is None:
+        return SBU_DEFAULT
+    if year in SBU_BY_YEAR:
+        return SBU_BY_YEAR[year]
+    if year > max(SBU_BY_YEAR):
+        return SBU_BY_YEAR[max(SBU_BY_YEAR)]
+    return SBU_DEFAULT
 # Fondos de reserva (CT arts. 195-197, RO Supl. 906, 20-dic-2016; verificado
 # contra l10n_ec_hr_payroll/data/l10n_ec_payroll_data.xml):
 #   * provisión mensual del 8,33% de la remuneración TOTAL (LSS art. 11:

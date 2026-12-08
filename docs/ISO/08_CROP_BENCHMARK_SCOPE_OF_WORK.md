@@ -153,6 +153,7 @@ Odoo.** El módulo `l10n_ec_cacao` solo persiste datos y orquesta la llamada.
 | Responsabilidad | Dónde corre | Odoo (`l10n_ec_cacao`) |
 |-----------------|-------------|------------------------|
 | Reconocimiento de imágenes / síntomas → diagnóstico | **Agente IA existente (SFT)** — ya funcionando | ❌ NO construir |
+| **Proceso productivo / etapas de producción (manufactura)** | **Odoo** — motor de etapas por cultivo | ✅ cacao y TODOS los cultivos |
 | Catálogo estructurado (8 enfermedades, 11 plagas, deficiencias) | Compartido | ✅ datos + catálogo |
 | Alimentar la IA (foto/síntomas/plot_id/árbol QR) | Bridge → agente IA | ✅ envía payload |
 | Registrar diagnóstico + acción recomendada | Odoo | ✅ `cacao.health` guarda resultado |
@@ -168,9 +169,30 @@ Odoo.** El módulo `l10n_ec_cacao` solo persiste datos y orquesta la llamada.
 | Campo de diagnóstico IA (id/resultado/acción) | ❌ falta | `ai_diagnosis`, `ai_agent_ref`, `recommendation` en `cacao.health` (texto/refs, NO inferencia) | P0 |
 | Reconocimiento de imágenes | ❌ | **NO en Odoo** — agente IA existente (SFT) | — (externo) |
 
+**Principio de arquitectura (decisión del proyecto):** **Odoo ES el motor del
+proceso productivo / etapas de producción (manufactura) para el cacao y TODOS
+los cultivos.** Cada cultivo modela su cadena de etapas como proceso Odoo:
+- **Cacao:** cosecha → selección → **fermentación** → **secado** → almacenamiento/exportación
+- **Café:** cereza → beneficio → secado → tostado → empaque → cliente (✅ `coffee.traceability` + `roasting`)
+- **Banano:** siembra → desarrollo → floración → llenado → cosecha → empaque (✅ `growth.stage` + `harvest`)
+
+**Gap R5b — etapas de producción del cacao (post-cosecha):**
+
+| Etapa de producción | Estado Odoo | Gap | Prioridad |
+|---------------------|-------------|-----|-----------|
+| Fermentación (días, volteos, °Brix/temp) | ❌ falta | Modelo `cacao.processing` (etapa fermentación) | P0 |
+| Secado (humedad objetivo, días, tipo) | ❌ falta | Modelo `cacao.processing` (etapa secado) | P0 |
+| Cadena de proceso cacao (cosecha→…→exportación) | ⚠️ parcial (solo `harvest`) | Encadenar etapas en un proceso con trazabilidad por lote | P0 |
+| Empaque/exportación cacao | ❌ falta | Etapa final del proceso | P2 |
+
+> Nota: el reconocimiento de imágenes sigue siendo EXCLUSIVO del agente IA
+> existente (fila anterior). Estas etapas de producción son **proceso Odoo**
+> (manufactura), no inferencia IA.
+
 **Acción de coordinación:** confirmar con MiMo-SFT el seam exacto del agente
 IA existente (nombre/herramienta, payload foto+síntomas → diagnóstico, y cómo
-`cacao.health` invoca y persiste la respuesta).
+`cacao.health` invoca y persiste la respuesta), y el flujo de datos de las
+etapas de producción de Odoo hacia el trace del lado SomaFood.
 
 ---
 

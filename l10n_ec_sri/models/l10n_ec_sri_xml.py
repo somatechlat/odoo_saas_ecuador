@@ -86,7 +86,16 @@ class L10nEcSriXml(models.AbstractModel):
 
         # Random 8 digits
         code_numeric = f"{secrets.randbelow(99999999) + 1:08d}"
-        emission_type = "1"  # Normal
+        # tipoEmisión (SRI Ficha Técnica): 1 = Normal, 2 = Contingencia.
+        # Data-driven via an optional ``l10n_ec_emission_type`` field on the
+        # record; defaults to Normal.  Never hard-coded.
+        emission_type = str(
+            getattr(record, "l10n_ec_emission_type", None) or "1"
+        )
+        if emission_type not in ("1", "2"):
+            raise ValidationError(
+                "tipoEmisión inválido: use '1' (Normal) o '2' (Contingencia)."
+            )
 
         # 2. Construction (Pre-Verifier)
         base_key = f"{date_inv}{doc_type}{ruc}{env}{serie}{sequential}{code_numeric}{emission_type}"

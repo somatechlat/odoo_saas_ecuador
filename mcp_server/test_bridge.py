@@ -891,9 +891,13 @@ class TestChatTools(unittest.TestCase):
         self.assertEqual(out["engine"], "rules")
         self.assertIn("Puedo", out["reply"])
 
-    def test_chat_context_over_http_with_tool(self):
-        # smoke: chat con contexto vía HTTP respeta tools + contexto
-        pass  # cubierto por TestHttpLayer.test_chat_stock_tool_over_http
+    def test_chat_context_with_tool(self):
+        # Tool-resolving chat also echoes context in the same response.
+        ctx = {"view": "trazabilidad", "entity": "lotes"}
+        out = self.core.chat(self.token, "stock lote LOTE-2", context=ctx)
+        self.assertEqual(out["engine"], "tools")
+        self.assertIn("LOTE-2", out["reply"])
+        self.assertEqual(out["context"], ctx)
 
 
 class TestScenario7Independence(unittest.TestCase):

@@ -54,10 +54,18 @@ class AccessKey:
         emission_point,
         sequential,
         numeric_code=None,
+        emission_type="1",
     ):
         """
         Generates the 49-digit Access Key.
+
+        ``emission_type`` is the SRI Ficha Técnica tipoEmisión:
+        ``1`` = Emisión Normal, ``2`` = Emisión por Contingencia.
         """
+        if emission_type not in ("1", "2"):
+            raise ValueError(
+                "emission_type must be '1' (Normal) or '2' (Contingencia)"
+            )
         if not invoice_date:
             invoice_date = datetime.now().date()
 
@@ -73,8 +81,6 @@ class AccessKey:
             numeric_code = str(secrets.randbelow(90000000) + 10000000)
         else:
             numeric_code = str(numeric_code).zfill(8)  # 8
-
-        emission_type = "1"  # 1 (Normal)
 
         base_48 = f"{date_str}{doc_type}{ruc}{env}{estab}{pto}{seq}{numeric_code}{emission_type}"
 

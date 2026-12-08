@@ -74,31 +74,53 @@ class TestCompanyFinancial(TransactionCase):
             "company_id": self.company.id,
             "period_year": 2025,
             "auditor_name": "Auditor Ejemplo",
-            "engagement_date": "2025-11-01",
+            "engagement_date": "2025-06-01",
             "fiscal_year_end": "2025-12-31",
         })
         self.assertTrue(audit.id)
         self.assertTrue(audit.engagement_within_deadline)
 
     def test_06_audit_engagement_within_90_days(self):
-        """Art. 321: contratación ≤90 días antes del cierre."""
+        """Art. 321: contratación hasta 90 días antes del cierre."""
+        # 2025-06-01 -> cierre 2025-12-31: 213 días de anticipación (>= 90).
         audit = self.Audit.create({
             "company_id": self.company.id,
             "period_year": 2025,
             "auditor_name": "Auditor",
-            "engagement_date": "2025-11-01",
+            "engagement_date": "2025-06-01",
             "fiscal_year_end": "2025-12-31",
         })
         self.assertTrue(audit.engagement_within_deadline)
 
-    def test_07_audit_engagement_too_early(self):
-        """Art. 321: contratación >90 días antes rechazada."""
+    def test_06b_audit_engagement_exactly_90_days(self):
+        """Art. 321: contratación exactamente 90 días antes es válida."""
+        # 2025-10-02 -> cierre 2025-12-31: exactamente 90 días.
+        audit = self.Audit.create({
+            "company_id": self.company.id,
+            "period_year": 2025,
+            "auditor_name": "Auditor",
+            "engagement_date": "2025-10-02",
+            "fiscal_year_end": "2025-12-31",
+        })
+        self.assertTrue(audit.engagement_within_deadline)
+
+    def test_07_audit_engagement_too_late(self):
+        """Art. 321: contratación <90 días antes del cierre rechazada."""
         with self.assertRaises(ValidationError):
             self.Audit.create({
                 "company_id": self.company.id,
                 "period_year": 2025,
                 "auditor_name": "Auditor",
-                "engagement_date": "2025-06-01",
+                "engagement_date": "2025-12-01",
+                "fiscal_year_end": "2025-12-31",
+            })
+        # 89 días de anticipación también rechazada (límite: 90).
+        with self.assertRaises(ValidationError):
+            self.Audit.create({
+                "company_id": self.company.id,
+                "period_year": 2025,
+                "auditor_name": "Auditor",
+                "engagement_date": "2025-10-03",
                 "fiscal_year_end": "2025-12-31",
             })
 
@@ -108,9 +130,9 @@ class TestCompanyFinancial(TransactionCase):
             "company_id": self.company.id,
             "period_year": 2025,
             "auditor_name": "Auditor",
-            "engagement_date": "2025-11-01",
+            "engagement_date": "2025-06-01",
             "fiscal_year_end": "2025-12-31",
-            "notification_date": "2025-11-15",
+            "notification_date": "2025-06-15",
         })
         self.assertTrue(audit.notification_within_deadline)
 
@@ -121,9 +143,9 @@ class TestCompanyFinancial(TransactionCase):
                 "company_id": self.company.id,
                 "period_year": 2025,
                 "auditor_name": "Auditor",
-                "engagement_date": "2025-11-01",
+                "engagement_date": "2025-06-01",
                 "fiscal_year_end": "2025-12-31",
-                "notification_date": "2025-12-15",
+                "notification_date": "2025-07-15",
             })
 
     def test_10_audit_notify_scvs(self):
@@ -132,7 +154,7 @@ class TestCompanyFinancial(TransactionCase):
             "company_id": self.company.id,
             "period_year": 2025,
             "auditor_name": "Auditor",
-            "engagement_date": "2025-11-01",
+            "engagement_date": "2025-06-01",
             "fiscal_year_end": "2025-12-31",
         })
         audit._l10n_ec_notify_scvs()
@@ -144,7 +166,7 @@ class TestCompanyFinancial(TransactionCase):
             "company_id": self.company.id,
             "period_year": 2025,
             "auditor_name": "Auditor",
-            "engagement_date": "2025-11-01",
+            "engagement_date": "2025-06-01",
             "fiscal_year_end": "2025-12-31",
         })
         audit._l10n_ec_deliver_report()

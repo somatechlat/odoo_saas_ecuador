@@ -15,7 +15,7 @@ Implementa las obligaciones ante la SCVS (Ley de Compañías Arts. 20, 23,
 2. Informe de gestión (Art. 20.a)
 3. Nómina de administradores/beneficiarios efectivos
 4. Informe de auditoría externa (Arts. 318-324):
-   - Contratación ≤90 días antes del cierre
+   - Contratación hasta 90 días antes del cierre (a más tardar 90 días antes)
    - Notificación a SCVS ≤30 días
    - Presentación del informe
 5. Informe de comisario

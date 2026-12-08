@@ -2,7 +2,9 @@
 """
 Auditoría Externa — Ecuador (Ley de Compañías Arts. 318-324).
 
-- Contratación ≤90 días antes del cierre (Art. 321)
+- Contratación hasta 90 días antes del cierre (Art. 321): la contratación
+  debe efectuarse a más tardar 90 días antes de la fecha de cierre del
+  ejercicio (contratación oportuna = ≥90 días de anticipación).
 - Notificación a SCVS ≤30 días (Art. 321)
 - Presentación del informe (Art. 324)
 """
@@ -40,7 +42,9 @@ class L10nEcExternalAudit(models.Model):
     # --- Fechas (Arts. 321-324) ---
     engagement_date = fields.Date(
         "Fecha de Contratación",
-        help="Art. 321: contratación ≤90 días antes del cierre contable.",
+        help="Art. 321: la contratación debe efectuarse hasta 90 días antes "
+             "de la fecha de cierre del ejercicio; es decir, a más tardar 90 "
+             "días antes del cierre contable.",
     )
     fiscal_year_end = fields.Date(
         "Cierre Contable",
@@ -57,7 +61,7 @@ class L10nEcExternalAudit(models.Model):
 
     # --- Validación legal ---
     engagement_within_deadline = fields.Boolean(
-        "Contratación ≤90 días antes del cierre",
+        "Contratación hasta 90 días antes del cierre",
         compute="_compute_deadlines",
         store=True,
     )
@@ -92,12 +96,15 @@ class L10nEcExternalAudit(models.Model):
 
     @api.depends("engagement_date", "fiscal_year_end", "notification_date")
     def _compute_deadlines(self):
-        """Arts. 321: contratación ≤90 días antes del cierre, notificación ≤30 días."""
+        """Arts. 321: contratación hasta 90 días antes del cierre,
+        notificación ≤30 días."""
         for rec in self:
-            # Contratación ≤90 días antes del cierre
+            # Contratación: Art. 321 exige contratar hasta 90 días antes del
+            # cierre, es decir la fecha de contratación debe estar al menos
+            # 90 días antes de la fecha de cierre del ejercicio.
             if rec.engagement_date and rec.fiscal_year_end:
                 days_before = (rec.fiscal_year_end - rec.engagement_date).days
-                rec.engagement_within_deadline = 0 <= days_before <= 90
+                rec.engagement_within_deadline = days_before >= 90
             else:
                 rec.engagement_within_deadline = True
 
@@ -113,24 +120,24 @@ class L10nEcExternalAudit(models.Model):
     # ==================================================================
     @api.constrains("engagement_date", "fiscal_year_end")
     def _check_engagement_deadline(self):
-        """Art. 321: contratación ≤90 días antes del cierre."""
+        """Art. 321: contratación hasta 90 días antes del cierre."""
         for rec in self:
             if rec.engagement_date and rec.fiscal_year_end:
                 days_before = (rec.fiscal_year_end - rec.engagement_date).days
-                if days_before > 90:
+                if days_before < 90:
                     raise ValidationError(
-                        _("Art. 321: la contratación del auditor debe ser "
-                          "≤90 días antes del cierre contable.  "
-                          "Días de anticipación: %d.") % days_before
+                        _("Art. 321: la contratación del auditor debe "
+                          "efectuarse a más tardar 90 días antes del cierre "
+                          "contable.  Días de anticipación: %d.") % days_before
                     )
 
     @api.constrains("notification_date", "engagement_date")
     def _check_notification_deadline(self):
-        """Art. 321: notificación a SCVS ≤30 días."""
+        """Art. 321: notificación a SCVS ≤30 días de la contratación."""
         for rec in self:
             if rec.notification_date and rec.engagement_date:
                 days_after = (rec.notification_date - rec.engagement_date).days
-                if days_after > 30:
+                if not (0 <= days_after <= 30):
                     raise ValidationError(
                         _("Art. 321: la notificación a SCVS debe ser "
                           "≤30 días de la contratación.  "

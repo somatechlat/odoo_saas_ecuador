@@ -18,8 +18,11 @@ Odoo APIs used here were read from the actual module sources:
   * l10n_ec.tax.table / l10n_ec.family.basket (l10n_ec_income_tax)
 """
 import datetime
+import importlib.util
+import json
 import logging
 import os
+import re
 import sys
 import unicodedata
 
@@ -122,19 +125,28 @@ def _nc_reason_key(value):
     return _NC_REASON_WORDS.get(plain)
 
 
+def _as_tool_error(exc):
+    """Normaliza excepciones crudas (p.ej. de odoo_client) a ToolError.
+
+    Mismo criterio que _odoo_call: la distinción de conexión caída viaja en
+    extra['kind']='odoo_unreachable' para que los lotes no reintenen."""
+    if isinstance(exc, ToolError):
+        return exc
+    from odoo_client import OdooConnectionError, OdooRPCError
+    if isinstance(exc, OdooConnectionError):
+        return ToolError(str(exc), hint=exc.hint, kind="odoo_unreachable")
+    if isinstance(exc, OdooRPCError):
+        return ToolError("Odoo rechazó la operación: %s" % exc,
+                        hint="Revise permisos del usuario y configuración "
+                             "del módulo implicado.")
+    return ToolError("error inesperado llamando a Odoo: %s" % exc)
+
+
 def _odoo_call(client, *a, **kw):
     try:
         return client.execute(*a, **kw)
     except Exception as exc:  # noqa: BLE001 - normalized to structured error
-        from odoo_client import OdooConnectionError, OdooRPCError
-        if isinstance(exc, OdooConnectionError):
-            raise ToolError(str(exc), hint=exc.hint,
-                            kind="odoo_unreachable")
-        if isinstance(exc, OdooRPCError):
-            raise ToolError("Odoo rechazó la operación: %s" % exc,
-                            hint="Revise permisos del usuario y configuración "
-                                 "del módulo implicado.")
-        raise ToolError("error inesperado llamando a Odoo: %s" % exc)
+        raise _as_tool_error(exc)
 
 
 # ---------------------------------------------------------------------------
@@ -332,6 +344,186 @@ def _tax_ids_for_rate(client, rate, company_id):
 
 
 # ---------------------------------------------------------------------------
+# Escala: idempotencia (client_ref) y lotes de escritura
+# ---------------------------------------------------------------------------
+# Límite duro de los lotes (exportado).  Un lote mayor se rechaza COMPLETO:
+# nunca se procesa parcialmente en silencio.
+BATCH_MAX_ITEMS = 200
+
+# Clave de idempotencia opcional de las tools de escritura.  Validación
+# ESTRICTA: jamás se recorta en silencio — un valor con espacios o caracteres
+# fuera del patrón se rechaza con hint claro.
+CLIENT_REF_PATTERN = "^[A-Za-z0-9._:-]{1,128}$"
+_CLIENT_REF_RE = re.compile(CLIENT_REF_PATTERN)
+
+# Tipos congelados de transacción de l10n_ec.txn.outbox: un tipo desconocido
+# es error por ítem — nunca se adivina.  LA FUENTE DE VERDAD en ejecución es
+# el contrato congelado l10n_ec_outbox/outbox_contract.py (TXN_TYPES del
+# módulo, cargado por _load_outbox_contract); esta tupla sólo alimenta el
+# enum del esquema JSON (se construye al importar, sin leer archivos) y su
+# igualdad con el contrato la asegura un test de deriva.
+TXN_TYPES = ("register_trace_event", "record_trace_events",
+             "record_lab_analysis", "record_lab_analyses",
+             "register_production_lot")
+
+# Contrato outbox congelado: se carga desde el árbol hermano UNA vez por
+# proceso (memo por camino) con importlib desde archivo plano.
+_OUTBOX_CONTRACT_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "l10n_ec_outbox", "outbox_contract.py")
+_OUTBOX_CONTRACT_MEMO = {}
+
+
+def _load_outbox_contract(path=None):
+    """Carga el módulo de contrato congelado l10n_ec.outbox/outbox_contract.
+
+    Memoizado por proceso (memo por camino, _OUTBOX_CONTRACT_MEMO): el
+    contrato es código congelado y no cambia a mitad de proceso.  Un fallo de
+    carga NUNCA se memoriza ni se ignora: lanza ToolError y el llamador FALLA
+    CERRADO — jamás se omite la validación del contrato en silencio.
+    `path` existe para tests (apuntar a un camino inexistente)."""
+    path = path or _OUTBOX_CONTRACT_PATH
+    if path in _OUTBOX_CONTRACT_MEMO:
+        return _OUTBOX_CONTRACT_MEMO[path]
+    try:
+        spec = importlib.util.spec_from_file_location("_outbox_contract", path)
+        if spec is None or spec.loader is None:
+            raise ImportError("spec inválida para %s" % path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        # Sanidad del contrato congelado: funciones y listas exigidas.
+        module.TXN_TYPES
+        module.validate_idem_key
+        module.validate_payload
+    except Exception as exc:  # noqa: BLE001
+        raise ToolError("contrato outbox no disponible: %s" % exc,
+                        hint="No se pudo cargar %s; la validación del "
+                             "contrato congelado es obligatoria "
+                             "(fail-closed)." % path)
+    _OUTBOX_CONTRACT_MEMO[path] = module
+    return module
+
+_CLIENT_REF_PROP = {
+    "type": "string",
+    "pattern": CLIENT_REF_PATTERN,
+    "description": (
+        "Clave de idempotencia (opcional): si ya existe un registro que "
+        "carga este client_ref se devuelve duplicado y NO se crea otro. "
+        "Patrón estricto, sin recortes."),
+}
+
+
+def _client_ref_value(value):
+    """Valida un client_ref crudo (None = omitido).  Lanza ToolError si no
+    cumple ^[A-Za-z0-9._:-]{1,128}$ — nunca recorta en silencio."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not _CLIENT_REF_RE.fullmatch(value):
+        raise ToolError("client_ref inválido: %r" % (value,),
+                        hint="Use %s (letras, dígitos, '.', '_', ':', '-'; "
+                             "1-128 caracteres, sin espacios ni recortes)."
+                             % CLIENT_REF_PATTERN)
+    return value
+
+
+def _client_ref_of(args):
+    """client_ref validado del dict de argumentos (None si se omite)."""
+    return _client_ref_value(args.get("client_ref"))
+
+
+def _client_ref_dup(client, model, field, ref, extra_domain=None):
+    """Busca un registro existente que cargue el client_ref.
+
+    Devuelve la respuesta congelada de duplicado
+    {"status": "ok", "created": false, "id": ..., "note": "duplicado —
+    client_ref ya registrado"} o None si no hay ninguno.  Un duplicado NUNCA
+    crea un segundo registro."""
+    domain = [(field, "=", ref)]
+    if extra_domain:
+        domain += list(extra_domain)
+    rows = client.search_read(model, domain, ["id"], limit=1)
+    if rows:
+        return {"status": "ok", "created": False, "id": rows[0]["id"],
+                "note": "duplicado — client_ref ya registrado"}
+    return None
+
+
+# Memo proceso-local de _model_has_field: el esquema de modelos no cambia a
+# mitad de proceso, así una sonda cuesta UN fields_get por (cliente, modelo,
+# campo) en el proceso completo en vez de uno por llamada.  Se guarda también
+# el cliente para validar identidad (id() se reutiliza tras el GC).
+_MODEL_FIELD_MEMO = {}
+
+
+def _model_has_field(client, model, field):
+    """Sonda (defensiva) si el modelo expone el campo en esta instancia.
+
+    Memoizada por proceso (ver _MODEL_FIELD_MEMO): el esquema no cambia a mitad
+    de proceso.  Un fields_get FALLIDO no se memoriza (puede ser transitorio,
+    p.ej. Odoo caído): comportamiento idéntico a la sonda directa."""
+    key = (id(client), model, field)
+    hit = _MODEL_FIELD_MEMO.get(key)
+    if hit is not None and hit[0] is client:
+        return hit[1]
+    try:
+        meta = _odoo_call(client, model, "fields_get", [],
+                          {"attributes": ["string"]})
+    except Exception:  # noqa: BLE001
+        return False
+    found = isinstance(meta, dict) and field in meta
+    _MODEL_FIELD_MEMO[key] = (client, found)
+    return found
+
+
+def _require_args(args, keys):
+    """Validación de argumentos requeridos a la entrada de tools/call.
+
+    Forma INVALID_PARAMS del error estructurado: sin el parámetro no hay
+    interpretación posible del llamado (los lotes no generan needs_data)."""
+    missing = [k for k in keys if args.get(k) is None]
+    if missing:
+        raise ToolError("falta el parámetro requerido: %s" % ", ".join(missing),
+                        hint="Agregue el/los parámetro(s) requerido(s) según "
+                             "el esquema de la herramienta (tools/list).",
+                        code="INVALID_PARAMS")
+
+
+def _batch_items(args, key):
+    """Valida el lote completo: presencia, tipo, no vacío y BATCH_MAX_ITEMS.
+
+    Un lote demasiado grande se rechaza COMPLETO (nunca parcialmente en
+    silencio)."""
+    _require_args(args, [key])
+    items = args.get(key)
+    if not isinstance(items, list):
+        raise ToolError("%s debe ser una lista de objetos" % key,
+                        hint="Envíe %s como array JSON de objetos." % key,
+                        code="INVALID_PARAMS")
+    if not items:
+        raise ToolError("%s está vacío" % key,
+                        hint="Envíe al menos un ítem en %s." % key,
+                        code="INVALID_PARAMS")
+    if len(items) > BATCH_MAX_ITEMS:
+        raise ToolError("lote demasiado grande: %d ítems (máximo %d)"
+                        % (len(items), BATCH_MAX_ITEMS),
+                        hint="Divida el lote en bloques de hasta "
+                             "BATCH_MAX_ITEMS=%d ítems; un lote mayor se "
+                             "rechaza completo, sin procesar parcialmente."
+                             % BATCH_MAX_ITEMS,
+                        code="INVALID_PARAMS")
+    return items
+
+
+def _item_error(res):
+    """Convierte una respuesta estructurada (error/needs_data) de la validación
+    unitaria en el mensaje de error por ítem de un lote."""
+    if res.get("status") == "needs_data":
+        fields = [m.get("field", "?") for m in res.get("missing", [])]
+        return "datos faltantes: %s" % ", ".join(fields)
+    return res.get("error") or res.get("question") or "error de validación"
+
+
+# ---------------------------------------------------------------------------
 # Tool handlers
 # ---------------------------------------------------------------------------
 def tool_detect_taxpayer(client, args):
@@ -422,7 +614,14 @@ def tool_get_client_data(client, args):
 
 
 def tool_create_partner(client, args):
+    client_ref = _client_ref_of(args)
     client = _require(client)
+    # Idempotencia client_ref: un registro que ya carga la clave se devuelve
+    # como duplicado y NUNCA se crea un segundo partner.
+    if client_ref:
+        dup = _client_ref_dup(client, "res.partner", "ref", client_ref)
+        if dup:
+            return dup
     name = (args.get("name") or "").strip()
     vat = (args.get("vat") or "").strip()
     if not vat:
@@ -469,6 +668,8 @@ def tool_create_partner(client, args):
     for opt in ("email", "phone", "street"):
         if args.get(opt):
             vals[opt] = args[opt]
+    if client_ref:
+        vals["ref"] = client_ref      # res.partner.ref = clave client_ref
     missing_from_sri = []
     for field, label in (("street", "dirección"), ("email", "email"),
                          ("phone", "teléfono")):
@@ -489,6 +690,15 @@ def tool_create_partner(client, args):
 
 
 def tool_create_invoice(client, args):
+    # Idempotencia client_ref (account.move.ref, solo out_invoice): un
+    # reintento con la misma clave devuelve el duplicado y NUNCA factura dos
+    # veces.
+    client_ref = _client_ref_of(args)
+    if client_ref:
+        dup = _client_ref_dup(_require(client), "account.move", "ref",
+                              client_ref, [("move_type", "=", "out_invoice")])
+        if dup:
+            return dup
     # 1) Identify the counterpart ------------------------------------------------
     # Fast ask-path: nothing identifying was given -> ask the user first,
     # without touching Odoo at all.
@@ -632,6 +842,8 @@ def tool_create_invoice(client, args):
                                                      "cuentas/tax tags"))
         line_cmds.append((0, 0, vals_line))
     vals["invoice_line_ids"] = line_cmds
+    if client_ref:
+        vals["ref"] = client_ref      # account.move.ref = clave client_ref
 
     move_id = client.create("account.move", vals)
     move = client.search_read("account.move", [("id", "=", move_id)],
@@ -645,7 +857,7 @@ def tool_create_invoice(client, args):
         _odoo_call(client, "account.move", "button_cancel", [[move_id]])
         return _err("factura a Consumidor Final excede $%.2f y fue revertida"
                     % rules.CF_LIMIT_DEFAULT, rule="cf_limit_50")
-    return {
+    out = {
         "status": "ok",
         "invoice_id": move["id"],
         "name": move.get("name"),
@@ -663,6 +875,9 @@ def tool_create_invoice(client, args):
         "next": "post_invoice con invoice_id=%s para firmar y enviar al SRI"
                 % move["id"],
     }
+    if client_ref:
+        out["created"] = True
+    return out
 
 
 def tool_post_invoice(client, args):
@@ -734,6 +949,15 @@ def tool_post_invoice(client, args):
 
 
 def tool_create_credit_note(client, args):
+    # Idempotencia client_ref (account.move.ref, solo out_refund): un
+    # reintento con la misma clave devuelve la NC existente y NUNCA crea una
+    # segunda.
+    client_ref = _client_ref_of(args)
+    if client_ref:
+        dup = _client_ref_dup(_require(client), "account.move", "ref",
+                              client_ref, [("move_type", "=", "out_refund")])
+        if dup:
+            return dup
     client = _require(client)
     invoice_id = int(args.get("invoice_id") or 0)
     reason = (args.get("reason") or "").strip()
@@ -837,6 +1061,8 @@ def tool_create_credit_note(client, args):
     dtype = _document_type_id(client, "04")
     if dtype:
         vals["l10n_latam_document_type_id"] = dtype["id"]
+    if client_ref:
+        vals["ref"] = client_ref      # account.move.ref = clave client_ref
     refund_id = client.create("account.move", vals)
     out = {"status": "ok", "credit_note_id": refund_id,
            "original_invoice_id": invoice_id, "reason": reason,
@@ -844,6 +1070,8 @@ def tool_create_credit_note(client, args):
            "nc_legal_reason": legal["nc_legal_reason"],
            "cod_doc": "04",
            "warnings": []}
+    if client_ref:
+        out["created"] = True
     if annul is not None:
         out["annulment_deadline"] = annul.get("deadline")
     if args.get("post", True):
@@ -1417,20 +1645,22 @@ def tool_get_sales_summary(client, args):
 def tool_get_ar_aging(client, args):
     client = _require(client)
     today = _to_date(args.get("as_of")) or datetime.date.today()
+    # Odoo 18: account.move.residual fue eliminado; el saldo vivo es
+    # amount_residual (moneda de la compañía). Mantiene la forma del contrato.
     rows = client.search_read(
         "account.move",
         [("move_type", "=", "out_invoice"), ("state", "=", "posted"),
-         ("residual", ">", 0)],
-        ["name", "partner_id", "invoice_date", "date_due", "residual",
-         "amount_total"], limit=5000)
+         ("amount_residual", ">", 0)],
+        ["name", "partner_id", "invoice_date", "invoice_date_due",
+         "amount_residual", "amount_total"], limit=5000)
     buckets = {"not_due": 0.0, "1-30": 0.0, "31-60": 0.0, "61-90": 0.0,
                "90+": 0.0}
     detail = []
     for r in rows:
-        due = _to_date(r.get("date_due")) or _to_date(r.get("invoice_date")) \
+        due = _to_date(r.get("invoice_date_due")) or _to_date(r.get("invoice_date")) \
             or today
         overdue = (today - due).days
-        residual = float(r.get("residual") or 0)
+        residual = float(r.get("amount_residual") or 0)
         if overdue <= 0:
             buckets["not_due"] += residual
         elif overdue <= 30:
@@ -1444,7 +1674,7 @@ def tool_get_ar_aging(client, args):
         detail.append({"name": r.get("name"),
                        "partner": r.get("partner_id") and r["partner_id"][1],
                        "invoice_date": r.get("invoice_date"),
-                       "due_date": r.get("date_due"),
+                       "due_date": r.get("invoice_date_due"),
                        "days_overdue": max(overdue, 0),
                        "residual": residual})
     total = sum(buckets.values())
@@ -1461,7 +1691,7 @@ def tool_record_payment(client, args):
         raise ToolError("falta invoice_id")
     inv = client.search_read(
         "account.move", [("id", "=", invoice_id)],
-        ["id", "name", "state", "move_type", "partner_id", "residual",
+        ["id", "name", "state", "move_type", "partner_id", "amount_residual",
          "currency_id"], limit=1)
     if not inv:
         raise ToolError("factura %s no existe" % invoice_id)
@@ -1470,7 +1700,7 @@ def tool_record_payment(client, args):
         return _err("la factura %s está en %s; postee antes de registrar pago"
                     % (invoice_id, inv.get("state")),
                     hint="Use post_invoice primero.")
-    amount = float(args.get("amount") or inv.get("residual") or 0)
+    amount = float(args.get("amount") or inv.get("amount_residual") or 0)
     if amount <= 0:
         return _err("monto de pago inválido: %s" % amount)
     journal_id = args.get("journal_id")
@@ -1510,12 +1740,12 @@ def tool_record_payment(client, args):
     row = client.search_read("account.payment", [("id", "=", payment_id)],
                              ["name", "state", "amount", "date"], limit=1)[0]
     after = client.search_read("account.move", [("id", "=", invoice_id)],
-                               ["residual", "payment_state"], limit=1)[0]
+                               ["amount_residual", "payment_state"], limit=1)[0]
     return {"status": "ok", "payment_id": payment_id,
             "name": row.get("name"), "state": row.get("state"),
             "amount": row.get("amount"), "date": row.get("date"),
             "invoice_id": invoice_id,
-            "invoice_residual": after.get("residual"),
+            "invoice_residual": after.get("amount_residual"),
             "invoice_payment_state": after.get("payment_state")}
 
 
@@ -1607,6 +1837,7 @@ def tool_register_production_lot(client, args):
     against the l10n_ec.agro.crop catalog, cycle belongs to the company, and
     harvest_date is not in the future.
     """
+    client_ref = _client_ref_of(args)
     lot_name = (args.get("lot_name") or "").strip()
     if not lot_name:
         return _needs_data([{
@@ -1621,7 +1852,9 @@ def tool_register_production_lot(client, args):
             "question": "¿Cuál es el ID del producto (product.product) "
                         "asociado al lote?",
             "severity": "blocker"}])
-    crop_code = (args.get("crop_code") or "").strip().upper()
+    # Código de cultivo tal cual (sin upper): los códigos congelados del
+    # contrato son minúscula byte a byte (banana, plantain, cacao, coffee).
+    crop_code = (args.get("crop_code") or "").strip()
     if not crop_code:
         return _needs_data([{
             "field": "crop_code", "label": "Cultivo",
@@ -1629,6 +1862,22 @@ def tool_register_production_lot(client, args):
                         "l10n_ec.agro.crop (ORTIGA, MENTA, ...)?",
             "severity": "blocker"}])
     client = _require(client)
+
+    # client_ref se acepta y se guarda SOLO si stock.lot expone el campo (se
+    # sonda con fields_get); si no, la clave de idempotencia del lote es y
+    # sigue siendo el lot_name (documentado en README).
+    store_ref = bool(client_ref) and _model_has_field(
+        client, "stock.lot", "client_ref")
+    ref_warnings = []
+    if client_ref and not store_ref:
+        ref_warnings.append(
+            "client_ref no se almacena: stock.lot no expone el campo "
+            "'client_ref' en esta instancia; la clave de idempotencia del "
+            "lote es lot_name")
+    if store_ref:
+        dup = _client_ref_dup(client, "stock.lot", "client_ref", client_ref)
+        if dup:
+            return dup
 
     # Idempotency: never duplicate a lot by name.
     existing = client.search_read(
@@ -1638,7 +1887,7 @@ def tool_register_production_lot(client, args):
             "id", "name", "product_id", "l10n_ec_crop_type", "l10n_ec_variety",
             "l10n_ec_cycle_id", "l10n_ec_harvest_date", "l10n_ec_lab_state",
             "company_id"]])[0]
-        return {
+        out = {
             "status": "ok", "created": False,
             "lot_id": lot["id"], "lot_name": lot["name"],
             "crop": lot.get("l10n_ec_crop_type") and lot["l10n_ec_crop_type"][1],
@@ -1648,6 +1897,9 @@ def tool_register_production_lot(client, args):
             "company_id": lot.get("company_id") and lot["company_id"][0],
             "note": "lote ya existente (idempotente)",
         }
+        if ref_warnings:
+            out["warnings"] = ref_warnings
+        return out
 
     # Validate product exists.
     product = _odoo_call(client, "product.product", "read",
@@ -1662,15 +1914,38 @@ def tool_register_production_lot(client, args):
             hint="Active 'Seguimiento por lote' en el producto antes de "
                  "registrar lotes de producción.")
 
-    # Validate crop catalog entry.
-    crops = client.search_read(
-        "l10n_ec.agro.crop", [("code", "=", crop_code)], ["id", "name"], limit=1)
-    if not crops:
-        return _err("cultivo '%s' no existe en el catálogo l10n_ec.agro.crop"
-                    % crop_code,
-                    hint="Cree el cultivo en el catálogo o use un código "
-                         "válido (ORTIGA, MENTA, ...).")
-    crop_id = crops[0]["id"]
+    # Validate crop catalog entry.  Matching en Python sobre los valores de
+    # code del catálogo — NUNCA ilike/like con input del caller (un comodín
+    # como '%' o '_' no debe silenciosamente el cultivo equivocado) y nunca
+    # auto-crear filas.  Precedencia: la coincidencia EXACTA gana (el código
+    # congelado en minúscula sigue siendo autoritativo frente a filas legadas
+    # tipo 'CACAO'); si no la hay, coincidencia sin distinguir mayúsculas
+    # (compatibilidad con callers legados); más de una coincidencia -> error
+    # honesto de ambigüedad (nunca se adivina); cero -> error honesto.
+    crop_rows = client.search_read(
+        "l10n_ec.agro.crop", [], ["id", "code", "name"])
+    exact = [r for r in crop_rows
+             if isinstance(r.get("code"), str) and r["code"] == crop_code]
+    if len(exact) == 1:
+        crop_id = exact[0]["id"]
+    else:
+        ci = exact if exact else [
+            r for r in crop_rows
+            if isinstance(r.get("code"), str)
+            and r["code"].lower() == crop_code.lower()]
+        if not ci:
+            return _err("cultivo '%s' no existe en el catálogo l10n_ec.agro.crop"
+                        % crop_code,
+                        hint="Cree el cultivo en el catálogo o use un código "
+                             "válido (ORTIGA, MENTA, ...).")
+        if len(ci) > 1:
+            return _err("código de cultivo ambiguo: %s" % crop_code,
+                        hint="Códigos del catálogo que coinciden (sin "
+                             "distinguir mayúsculas): %s — aclare cuál "
+                             "código exacto quiere."
+                             % ", ".join(sorted(str(r.get("code"))
+                                                for r in ci)))
+        crop_id = ci[0]["id"]
 
     # Validate cycle (optional but must belong to company if given).
     cycle_id = args.get("cycle_id")
@@ -1708,12 +1983,14 @@ def tool_register_production_lot(client, args):
         vals["l10n_ec_harvest_date"] = harvest.isoformat()
     if args.get("qty") is not None:
         vals["product_qty"] = float(args["qty"])
+    if store_ref:
+        vals["client_ref"] = client_ref
 
     lot_id = _odoo_call(client, "stock.lot", "create", [vals])
     lot = _odoo_call(client, "stock.lot", "read", [[lot_id], [
         "id", "name", "l10n_ec_crop_type", "l10n_ec_variety",
         "l10n_ec_harvest_date", "l10n_ec_lab_state", "company_id"]])[0]
-    return {
+    out = {
         "status": "ok", "created": True,
         "lot_id": lot["id"], "lot_name": lot["name"],
         "crop": lot.get("l10n_ec_crop_type") and lot["l10n_ec_crop_type"][1],
@@ -1722,69 +1999,85 @@ def tool_register_production_lot(client, args):
         "lab_state": lot.get("l10n_ec_lab_state"),
         "company_id": lot.get("company_id") and lot["company_id"][0],
     }
+    if ref_warnings:
+        out["warnings"] = ref_warnings
+    return out
 
 
-def tool_record_lab_analysis(client, args):
-    """Record lab analysis for a lot (l10n_ec.agro.analysis).
+def _lot_row(client, lot_id, cache=None):
+    """Resolución de stock.lot por id, memoizada por invocación.
 
-    Updates lot lab_state (computed from analyses).  FR-AG-03 gate: a lot
-    with a failed analysis cannot ship — enforced by stock.move validation
-    in l10n_ec_agro.
+    El cache es un dict que el motor de lotes (_run_batch_write) enhebra a
+    través de build(client, item, cache): vive SOLO dentro de una llamada a la
+    tool — jamás a nivel de módulo, porque un lote puede renombrarse o
+    borrarse entre llamadas.  Sin cache el comportamiento es idéntico al de la
+    consulta directa."""
+    if cache is None:
+        cache = {}
+    key = int(lot_id)
+    if key not in cache:
+        cache[key] = client.search_read(
+            "stock.lot", [("id", "=", key)], ["id", "name"], limit=1)
+    return cache[key]
 
-    Frozen LAB contract (``l10n_ec_agro/lab_codes.py`` — shared with
-    SomaFood, same shared-code pattern as crop codes): ``analyte`` MUST be
-    a frozen code (case-insensitive, never guessed).  ``thc`` carries the
-    documented legal limit (1% dry weight, STRICT boundary — Disposición
-    General Tercera, art. 127 Ley Orgánica Reformatoria al COIP, RO Sup.
-    107, 24-XII-2019) which is auto-applied when ``limit`` is omitted.
+
+def _lab_analysis_vals(client, args, cache=None):
+    """Validación + vals de l10n_ec.agro.analysis (sin escribir nada).
+
+    Compartido por tool_record_lab_analysis y el lote record_lab_analyses:
+    devuelve (vals, lot_row) o (None, respuesta_estructurada) con la MISMA
+    respuesta needs_data/error de la tool unitaria.  Contrato LAB congelado
+    (l10n_ec_agro/lab_codes.py): analito por código congelado, nunca
+    adivinado; thc aplica el límite legal 1% peso seco con frontera estricta
+    (Disposición General Tercera) cuando el caller no declara límite.
     """
     lot_id = args.get("lot_id")
     if not lot_id:
-        return _needs_data([{
+        return None, _needs_data([{
             "field": "lot_id", "label": "Lote",
             "question": "¿Cuál es el ID del lote de producción (stock.lot)?",
             "severity": "blocker"}])
     analyte_raw = (args.get("analyte") or "").strip()
     if not analyte_raw:
-        return _needs_data([{
+        return None, _needs_data([{
             "field": "analyte", "label": "Analito",
             "question": "¿Qué analito se midió (código del contrato LAB: "
                         "humedad, thc, cbd, residuos, ...)?",
             "severity": "blocker"}])
     analyte = lab_codes.normalize_analyte(analyte_raw)
     if not analyte:
-        return _err(
+        return None, _err(
             "analyte desconocido: '%s'" % analyte_raw,
             hint="Use un código del contrato LAB congelado: %s"
                  % ", ".join(sorted(lab_codes.ANALYTE_CODES)),
             codes=sorted(lab_codes.ANALYTE_CODES))
     if args.get("value") is None:
-        return _needs_data([{
+        return None, _needs_data([{
             "field": "value", "label": "Valor",
             "question": "¿Cuál es el valor medido del analito?",
             "severity": "blocker"}])
     analysis_date = _to_date(args.get("analysis_date"))
     if not analysis_date:
-        return _needs_data([{
+        return None, _needs_data([{
             "field": "analysis_date", "label": "Fecha de análisis",
             "question": "¿Cuál es la fecha del análisis (YYYY-MM-DD)?",
             "severity": "blocker"}])
     if analysis_date > datetime.date.today():
-        return _err("analysis_date no puede estar en el futuro: %s"
-                    % analysis_date)
+        return None, _err("analysis_date no puede estar en el futuro: %s"
+                          % analysis_date)
 
     panel = (args.get("panel") or "").strip() or lab_codes.panel_for(analyte)
     if panel not in lab_codes.PANELS:
-        return _err(
+        return None, _err(
             "panel desconocido: '%s'" % panel,
             hint="Paneles del contrato LAB: %s"
                  % ", ".join(sorted(lab_codes.PANELS)))
     try:
         loq = float(args.get("loq") or 0.0)
     except (TypeError, ValueError):
-        return _err("loq debe ser numérico")
+        return None, _err("loq debe ser numérico")
     if loq < 0:
-        return _err("loq no puede ser negativa")
+        return None, _err("loq no puede ser negativa")
     value = float(args["value"])
     if args.get("limit") is not None:
         limit = float(args.get("limit") or 0.0)
@@ -1793,17 +2086,16 @@ def tool_record_lab_analysis(client, args):
         # frontera estricta) — solo si el llamador no declaró límite.
         limit = float(lab_codes.legal_limit_for(analyte) or 0.0)
     if lab_codes.is_strict_max(analyte) and limit and value == limit:
-        return _err(
+        return None, _err(
             "thc %s%% = límite %s%%: la ley exige INFERIOR al límite "
             "(< 1%% en peso seco — Disposición General Tercera). Este lote "
             "es sustancia fiscalizada, no cáñamo." % (value, limit))
     client = _require(client)
 
-    # Validate lot exists.
-    lots = client.search_read(
-        "stock.lot", [("id", "=", int(lot_id))], ["id", "name"], limit=1)
+    # Validate lot exists (memo por invocación: ver _lot_row).
+    lots = _lot_row(client, lot_id, cache)
     if not lots:
-        return _err("lote %s no encontrado" % lot_id)
+        return None, _err("lote %s no encontrado" % lot_id)
 
     vals = {
         "lot_id": int(lot_id),
@@ -1824,6 +2116,28 @@ def tool_record_lab_analysis(client, args):
         vals["lab_accreditation"] = args["lab_accreditation"]
     if args.get("coa_ref"):
         vals["coa_ref"] = args["coa_ref"]
+    return vals, lots[0]
+
+
+def tool_record_lab_analysis(client, args):
+    """Record lab analysis for a lot (l10n_ec.agro.analysis).
+
+    Updates lot lab_state (computed from analyses).  FR-AG-03 gate: a lot
+    with a failed analysis cannot ship — enforced by stock.move validation
+    in l10n_ec_agro.  Con client_ref (l10n_ec.agro.analysis.client_ref) un
+    reintento devuelve duplicado y NUNCA crea un segundo análisis.
+    """
+    client_ref = _client_ref_of(args)
+    if client_ref:
+        dup = _client_ref_dup(_require(client), "l10n_ec.agro.analysis",
+                              "client_ref", client_ref)
+        if dup:
+            return dup
+    vals, res = _lab_analysis_vals(client, args)
+    if vals is None:
+        return res
+    if client_ref:
+        vals["client_ref"] = client_ref
 
     analysis_id = _odoo_call(client, "l10n_ec.agro.analysis", "create", [vals])
     analysis = _odoo_call(client, "l10n_ec.agro.analysis", "read",
@@ -1835,12 +2149,12 @@ def tool_record_lab_analysis(client, args):
 
     # Re-read lot lab_state (computed field).
     lot = _odoo_call(client, "stock.lot", "read",
-                     [[int(lot_id)], ["l10n_ec_lab_state"]])[0]
-    return {
+                     [[int(vals["lot_id"])], ["l10n_ec_lab_state"]])[0]
+    out = {
         "status": "ok",
         "analysis_id": analysis["id"],
-        "lot_id": int(lot_id),
-        "lot_name": lots[0]["name"],
+        "lot_id": vals["lot_id"],
+        "lot_name": res["name"],
         "analyte": analysis["analyte"],
         "panel": analysis.get("panel"),
         "value": analysis["value"],
@@ -1854,18 +2168,23 @@ def tool_record_lab_analysis(client, args):
         "coa_ref": analysis.get("coa_ref"),
         "lab_state": lot.get("l10n_ec_lab_state"),
     }
+    if client_ref:
+        out["created"] = True
+    return out
 
 
-def tool_register_trace_event(client, args):
-    """Append-only traceability event (l10n_ec.agro.trace_event).
+def _trace_event_vals(client, args, cache=None):
+    """Validación + vals de l10n_ec.agro.trace_event (sin escribir nada).
 
-    Immutable — no write/unlink after creation (enforced by the model).
-    Valid stages: inputs, cultivation, harvest, processing, analysis,
-    storage, sale, delivery, recall.
+    Compartido por tool_register_trace_event y el lote record_trace_events:
+    devuelve (vals, lot_row) o (None, respuesta_estructurada) con la MISMA
+    respuesta needs_data/error de la tool unitaria.  Etapas válidas:
+    inputs, cultivation, harvest, processing, analysis, storage, sale,
+    delivery, recall.
     """
     lot_id = args.get("lot_id")
     if not lot_id:
-        return _needs_data([{
+        return None, _needs_data([{
             "field": "lot_id", "label": "Lote",
             "question": "¿Cuál es el ID del lote de producción (stock.lot)?",
             "severity": "blocker"}])
@@ -1873,11 +2192,11 @@ def tool_register_trace_event(client, args):
     valid_stages = {"inputs", "cultivation", "harvest", "processing",
                     "analysis", "storage", "sale", "delivery", "recall"}
     if stage not in valid_stages:
-        return _err("stage inválido: '%s'" % stage,
-                    hint="Use uno de: %s" % ", ".join(sorted(valid_stages)))
+        return None, _err("stage inválido: '%s'" % stage,
+                          hint="Use uno de: %s" % ", ".join(sorted(valid_stages)))
     event_date = args.get("event_date")
     if not event_date:
-        return _needs_data([{
+        return None, _needs_data([{
             "field": "event_date", "label": "Fecha del evento",
             "question": "¿Cuándo ocurrió el evento (YYYY-MM-DD o "
                         "YYYY-MM-DDTHH:MM:SS)?",
@@ -1893,26 +2212,25 @@ def tool_register_trace_event(client, args):
             else:
                 event_date_only = _to_date(event_date)
                 if not event_date_only:
-                    return _err("event_date inválida: %s (use YYYY-MM-DD "
-                                "o YYYY-MM-DDTHH:MM:SS)" % event_date)
+                    return None, _err("event_date inválida: %s (use YYYY-MM-DD "
+                                      "o YYYY-MM-DDTHH:MM:SS)" % event_date)
                 event_date_str = event_date_only.isoformat()
         except ValueError:
-            return _err("event_date inválida: %s" % event_date)
+            return None, _err("event_date inválida: %s" % event_date)
     else:
         event_date_only = _to_date(event_date)
         if not event_date_only:
-            return _err("event_date inválida: %s" % event_date)
+            return None, _err("event_date inválida: %s" % event_date)
         event_date_str = event_date_only.isoformat()
     if event_date_only > datetime.date.today():
-        return _err("event_date no puede estar en el futuro: %s"
-                    % event_date_only)
+        return None, _err("event_date no puede estar en el futuro: %s"
+                          % event_date_only)
     client = _require(client)
 
-    # Validate lot exists.
-    lots = client.search_read(
-        "stock.lot", [("id", "=", int(lot_id))], ["id", "name"], limit=1)
+    # Validate lot exists (memo por invocación: ver _lot_row).
+    lots = _lot_row(client, lot_id, cache)
     if not lots:
-        return _err("lote %s no encontrado" % lot_id)
+        return None, _err("lote %s no encontrado" % lot_id)
 
     vals = {
         "lot_id": int(lot_id),
@@ -1925,24 +2243,398 @@ def tool_register_trace_event(client, args):
         vals["partner_id"] = int(args["partner_id"])
     if args.get("comprobante"):
         vals["comprobante"] = args["comprobante"]
+    return vals, lots[0]
+
+
+def tool_register_trace_event(client, args):
+    """Append-only traceability event (l10n_ec.agro.trace_event).
+
+    Immutable — no write/unlink after creation (enforced by the model).
+    Valid stages: inputs, cultivation, harvest, processing, analysis,
+    storage, sale, delivery, recall.  Con client_ref
+    (l10n_ec.agro.trace_event.client_ref) un reintento devuelve duplicado y
+    NUNCA crea un segundo evento.
+    """
+    client_ref = _client_ref_of(args)
+    if client_ref:
+        dup = _client_ref_dup(_require(client), "l10n_ec.agro.trace_event",
+                              "client_ref", client_ref)
+        if dup:
+            return dup
+    vals, res = _trace_event_vals(client, args)
+    if vals is None:
+        return res
+    if client_ref:
+        vals["client_ref"] = client_ref
 
     event_id = _odoo_call(client, "l10n_ec.agro.trace_event", "create", [vals])
     event = _odoo_call(client, "l10n_ec.agro.trace_event", "read",
                        [[event_id], [
                            "id", "stage", "qty", "partner_id", "comprobante",
                            "event_date", "lot_id"]])[0]
-    return {
+    out = {
         "status": "ok",
         "event_id": event["id"],
-        "lot_id": int(lot_id),
-        "lot_name": lots[0]["name"],
+        "lot_id": vals["lot_id"],
+        "lot_name": res["name"],
         "stage": event["stage"],
         "qty": event.get("qty"),
         "partner_id": event.get("partner_id") and event["partner_id"][0],
         "comprobante": event.get("comprobante"),
         "event_date": event.get("event_date"),
-        "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
+        "timestamp": datetime.datetime.now(
+            datetime.timezone.utc).replace(tzinfo=None).isoformat() + "Z",
     }
+    if client_ref:
+        out["created"] = True
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Escala: lotes de escritura y cola de transacciones (outbox)
+# ---------------------------------------------------------------------------
+def _run_batch_write(client, args, items_key, model, build):
+    """Motor común de record_trace_events / record_lab_analyses.
+
+    build(client, item, cache) -> (vals, lot_row) | (None, respuesta_estructurada);
+    cache es un memo por invocación (p.ej. _lot_row) que evita repetir la misma
+    consulta de Odoo por cada ítem del lote.
+    Reglas:
+      * dedup por client_ref por ítem (UNA sola consulta de Odoo para todo el
+        lote + repetidos dentro del lote; el prefijo client_ref_prefix deriva
+        claves "<prefijo>-<índice>" para los ítems sin client_ref propio);
+      * los ítems nuevos se crean en UNA sola llamada a Odoo (create con
+        lista de dicts) cuando es posible;
+      * un ítem con error jamás bloquea a los demás: si el create masivo
+        falla por culpa de un ítem (p.ej. ValidationError del modelo) se
+        reintenta por ítem para aislar el fallo.
+    Coste de RPC de un lote de N ítems sobre L lotes distintos: 1 consulta de
+    dedup (0 si ningún ítem lleva clave) + L consultas de lote memoizadas +
+    1 create masivo — jamás N roundtrips de dedup.
+    """
+    items = _batch_items(args, items_key)
+    prefix = _client_ref_value(args.get("client_ref_prefix"))
+    client = _require(client)
+    results = [None] * len(items)
+    refs = {}
+    # Fase 1: claves por ítem.  Un client_ref inválido es error de ESE ítem
+    # (jamás del lote); sin clave no hay dedup que consultar.
+    for i, item in enumerate(items):
+        try:
+            if not isinstance(item, dict):
+                raise ToolError("ítem %d: se esperaba un objeto JSON" % i)
+            ref = _client_ref_value(item.get("client_ref"))
+            if ref is None and prefix:
+                ref = _client_ref_value("%s-%d" % (prefix, i))
+            if ref is not None:
+                refs[i] = ref
+        except Exception as exc:  # noqa: BLE001 - un ítem jamás truena el lote
+            results[i] = {"client_ref": None, "status": "error",
+                          "error": str(_as_tool_error(exc))}
+    # Fase 2: dedup contra Odoo en UNA sola consulta para todo el lote.
+    dup_map = {}
+    wanted = sorted(set(refs.values()))
+    if wanted:
+        try:
+            wanted_set = set(wanted)
+            for row in client.search_read(
+                    model, [("client_ref", "in", wanted)],
+                    ["id", "client_ref"]):
+                ref = row.get("client_ref")
+                if ref in wanted_set and ref not in dup_map:
+                    dup_map[ref] = row.get("id")
+        except Exception as exc:  # noqa: BLE001
+            # Sin verificación de idempotencia no se puede crear con
+            # honestidad: error en los ítems con clave (como cuando cada
+            # lookup de dedup fallaba por ítem); los demás siguen.
+            err = str(_as_tool_error(exc))
+            for i, ref in refs.items():
+                if results[i] is None:
+                    results[i] = {"client_ref": ref, "status": "error",
+                                  "error": err}
+    # Fase 3: validación + alta de los ítems nuevos.
+    first_ref = {}
+    dup_source = {}
+    pending = []
+    cache = {}          # memo por invocación (p.ej. _lot_row)
+    for i, item in enumerate(items):
+        if results[i] is not None:
+            continue    # la clave del ítem ya falló en la fase 1
+        ref = refs.get(i)
+        try:
+            if ref is not None:
+                if ref in first_ref:
+                    results[i] = {"client_ref": ref, "status": "duplicate"}
+                    dup_source[i] = first_ref[ref]
+                    continue
+                if ref in dup_map:
+                    first_ref[ref] = i
+                    results[i] = {"client_ref": ref, "status": "duplicate",
+                                  "id": dup_map[ref]}
+                    continue
+            vals, res = build(client, item, cache)
+            if vals is None:
+                results[i] = {"client_ref": ref, "status": "error",
+                              "error": _item_error(res)}
+                continue
+            if ref is not None:
+                vals["client_ref"] = ref
+                first_ref[ref] = i
+            pending.append((i, vals))
+            results[i] = {"client_ref": ref, "status": "created"}
+        except Exception as exc:  # noqa: BLE001 - un ítem jamás truena el lote
+            results[i] = {"client_ref": refs.get(i), "status": "error",
+                          "error": str(_as_tool_error(exc))}
+    if pending:
+        try:
+            ids = _odoo_call(client, model, "create",
+                             [[vals for _, vals in pending]])
+            if not isinstance(ids, (list, tuple)):
+                ids = [ids]
+            for (i, _), rid in zip(pending, ids):
+                results[i]["id"] = rid
+        except Exception as exc:  # noqa: BLE001
+            err = _as_tool_error(exc)
+            if err.extra.get("kind") == "odoo_unreachable":
+                for i, _ in pending:
+                    results[i] = {"client_ref": refs.get(i),
+                                  "status": "error", "error": str(err)}
+            else:
+                # create masivo atómico falló (p.ej. ValidationError del
+                # modelo por un ítem): reintento por ítem para aislar el
+                # fallo — el error del modelo es el error de ESE ítem.
+                for i, vals in pending:
+                    try:
+                        rid = _odoo_call(client, model, "create", [vals])
+                        results[i] = {"client_ref": refs.get(i),
+                                      "status": "created", "id": rid}
+                    except Exception as exc2:  # noqa: BLE001
+                        results[i] = {"client_ref": refs.get(i),
+                                      "status": "error",
+                                      "error": str(_as_tool_error(exc2))}
+    # Repetidos dentro del lote: heredan el id del primer ítem con la clave.
+    for i, j in dup_source.items():
+        src = results[j]
+        if src.get("status") in ("created", "duplicate"):
+            results[i]["id"] = src.get("id")
+        else:
+            # El primer ítem con esta clave falló: no existe registro que
+            # devolver — honesto, jamás "duplicate" sin registro.
+            results[i] = {"client_ref": refs.get(i), "status": "error",
+                          "error": "el primer ítem con client_ref %r del "
+                                   "lote falló; no hay registro duplicado "
+                                   "que devolver" % refs.get(i)}
+    counts = {"total": len(results),
+              "created": sum(1 for r in results if r["status"] == "created"),
+              "duplicate": sum(1 for r in results if r["status"] == "duplicate"),
+              "error": sum(1 for r in results if r["status"] == "error")}
+    return {"status": "ok" if not counts["error"] else "ok_with_errors",
+            "results": results, "summary": counts}
+
+
+def tool_record_trace_events(client, args):
+    """Lote de eventos de trazabilidad (cada ítem = los argumentos de
+    register_trace_event).
+
+    Dedup por client_ref por ítem y alta de los nuevos en UNA sola llamada a
+    Odoo cuando es posible; un ítem con error no bloquea a los demás.
+    Máximo BATCH_MAX_ITEMS=200 ítems (un lote mayor se rechaza completo)."""
+    return _run_batch_write(client, args, "events",
+                            "l10n_ec.agro.trace_event", _trace_event_vals)
+
+
+def tool_record_lab_analyses(client, args):
+    """Lote de análisis de laboratorio (cada ítem = los argumentos de
+    record_lab_analysis, contrato LAB congelado incluido).
+
+    Dedup por client_ref por ítem y alta de los nuevos en UNA sola llamada a
+    Odoo cuando es posible; los ValidationErrors del modelo son el error de
+    ese ítem y jamás bloquean a los demás.  Máximo BATCH_MAX_ITEMS=200
+    ítems."""
+    return _run_batch_write(client, args, "analyses",
+                            "l10n_ec.agro.analysis", _lab_analysis_vals)
+
+
+def tool_enqueue_txns(client, args):
+    """Encola transacciones en la cola l10n_ec.txn.outbox.
+
+    Por ítem se valida el contrato congelado (validate_idem_key +
+    validate_payload de l10n_ec_outbox/outbox_contract.py; sus mensajes de
+    ValueError se superfician TAL CUAL, nunca recortados ni autocorregidos);
+    si el contrato no se puede cargar la tool FALLA CERRADO con error de
+    llamado completa.  Dedup por (company_id, idem_key) en UNA sola consulta
+    para todo el lote + repetidos dentro del lote; los ítems nuevos se crean
+    en UNA sola llamada create (lista de dicts).  Si el create masivo falla
+    (p.ej. carrera de restricción única con un escritor concurrente) se
+    reintenta por ítem: clave ya existente -> duplicado con su id; si no,
+    error honesto de ese ítem — sin pérdida de datos.  txn_type desconocido
+    es error por ítem (nunca se adivina).  Máximo BATCH_MAX_ITEMS=200."""
+    items = _batch_items(args, "txns")
+    client = _require(client)
+    contract = _load_outbox_contract()   # fail-closed si no carga
+    company_id = _company_info(client).get("id")   # UNA vez por invocación
+    results = [None] * len(items)
+    refs = {}
+    # Fase 1: validación del contrato por ítem (un ítem jamás truena el lote).
+    for i, item in enumerate(items):
+        key = item.get("idem_key") if isinstance(item, dict) else None
+        out_key = key if isinstance(key, str) else None
+        try:
+            if not isinstance(item, dict):
+                raise ToolError("ítem %d: se esperaba un objeto JSON" % i)
+            contract.validate_idem_key(key)
+            txn_type = item.get("txn_type")
+            if txn_type not in contract.TXN_TYPES:
+                raise ToolError("txn_type desconocido: %r" % (txn_type,),
+                                hint="Tipos congelados: %s"
+                                     % ", ".join(contract.TXN_TYPES))
+            if "payload" not in item:
+                raise ToolError("falta el campo requerido: payload")
+            contract.validate_payload(txn_type, item.get("payload"))
+            refs[i] = key
+        except ValueError as exc:
+            # Contrato congelado: el mensaje del contrato va EXACTAMENTE como
+            # lo emite el modelo outbox (mismo criterio que su enqueue()).
+            results[i] = {"idem_key": out_key, "status": "error",
+                          "created": False, "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - un ítem jamás truena el lote
+            results[i] = {"idem_key": out_key, "status": "error",
+                          "created": False,
+                          "error": str(_as_tool_error(exc))}
+    # Fase 2: dedup contra Odoo en UNA sola consulta para todo el lote.
+    dup_map = {}
+    wanted = sorted(set(refs.values()))
+    if wanted:
+        domain = [("idem_key", "in", wanted)]
+        if company_id:
+            domain.append(("company_id", "=", company_id))
+        try:
+            wanted_set = set(wanted)
+            for row in client.search_read("l10n_ec.txn.outbox", domain,
+                                          ["id", "idem_key"]):
+                key = row.get("idem_key")
+                if key in wanted_set and key not in dup_map:
+                    dup_map[key] = row.get("id")
+        except Exception as exc:  # noqa: BLE001
+            # Sin verificación de idempotencia no se puede crear con
+            # honestidad: error en los ítems con clave.
+            err = str(_as_tool_error(exc))
+            for i, key in refs.items():
+                results[i] = {"idem_key": key, "status": "error",
+                              "created": False, "error": err}
+    # Fase 3: vals de los ítems nuevos (repetidos dentro del lote: el primer
+    # ítem con la clave manda).
+    first_ref = {}
+    dup_source = {}
+    pending = []
+    for i, item in enumerate(items):
+        if results[i] is not None:
+            continue    # la validación del ítem ya falló arriba
+        key = refs[i]
+        out = {"idem_key": key, "status": "error", "created": False}
+        results[i] = out
+        if key in first_ref:
+            out.update(status="duplicate")
+            dup_source[i] = first_ref[key]
+            continue
+        first_ref[key] = i
+        if key in dup_map:
+            out.update(status="duplicate", id=dup_map[key])
+            continue
+        vals = {
+            "idem_key": key,
+            "txn_type": item.get("txn_type"),
+            "payload": json.dumps(item.get("payload"),
+                                  ensure_ascii=False, default=str),
+            "state": "pending",
+            "attempts": 0,
+        }
+        if company_id:
+            vals["company_id"] = company_id
+        pending.append((i, key, vals))
+    if pending:
+        try:
+            ids = _odoo_call(client, "l10n_ec.txn.outbox", "create",
+                             [[vals for _, _, vals in pending]])
+            if not isinstance(ids, (list, tuple)):
+                ids = [ids]
+            for (i, key, _), rid in zip(pending, ids):
+                results[i].update(status="created", id=rid, created=True)
+        except Exception as exc:  # noqa: BLE001
+            # create masivo falló (p.ej. carrera de restricción única con un
+            # escritor concurrente): reintento por ítem — si la clave ya
+            # existe es duplicado con su id (sin pérdida de datos); si no,
+            # error honesto de ese ítem con el mensaje del fallo.
+            err = str(_as_tool_error(exc))
+            for i, key, _ in pending:
+                rows = []
+                try:
+                    domain = [("idem_key", "=", key)]
+                    if company_id:
+                        domain.append(("company_id", "=", company_id))
+                    rows = client.search_read("l10n_ec.txn.outbox", domain,
+                                              ["id"], limit=1)
+                except Exception:  # noqa: BLE001
+                    pass
+                if rows:
+                    results[i].update(status="duplicate", id=rows[0]["id"],
+                                      created=False)
+                else:
+                    results[i].update(status="error", error=err)
+    # Repetidos dentro del lote: heredan el id del primer ítem con la clave.
+    for i, j in dup_source.items():
+        src = results[j]
+        if src.get("status") in ("created", "duplicate"):
+            results[i]["id"] = src.get("id")
+        else:
+            # El primer ítem con esta clave falló: no hay registro que
+            # devolver — honesto, jamás "duplicate" sin registro.
+            results[i] = {"idem_key": refs.get(i), "status": "error",
+                          "created": False,
+                          "error": "el primer ítem con idem_key %r del lote "
+                                   "falló; no hay registro duplicado que "
+                                   "devolver" % refs.get(i)}
+    counts = {"total": len(results),
+              "created": sum(1 for r in results if r["status"] == "created"),
+              "duplicate": sum(1 for r in results if r["status"] == "duplicate"),
+              "error": sum(1 for r in results if r["status"] == "error")}
+    return {"status": "ok" if not counts["error"] else "ok_with_errors",
+            "results": results, "summary": counts}
+
+
+def tool_get_txn_status(client, args):
+    """Estado de una transacción de la cola l10n_ec.txn.outbox.
+
+    Devuelve exactamente {state, attempts, result_ref?, error?, received_at,
+    processed_at?} (received_at = create_date; processed_at = write_date
+    cuando la txn terminó).  Si el idem_key no existe responde con el error
+    honesto 'idem_key no registrado' — nunca inventa estado."""
+    _require_args(args, ["idem_key"])
+    idem_key = args.get("idem_key")
+    if not isinstance(idem_key, str) or not idem_key:
+        raise ToolError("idem_key inválido: debe ser una cadena no vacía")
+    client = _require(client)
+    fields = ["id", "state", "attempts", "result_ref", "error",
+              "create_date", "write_date"]
+    fields += [f for f in ("received_at", "processed_at")
+               if _model_has_field(client, "l10n_ec.txn.outbox", f)]
+    rows = client.search_read("l10n_ec.txn.outbox", [("idem_key", "=", idem_key)],
+                              fields, limit=1)
+    if not rows:
+        return {"status": "error", "hint": "idem_key no registrado"}
+    row = rows[0]
+    out = {"state": row.get("state"),
+           "attempts": row.get("attempts") or 0,
+           "received_at": row.get("received_at") or row.get("create_date")}
+    if row.get("result_ref"):
+        out["result_ref"] = row.get("result_ref")
+    if row.get("error"):
+        out["error"] = row.get("error")
+    processed = row.get("processed_at") or (
+        row.get("write_date") if row.get("state") in ("done", "dead") else None)
+    if processed:
+        out["processed_at"] = processed
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -2013,7 +2705,9 @@ TOOLS = [
         "description": (
             "Crea un cliente pre-llenando los datos del SRI (consultar_ruc). "
             "Si el SRI no tiene algún dato obligatorio lo devuelve en "
-            "missing_from_sri con la pregunta para el usuario."),
+            "missing_from_sri con la pregunta para el usuario.  Con "
+            "client_ref (res.partner.ref) un reintento devuelve duplicado y "
+            "NUNCA crea un segundo cliente."),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -2022,6 +2716,7 @@ TOOLS = [
                 "email": {"type": "string"},
                 "phone": {"type": "string"},
                 "street": {"type": "string"},
+                "client_ref": dict(_CLIENT_REF_PROP),
                 "via": {"type": "string",
                         "description": "odoo (ERP, default) | sri (directo "
                                        "vía sri_client)"},
@@ -2037,7 +2732,9 @@ TOOLS = [
             "ecuatorianas: detecta el tipo de contribuyente, valida el RUC, "
             "respeta Consumidor Final ≤ $50 y, si faltan datos legalmente "
             "obligatorios, responde status=needs_data con la pregunta a "
-            "hacerse al usuario en vez de fallar."),
+            "hacerse al usuario en vez de fallar.  Con client_ref "
+            "(account.move.ref) un reintento devuelve la factura duplicada "
+            "y NUNCA factura dos veces."),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -2066,6 +2763,7 @@ TOOLS = [
                 "document_type": {"type": "string", "description": "01 factura | 03 liquidación compra"},
                 "journal_id": {"type": "integer"},
                 "ref": {"type": "string"},
+                "client_ref": dict(_CLIENT_REF_PROP),
             },
         },
         "handler": tool_create_invoice,
@@ -2095,7 +2793,8 @@ TOOLS = [
             "NC desde 01-ene-2026, Res. NAC-DGERCGC25-00000017; comerciales "
             "negociables negociadas sin NC; sustento de devolución de "
             "impuestos sin NC). El plazo día 7 del mes siguiente aplica "
-            "SOLO a nc_reason='annulment'."),
+            "SOLO a nc_reason='annulment'.  Con client_ref (account.move.ref) "
+            "un reintento devuelve la NC duplicada y NUNCA crea una segunda."),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -2111,6 +2810,7 @@ TOOLS = [
                 "reason": {"type": "string"},
                 "credit_note_date": {"type": "string"},
                 "post": {"type": "boolean"},
+                "client_ref": dict(_CLIENT_REF_PROP),
                 "is_negotiated": {
                     "type": "boolean",
                     "description": "La factura comercial negociable ya fue "
@@ -2353,7 +3053,10 @@ TOOLS = [
             "Valida cultivo contra el catálogo l10n_ec.agro.crop, ciclo "
             "perteneciente a la empresa, fecha de cosecha no futura, y que "
             "el producto tenga seguimiento por lote. Idempotente por "
-            "lot_name (nunca duplica)."),
+            "lot_name (nunca duplica).  client_ref se acepta y se guarda SOLO "
+            "si stock.lot expone el campo 'client_ref'; en caso contrario la "
+            "clave de idempotencia del lote sigue siendo lot_name (ver "
+            "README)."),
         "inputSchema": {
             "type": "object",
             "required": ["product_id", "lot_name", "crop_code"],
@@ -2372,6 +3075,7 @@ TOOLS = [
                 "harvest_date": {"type": "string", "format": "date"},
                 "qty": {"type": "number"},
                 "company_id": {"type": "integer"},
+                "client_ref": dict(_CLIENT_REF_PROP),
             },
         },
         "handler": tool_register_production_lot,
@@ -2385,7 +3089,9 @@ TOOLS = [
             "reprobado no puede salir del stock interno. Contrato LAB "
             "congelado (l10n_ec_agro/lab_codes.py): analito por código; thc "
             "aplica el límite legal 1% en peso seco con frontera estricta "
-            "(Disposición General Tercera)."),
+            "(Disposición General Tercera).  Con client_ref "
+            "(l10n_ec.agro.analysis.client_ref) un reintento devuelve "
+            "duplicado y NUNCA crea un segundo análisis."),
         "inputSchema": {
             "type": "object",
             "required": ["lot_id", "analyte", "value", "analysis_date"],
@@ -2420,6 +3126,7 @@ TOOLS = [
                             "description": "Referencia del Certificate of "
                                            "Analysis."},
                 "analysis_date": {"type": "string", "format": "date"},
+                "client_ref": dict(_CLIENT_REF_PROP),
             },
         },
         "handler": tool_record_lab_analysis,
@@ -2430,7 +3137,9 @@ TOOLS = [
             "Evento de trazabilidad append-only (l10n_ec.agro.trace_event). "
             "Inmutable — sin write/unlink después de crear. Etapas: inputs, "
             "cultivation, harvest, processing, analysis, storage, sale, "
-            "delivery, recall."),
+            "delivery, recall.  Con client_ref "
+            "(l10n_ec.agro.trace_event.client_ref) un reintento devuelve "
+            "duplicado y NUNCA crea un segundo evento."),
         "inputSchema": {
             "type": "object",
             "required": ["lot_id", "stage", "event_date"],
@@ -2449,9 +3158,172 @@ TOOLS = [
                 "event_date": {"type": "string",
                                "description": "YYYY-MM-DD o "
                                               "YYYY-MM-DDTHH:MM:SS"},
+                "client_ref": dict(_CLIENT_REF_PROP),
             },
         },
         "handler": tool_register_trace_event,
+    },
+    {
+        "name": "record_trace_events",
+        "description": (
+            "Lote de eventos de trazabilidad (cada ítem = los argumentos de "
+            "register_trace_event). Dedup por client_ref por ítem y alta de "
+            "los nuevos en UNA sola llamada a Odoo cuando es posible; un "
+            "ítem con error no bloquea a los demás. Devuelve por ítem "
+            "client_ref, status (created|duplicate|error), id y error, más "
+            "summary de conteos. Máximo BATCH_MAX_ITEMS=200 ítems (un lote "
+            "mayor se rechaza completo, sin procesar parcialmente)."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["events"],
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": BATCH_MAX_ITEMS,
+                    "items": {
+                        "type": "object",
+                        "required": ["lot_id", "stage", "event_date"],
+                        "properties": {
+                            "lot_id": {"type": "integer"},
+                            "stage": {"type": "string",
+                                      "enum": ["inputs", "cultivation",
+                                               "harvest", "processing",
+                                               "analysis", "storage", "sale",
+                                               "delivery", "recall"]},
+                            "qty": {"type": "number"},
+                            "partner_id": {"type": "integer"},
+                            "comprobante": {"type": "string"},
+                            "event_date": {"type": "string",
+                                           "description": "YYYY-MM-DD o "
+                                                          "YYYY-MM-DDTHH:MM:SS"},
+                            "client_ref": dict(_CLIENT_REF_PROP),
+                        },
+                    },
+                },
+                "client_ref_prefix": {
+                    "type": "string",
+                    "pattern": CLIENT_REF_PATTERN,
+                    "description": "Prefijo para derivar client_ref "
+                                   "\"<prefijo>-<índice>\" en los ítems sin "
+                                   "client_ref propio (índice base 0).",
+                },
+            },
+        },
+        "handler": tool_record_trace_events,
+    },
+    {
+        "name": "record_lab_analyses",
+        "description": (
+            "Lote de análisis de laboratorio (cada ítem = los argumentos de "
+            "record_lab_analysis, contrato LAB congelado incluido). Dedup por "
+            "client_ref por ítem y alta de los nuevos en UNA sola llamada a "
+            "Odoo cuando es posible; los errores de validación o del modelo "
+            "son el error de ESE ítem y jamás bloquean a los demás. Devuelve "
+            "por ítem client_ref, status (created|duplicate|error), id y "
+            "error, más summary de conteos. Máximo BATCH_MAX_ITEMS=200 "
+            "ítems."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["analyses"],
+            "properties": {
+                "analyses": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": BATCH_MAX_ITEMS,
+                    "items": {
+                        "type": "object",
+                        "required": ["lot_id", "analyte", "value",
+                                     "analysis_date"],
+                        "properties": {
+                            "lot_id": {"type": "integer"},
+                            "analyte": {"type": "string",
+                                        "enum": sorted(lab_codes.ANALYTE_CODES)},
+                            "value": {"type": "number"},
+                            "unit": {"type": "string"},
+                            "limit": {"type": "number"},
+                            "loq": {"type": "number"},
+                            "panel": {"type": "string",
+                                      "enum": sorted(lab_codes.PANELS)},
+                            "lab_name": {"type": "string"},
+                            "lab_accreditation": {"type": "string"},
+                            "coa_ref": {"type": "string"},
+                            "analysis_date": {"type": "string",
+                                              "format": "date"},
+                            "client_ref": dict(_CLIENT_REF_PROP),
+                        },
+                    },
+                },
+                "client_ref_prefix": {
+                    "type": "string",
+                    "pattern": CLIENT_REF_PATTERN,
+                    "description": "Prefijo para derivar client_ref "
+                                   "\"<prefijo>-<índice>\" en los ítems sin "
+                                   "client_ref propio (índice base 0).",
+                },
+            },
+        },
+        "handler": tool_record_lab_analyses,
+    },
+    {
+        "name": "enqueue_txns",
+        "description": (
+            "Encola transacciones en la cola l10n_ec.txn.outbox (idem_key + "
+            "txn_type + payload JSON). Lookup por (company_id, idem_key) "
+            "primero: un duplicado devuelve la fila existente; si no existe "
+            "se crea con state=pending y attempts=0. txn_type debe ser uno "
+            "de los tipos congelados; un tipo desconocido es error por ítem "
+            "(nunca se adivina). Devuelve por ítem idem_key, status "
+            "(created|duplicate), id, created (bool) y error, más summary de "
+            "conteos. Máximo BATCH_MAX_ITEMS=200 ítems."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["txns"],
+            "properties": {
+                "txns": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": BATCH_MAX_ITEMS,
+                    "items": {
+                        "type": "object",
+                        "required": ["txn_type", "idem_key", "payload"],
+                        "properties": {
+                            "txn_type": {"type": "string",
+                                         "enum": list(TXN_TYPES)},
+                            "idem_key": {"type": "string",
+                                         "description": "Clave de "
+                                                        "idempotencia de la "
+                                                        "transacción."},
+                            "payload": {
+                                "type": "object",
+                                "description": "Payload de la transacción "
+                                               "(se serializa como JSON).",
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        "handler": tool_enqueue_txns,
+    },
+    {
+        "name": "get_txn_status",
+        "description": (
+            "Estado de una transacción de la cola l10n_ec.txn.outbox por "
+            "idem_key. Devuelve exactamente {state, attempts, result_ref?, "
+            "error?, received_at, processed_at?}. Si el idem_key no existe "
+            "responde con el error honesto 'idem_key no registrado' — nunca "
+            "inventa estado."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["idem_key"],
+            "properties": {
+                "idem_key": {"type": "string",
+                             "description": "Clave de idempotencia de la "
+                                            "transacción."},
+            },
+        },
+        "handler": tool_get_txn_status,
     },
 ]
 

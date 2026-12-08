@@ -14,6 +14,13 @@ Cubre:
      49 dígitos, límite CF $50, anulación día 7, feriados + 5 días hábiles,
      tablas de retención, liquidación y campos faltantes.
   4. Normalización de errores de tools sin Odoo.
+  5. Capa de escala: idempotencia client_ref (happy path, duplicado congelado,
+     patrón estricto, legacy sin clave), lotes (record_trace_events /
+     record_lab_analyses / enqueue_txns, límite BATCH_MAX_ITEMS, aislamiento
+     de errores por ítem) y cola de transacciones (get_txn_status honesto).
+  6. Lookup de crop_code de register_production_lot: match en Python sobre el
+     catálogo (exacto gana, fallback sin mayúsculas, ambiguo/error honesto,
+     sin ilike con comodines del caller).
 """
 import datetime
 import json
@@ -656,7 +663,9 @@ class TestJsonRpcDispatch(unittest.TestCase):
                          "send_ride", "get_stock_level", "get_client_data",
                          "create_partner",
                          "register_production_lot", "record_lab_analysis",
-                         "register_trace_event"):
+                         "register_trace_event",
+                         "record_trace_events", "record_lab_analyses",
+                         "enqueue_txns", "get_txn_status"):
             self.assertIn(expected, names)
 
     def test_unknown_method(self):
@@ -731,13 +740,39 @@ class TestStdioHandshake(unittest.TestCase):
 # ---------------------------------------------------------------------------
 class FakeOdooRpc:
     """Implementa la interfaz de odoo_client.OdooClient usada por tools.py
-    (search_read / create / execute) sobre registros en memoria."""
+    (search_read / create / execute) sobre registros en memoria.
 
-    def __init__(self, records=None):
+    Extendido para la capa de escala (idempotencia + lotes + outbox):
+      * create acepta un dict (una fila) o una lista de dicts (lote -> lista
+        de ids, UNA sola llamada como en Odoo real);
+      * execute soporta además "create" y "fields_get" (sonda de campos por
+        model_fields);
+      * reject(model, vals) puede rechazar filas con OdooRPCError (como la
+        validación de un modelo); el create masivo es ATÓMICO (o se crean
+        todas las filas o ninguna) y el create por ítem solo rechaza el ítem;
+      * los valores enteros de campos *_id / *_type se guardan como pares
+        many2one [id, "id"] (forma en que Odoo los devuelve al leer);
+      * create_date / write_date se auto-sellan como en Odoo real;
+      * self.calls registra cada RPC ("search_read"|"create"|"read"|
+        "fields_get"|"execute", model) para los tests de roundtrips.
+    """
+
+    def __init__(self, records=None, model_fields=None, reject=None):
         self.records = {m: [dict(r) for r in rows]
                         for m, rows in (records or {}).items()}
+        self.model_fields = {m: set(f) for m, f in (model_fields or {}).items()}
+        self.reject = reject
+        self.uid = 2
         self.created = []
         self.executed = []
+        # Contador/registro de RPCs: cada entrada a la interfaz agrega una
+        # tupla ("search_read"|"create"|"execute", model[, method]).
+        self.calls = []
+
+    def count_calls(self, kind, model=None):
+        """Número de RPCs registradas de un tipo (y modelo) dado."""
+        return sum(1 for c in self.calls
+                   if c[0] == kind and (model is None or c[1] == model))
 
     @staticmethod
     def _match(row, domain):
@@ -745,12 +780,38 @@ class FakeOdooRpc:
             if not isinstance(term, (list, tuple)) or len(term) != 3:
                 continue        # operadores lógicos & | ! -> se ignoran
             field, op, value = term
-            if op == "=" and row.get(field) != value:
+            row_val = row.get(field)
+            if (isinstance(row_val, (list, tuple)) and len(row_val) == 2
+                    and isinstance(row_val[0], int)
+                    and not isinstance(row_val[0], bool)):
+                row_val = row_val[0]   # many2one guardado como par [id, name]
+            if op == "=" and row_val != value:
+                return False
+            if op == "in" and row_val not in value:
+                return False
+            if op == "not in" and row_val in value:
                 return False
         return True
 
+    @staticmethod
+    def _store(vals):
+        """Copia de vals como la guardaría Odoo: pares m2o + timestamps."""
+        now = datetime.datetime.now(datetime.timezone.utc).strftime(
+            "%Y-%m-%d %H:%M:%S")
+        out = {}
+        for k, v in vals.items():
+            if (isinstance(v, int) and not isinstance(v, bool)
+                    and (k.endswith("_id") or k.endswith("_type"))):
+                out[k] = [v, str(v)]     # many2one: [id, "nombre"]
+            else:
+                out[k] = v
+        out.setdefault("create_date", now)
+        out.setdefault("write_date", now)
+        return out
+
     def search_read(self, model, domain=None, fields=None, limit=None,
                     order=None):
+        self.calls.append(("search_read", model))
         rows = [r for r in self.records.get(model, [])
                 if self._match(r, domain)]
         if fields:
@@ -760,13 +821,33 @@ class FakeOdooRpc:
         return out[:limit] if limit else out
 
     def create(self, model, vals):
+        self.calls.append(("create", model))
+        return self._create(model, vals)
+
+    def _create(self, model, vals):
+        # Sin registro de RPC aquí: create() y execute("create") ya contaron.
+        if isinstance(vals, list):
+            # create masivo: ATÓMICO como Odoo — si alguna fila se rechaza,
+            # NINGUNA se crea.
+            for v in vals:
+                if self.reject and self.reject(model, v):
+                    raise odoo_client.OdooRPCError(
+                        "ValidationError al crear %s (lote atómico)" % model)
+            return [self._create(model, v) for v in vals]
+        if self.reject and self.reject(model, vals):
+            raise odoo_client.OdooRPCError(
+                "ValidationError al crear %s: fila rechazada" % model)
         self.created.append((model, vals))
         rid = 500 + len(self.created)
-        self.records.setdefault(model, []).append(dict(vals, id=rid))
+        self.records.setdefault(model, []).append(
+            dict(self._store(vals), id=rid))
         return rid
 
     def execute(self, model, method, args=None, kwargs=None):
         self.executed.append((model, method, args))
+        self.calls.append(
+            (method if method in ("read", "create", "fields_get") else "execute",
+             model))
         if method == "read":
             ids = (args or [[], []])[0]
             fields = (args or [None, None])[1]
@@ -774,6 +855,11 @@ class FakeOdooRpc:
                     if r.get("id") in ids]
             return [{f: r.get(f) for f in (fields or r.keys())}
                     for r in rows]
+        if method == "create":
+            return self._create(model, (args or [None])[0])
+        if method == "fields_get":
+            return {f: {"string": f}
+                    for f in self.model_fields.get(model, set())}
         return True
 
 
@@ -1251,6 +1337,847 @@ class TestStdnumEquivalence(unittest.TestCase):
             result = rules.validate_vat(number)
             self.assertEqual(bool(result["checksum_ok"]),
                              self._stdnum(number), number)
+
+
+# ---------------------------------------------------------------------------
+# Capa de escala: idempotencia (client_ref), lotes de escritura y outbox
+# ---------------------------------------------------------------------------
+class TestClientRefIdempotency(unittest.TestCase):
+    """client_ref: happy path created:true, reintento -> respuesta congelada
+    de duplicado (jamás un segundo registro), patrón estricto sin recortes,
+    y legacy sin client_ref idéntico a siempre."""
+
+    def _lot_fake(self):
+        return FakeOdooRpc({"stock.lot": [{"id": 1, "name": "LOTE-001"}]})
+
+    def _event_args(self, ref=None):
+        args = {"lot_id": 1, "stage": "harvest", "event_date": "2026-06-15"}
+        if ref is not None:
+            args["client_ref"] = ref
+        return args
+
+    def test_trace_event_created_then_frozen_duplicate(self):
+        fake = self._lot_fake()
+        first = tools.call_tool(fake, "register_trace_event",
+                                self._event_args("EVT-0001"))
+        self.assertEqual(first["status"], "ok")
+        self.assertIs(first["created"], True)
+        self.assertIn("event_id", first)
+        rows = fake.records["l10n_ec.agro.trace_event"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["client_ref"], "EVT-0001")
+        second = tools.call_tool(fake, "register_trace_event",
+                                 self._event_args("EVT-0001"))
+        self.assertEqual(second, {
+            "status": "ok", "created": False, "id": rows[0]["id"],
+            "note": "duplicado — client_ref ya registrado"})
+        self.assertEqual(len(fake.records["l10n_ec.agro.trace_event"]), 1)
+
+    def test_create_partner_maps_ref_and_duplicates(self):
+        fake = FakeOdooRpc()
+        args = {"name": "Agro Test", "vat": RUC_JURIDICA,
+                "client_ref": "CLI-0001"}
+        first = tools.call_tool(fake, "create_partner", dict(args))
+        self.assertEqual(first["status"], "ok")
+        self.assertIs(first["created"], True)
+        self.assertEqual(fake.records["res.partner"][0]["ref"], "CLI-0001")
+        second = tools.call_tool(fake, "create_partner", dict(args))
+        self.assertEqual(second, {
+            "status": "ok", "created": False,
+            "id": fake.records["res.partner"][0]["id"],
+            "note": "duplicado — client_ref ya registrado"})
+        self.assertEqual(len(fake.records["res.partner"]), 1)
+
+    def test_client_ref_pattern_rejected_strictly(self):
+        fake = self._lot_fake()
+        for bad in ("con espacio", "raro%comodin", "ñandú", "tab\t",
+                    "x" * 129, ""):
+            res = tools.call_tool(fake, "register_trace_event",
+                                  self._event_args(bad))
+            self.assertEqual(res["status"], "error", repr(bad))
+            self.assertIn("client_ref", res.get("error", ""))
+            self.assertIn("^[A-Za-z0-9._:-]{1,128}$", res.get("hint", ""))
+        self.assertEqual(fake.created, [])    # nada se creó jamás
+
+    def test_client_ref_boundary_length_accepted(self):
+        fake = self._lot_fake()
+        res = tools.call_tool(fake, "register_trace_event",
+                              self._event_args("x" * 128))
+        self.assertEqual(res["status"], "ok")
+        self.assertIs(res["created"], True)
+
+    def test_omitted_client_ref_is_legacy_unchanged(self):
+        fake = self._lot_fake()
+        res = tools.call_tool(fake, "register_trace_event", self._event_args())
+        self.assertEqual(res["status"], "ok")
+        self.assertNotIn("created", res)      # sin clave: sin marca created
+        rows = fake.records["l10n_ec.agro.trace_event"]
+        self.assertEqual(len(rows), 1)
+        self.assertIsNone(rows[0].get("client_ref"))
+
+
+class TestBatchWriteTools(unittest.TestCase):
+    """record_trace_events / record_lab_analyses: dedup por ítem, alta
+    unitaria de los nuevos en UNA llamada a Odoo, y un ítem con error jamás
+    bloquea a los demás."""
+
+    def _lot_fake(self, **kw):
+        return FakeOdooRpc({"stock.lot": [{"id": 1, "name": "LOTE-001"}]},
+                           **kw)
+
+    def test_batch_one_duplicate_one_bad(self):
+        fake = FakeOdooRpc({
+            "stock.lot": [{"id": 1, "name": "LOTE-001"}],
+            "l10n_ec.agro.trace_event": [
+                {"id": 42, "client_ref": "EVT-0002", "stage": "harvest",
+                 "lot_id": 1, "event_date": "2026-06-01"}],
+        })
+        res = tools.call_tool(fake, "record_trace_events", {"events": [
+            {"lot_id": 1, "stage": "harvest", "event_date": "2026-06-15",
+             "client_ref": "EVT-0001"},
+            {"lot_id": 1, "stage": "storage", "event_date": "2026-06-16",
+             "client_ref": "EVT-0002"},          # ya existe -> duplicate
+            {"lot_id": 1, "stage": "bogus", "event_date": "2026-06-17",
+             "client_ref": "EVT-0003"},          # stage inválido -> error
+        ]})
+        self.assertEqual(res["status"], "ok_with_errors")
+        self.assertEqual(
+            [(r["client_ref"], r["status"]) for r in res["results"]],
+            [("EVT-0001", "created"), ("EVT-0002", "duplicate"),
+             ("EVT-0003", "error")])
+        self.assertEqual(res["summary"],
+                         {"total": 3, "created": 1, "duplicate": 1,
+                          "error": 1})
+        self.assertEqual(res["results"][1]["id"], 42)
+        self.assertIn("stage inválido", res["results"][2]["error"])
+        self.assertEqual(len(fake.records["l10n_ec.agro.trace_event"]), 2)
+        # UNA sola llamada create para los ítems nuevos.
+        creates = [e for e in fake.executed
+                   if e[0] == "l10n_ec.agro.trace_event" and e[1] == "create"]
+        self.assertEqual(len(creates), 1)
+
+    def test_batch_over_limit_rejected_whole(self):
+        fake = self._lot_fake()
+        events = [{"lot_id": 1, "stage": "harvest", "event_date": "2026-06-15",
+                   "client_ref": "E-%03d" % i}
+                  for i in range(tools.BATCH_MAX_ITEMS + 1)]
+        res = tools.call_tool(fake, "record_trace_events", {"events": events})
+        self.assertEqual(res["status"], "error")
+        self.assertEqual(res.get("code"), "INVALID_PARAMS")
+        self.assertIn("demasiado grande", res["error"])
+        self.assertIn("BATCH_MAX_ITEMS=200", res["hint"])
+        self.assertEqual(fake.created, [])
+        self.assertEqual(fake.executed, [])    # ni siquiera consultas
+
+    def test_batch_at_limit_accepted(self):
+        fake = self._lot_fake()
+        events = [{"lot_id": 1, "stage": "harvest", "event_date": "2026-06-15",
+                   "client_ref": "E-%03d" % i}
+                  for i in range(tools.BATCH_MAX_ITEMS)]
+        res = tools.call_tool(fake, "record_trace_events", {"events": events})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["summary"]["created"], tools.BATCH_MAX_ITEMS)
+
+    def test_in_batch_duplicate_ref_shares_first_id(self):
+        fake = self._lot_fake()
+        res = tools.call_tool(fake, "record_trace_events", {"events": [
+            {"lot_id": 1, "stage": "harvest", "event_date": "2026-06-15",
+             "client_ref": "EVT-SAME"},
+            {"lot_id": 1, "stage": "storage", "event_date": "2026-06-16",
+             "client_ref": "EVT-SAME"},          # repetido dentro del lote
+        ]})
+        self.assertEqual(
+            [(r["client_ref"], r["status"]) for r in res["results"]],
+            [("EVT-SAME", "created"), ("EVT-SAME", "duplicate")])
+        self.assertEqual(res["results"][1]["id"], res["results"][0]["id"])
+        self.assertEqual(len(fake.records["l10n_ec.agro.trace_event"]), 1)
+
+    def test_client_ref_prefix_derives_keys(self):
+        fake = self._lot_fake()
+        res = tools.call_tool(fake, "record_trace_events", {
+            "client_ref_prefix": "LOTE",
+            "events": [
+                {"lot_id": 1, "stage": "harvest", "event_date": "2026-06-15"},
+                {"lot_id": 1, "stage": "storage", "event_date": "2026-06-16",
+                 "client_ref": "MIO-9"},
+            ]})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual([r["client_ref"] for r in res["results"]],
+                         ["LOTE-0", "MIO-9"])
+        rows = fake.records["l10n_ec.agro.trace_event"]
+        self.assertEqual({r["client_ref"] for r in rows}, {"LOTE-0", "MIO-9"})
+
+    def test_item_error_never_blocks_others_model_validation(self):
+        # El modelo rechaza el ítem "recall" (ValidationError de Odoo): el
+        # create masivo es atómico y falla; el reintento por ítem deja el
+        # error SOLO en el ítem culpable.
+        fake = self._lot_fake(
+            reject=lambda model, vals: vals.get("stage") == "recall")
+        res = tools.call_tool(fake, "record_trace_events", {"events": [
+            {"lot_id": 1, "stage": "harvest", "event_date": "2026-06-15",
+             "client_ref": "EVT-A"},
+            {"lot_id": 1, "stage": "recall", "event_date": "2026-06-16",
+             "client_ref": "EVT-B"},           # el modelo lo rechaza
+            {"lot_id": 1, "stage": "sale", "event_date": "2026-06-17",
+             "client_ref": "EVT-C"},
+        ]})
+        self.assertEqual(res["status"], "ok_with_errors")
+        self.assertEqual(
+            [(r["client_ref"], r["status"]) for r in res["results"]],
+            [("EVT-A", "created"), ("EVT-B", "error"), ("EVT-C", "created")])
+        self.assertIn("Odoo rechazó la operación", res["results"][1]["error"])
+        self.assertEqual(res["summary"],
+                         {"total": 3, "created": 2, "duplicate": 0,
+                          "error": 1})
+        self.assertEqual(len(fake.records["l10n_ec.agro.trace_event"]), 2)
+
+    def test_lab_analyses_batch_statuses(self):
+        fake = FakeOdooRpc({
+            "stock.lot": [{"id": 1, "name": "LOTE-001"}],
+            "l10n_ec.agro.analysis": [
+                {"id": 77, "client_ref": "LAB-2", "analyte": "humedad"}],
+        })
+        res = tools.call_tool(fake, "record_lab_analyses", {"analyses": [
+            {"lot_id": 1, "analyte": "humedad", "value": 11.5,
+             "analysis_date": "2026-06-15", "client_ref": "LAB-1"},
+            {"lot_id": 1, "analyte": "humedad", "value": 12.0,
+             "analysis_date": "2026-06-15", "client_ref": "LAB-2"},
+            {"lot_id": 1, "analyte": "no_existe", "value": 1.0,
+             "analysis_date": "2026-06-15", "client_ref": "LAB-3"},
+        ]})
+        self.assertEqual(res["status"], "ok_with_errors")
+        self.assertEqual(
+            [(r["client_ref"], r["status"]) for r in res["results"]],
+            [("LAB-1", "created"), ("LAB-2", "duplicate"), ("LAB-3", "error")])
+        self.assertEqual(res["results"][1]["id"], 77)
+        self.assertIn("analyte desconocido", res["results"][2]["error"])
+        self.assertEqual(res["summary"],
+                         {"total": 3, "created": 1, "duplicate": 1,
+                          "error": 1})
+        creates = [e for e in fake.executed
+                   if e[0] == "l10n_ec.agro.analysis" and e[1] == "create"]
+        self.assertEqual(len(creates), 1)
+        self.assertEqual(len(fake.records["l10n_ec.agro.analysis"]), 2)
+
+
+class TestTxnOutbox(unittest.TestCase):
+    """enqueue_txns / get_txn_status: cola l10n_ec.txn.outbox."""
+
+    def _fake(self, **kw):
+        return FakeOdooRpc({
+            "res.users": [{"id": 2, "company_id": [1, "AgroDemo"]}],
+            "res.company": [{"id": 1, "name": "AgroDemo", "vat": RUC_OK}],
+            "l10n_ec.txn.outbox": [],
+        }, **kw)
+
+    def test_enqueue_duplicate_idem_key_returns_created_false(self):
+        fake = self._fake()
+        txn = {"txn_type": "register_trace_event", "idem_key": "K-001",
+               "payload": {"stage": "harvest", "event_date": "2026-06-15",
+                           "lot_id": 1}}
+        first = tools.call_tool(fake, "enqueue_txns", {"txns": [dict(txn)]})
+        self.assertEqual(first["status"], "ok")
+        self.assertEqual(first["results"], [
+            {"idem_key": "K-001", "status": "created",
+             "id": first["results"][0]["id"], "created": True}])
+        second = tools.call_tool(fake, "enqueue_txns", {"txns": [dict(txn)]})
+        self.assertEqual(second["results"][0]["status"], "duplicate")
+        self.assertIs(second["results"][0]["created"], False)
+        self.assertEqual(second["results"][0]["id"], first["results"][0]["id"])
+        self.assertEqual(second["summary"],
+                         {"total": 1, "created": 0, "duplicate": 1,
+                          "error": 0})
+        self.assertEqual(len(fake.records["l10n_ec.txn.outbox"]), 1)
+        row = fake.records["l10n_ec.txn.outbox"][0]
+        self.assertEqual(row["state"], "pending")
+        self.assertEqual(row["attempts"], 0)
+        self.assertEqual(row["idem_key"], "K-001")
+        self.assertEqual(json.loads(row["payload"]),
+                         {"stage": "harvest", "event_date": "2026-06-15",
+                          "lot_id": 1})
+
+    def test_unknown_txn_type_is_item_error(self):
+        fake = self._fake()
+        res = tools.call_tool(fake, "enqueue_txns", {"txns": [
+            {"txn_type": "register_trace_event", "idem_key": "K-OK",
+             "payload": {"stage": "harvest", "event_date": "2026-06-15"}},
+            {"txn_type": "algo_inventado", "idem_key": "K-BAD",
+             "payload": {}},
+        ]})
+        self.assertEqual(res["status"], "ok_with_errors")
+        self.assertEqual(res["results"][0]["status"], "created")
+        self.assertEqual(res["results"][1]["status"], "error")
+        self.assertEqual(res["results"][1]["idem_key"], "K-BAD")
+        self.assertIn("txn_type desconocido", res["results"][1]["error"])
+        self.assertEqual(res["summary"],
+                         {"total": 2, "created": 1, "duplicate": 0,
+                          "error": 1})
+        self.assertEqual(len(fake.records["l10n_ec.txn.outbox"]), 1)
+
+    def test_get_txn_status_unknown_key_honest_error(self):
+        fake = self._fake()
+        res = tools.call_tool(fake, "get_txn_status", {"idem_key": "NO-EXISTE"})
+        self.assertEqual(res, {"status": "error",
+                               "hint": "idem_key no registrado"})
+
+    def test_get_txn_status_pending_shape(self):
+        fake = self._fake()
+        tools.call_tool(fake, "enqueue_txns", {"txns": [
+            {"txn_type": "record_lab_analysis", "idem_key": "K-1",
+             "payload": {"analyte": "humedad", "value": 10.0,
+                         "analysis_date": "2026-06-15"}}]})
+        res = tools.call_tool(fake, "get_txn_status", {"idem_key": "K-1"})
+        self.assertEqual(set(res), {"state", "attempts", "received_at"})
+        self.assertEqual(res["state"], "pending")
+        self.assertEqual(res["attempts"], 0)
+        self.assertTrue(res["received_at"])
+
+    def test_get_txn_status_done_and_dead_shape(self):
+        fake = self._fake()
+        tools.call_tool(fake, "enqueue_txns", {"txns": [
+            {"txn_type": "record_lab_analyses", "idem_key": "K-2",
+             "payload": [{"analyte": "humedad", "value": 1.0,
+                          "analysis_date": "2026-06-20"}]}]})
+        row = fake.records["l10n_ec.txn.outbox"][0]
+        row.update(state="done", result_ref="l10n_ec.agro.analysis,17",
+                   write_date="2026-06-20 10:00:00")
+        done = tools.call_tool(fake, "get_txn_status", {"idem_key": "K-2"})
+        self.assertEqual(done["state"], "done")
+        self.assertEqual(done["result_ref"], "l10n_ec.agro.analysis,17")
+        self.assertEqual(done["processed_at"], "2026-06-20 10:00:00")
+        row.update(state="dead", error="boom")
+        dead = tools.call_tool(fake, "get_txn_status", {"idem_key": "K-2"})
+        self.assertEqual(dead["state"], "dead")
+        self.assertEqual(dead["error"], "boom")
+
+    def test_get_txn_status_uses_received_at_when_model_has_field(self):
+        fake = self._fake(model_fields={
+            "l10n_ec.txn.outbox": {"received_at", "processed_at"}})
+        tools.call_tool(fake, "enqueue_txns", {"txns": [
+            {"txn_type": "register_production_lot", "idem_key": "K-3",
+             "payload": {"name": "LOTE-3"}}]})
+        row = fake.records["l10n_ec.txn.outbox"][0]
+        row.update(received_at="2026-06-01 08:00:00",
+                   processed_at="2026-06-02 09:00:00")
+        res = tools.call_tool(fake, "get_txn_status", {"idem_key": "K-3"})
+        self.assertEqual(res["received_at"], "2026-06-01 08:00:00")
+        self.assertEqual(res["processed_at"], "2026-06-02 09:00:00")
+
+
+class TestScaleLayerSchemasAndParams(unittest.TestCase):
+    """(i) validación de argumentos requeridos -> INVALID_PARAMS; esquemas de
+    las 4 tools nuevas y del parámetro client_ref en las de escritura."""
+
+    def test_missing_required_key_invalid_params(self):
+        fake = FakeOdooRpc({"stock.lot": [{"id": 1, "name": "LOTE-001"}]})
+        for name, args in (("record_trace_events", {}),
+                           ("record_lab_analyses", {}),
+                           ("enqueue_txns", {}),
+                           ("get_txn_status", {})):
+            res = tools.call_tool(fake, name, args)
+            self.assertEqual(res["status"], "error", name)
+            self.assertEqual(res.get("code"), "INVALID_PARAMS", name)
+            self.assertIn("requerido", res["error"], name)
+        self.assertEqual(fake.created, [])
+        self.assertEqual(fake.executed, [])
+
+    def test_batch_wrong_type_and_empty_list_invalid_params(self):
+        fake = FakeOdooRpc({"stock.lot": [{"id": 1, "name": "LOTE-001"}]})
+        for bad in ("no-lista", []):
+            res = tools.call_tool(fake, "record_trace_events",
+                                  {"events": bad})
+            self.assertEqual(res["status"], "error", repr(bad))
+            self.assertEqual(res.get("code"), "INVALID_PARAMS", repr(bad))
+        # Ítems que no son objetos: error POR ÍTEM, jamás truena el lote.
+        res = tools.call_tool(fake, "record_trace_events", {"events": [1, 2]})
+        self.assertEqual(res["status"], "ok_with_errors")
+        self.assertEqual([r["status"] for r in res["results"]],
+                         ["error", "error"])
+        self.assertEqual(fake.created, [])
+
+    def test_invalid_params_via_jsonrpc_tools_call(self):
+        saved = getattr(server._client_singleton, "_inst", None)
+        server._client_singleton._inst = FakeOdooRpc()
+        try:
+            resp = server.handle_request({
+                "jsonrpc": "2.0", "id": 9, "method": "tools/call",
+                "params": {"name": "record_trace_events",
+                           "arguments": {"events": "no-lista"}}})
+        finally:
+            if saved is None:
+                del server._client_singleton._inst
+            else:
+                server._client_singleton._inst = saved
+        self.assertTrue(resp["result"]["isError"])
+        payload = json.loads(resp["result"]["content"][0]["text"])
+        self.assertEqual(payload["status"], "error")
+        self.assertEqual(payload.get("code"), "INVALID_PARAMS")
+
+    def test_scale_tools_schema_shapes(self):
+        self.assertEqual(tools.BATCH_MAX_ITEMS, 200)
+        by_name = {t["name"]: t for t in tools.TOOLS}
+        for name in ("record_trace_events", "record_lab_analyses",
+                     "enqueue_txns", "get_txn_status"):
+            self.assertIn(name, by_name)
+        ev = by_name["record_trace_events"]["inputSchema"]
+        self.assertEqual(ev["required"], ["events"])
+        self.assertEqual(ev["properties"]["events"]["type"], "array")
+        self.assertEqual(ev["properties"]["events"]["maxItems"],
+                         tools.BATCH_MAX_ITEMS)
+        item = ev["properties"]["events"]["items"]
+        self.assertEqual(item["type"], "object")
+        self.assertEqual(item["required"], ["lot_id", "stage", "event_date"])
+        self.assertIn("client_ref", item["properties"])
+        self.assertIn("client_ref_prefix", ev["properties"])
+        an = by_name["record_lab_analyses"]["inputSchema"]
+        self.assertEqual(an["required"], ["analyses"])
+        self.assertEqual(an["properties"]["analyses"]["items"]["required"],
+                         ["lot_id", "analyte", "value", "analysis_date"])
+        tx = by_name["enqueue_txns"]["inputSchema"]
+        self.assertEqual(tx["required"], ["txns"])
+        txn_item = tx["properties"]["txns"]["items"]
+        self.assertEqual(txn_item["type"], "object")
+        self.assertEqual(txn_item["required"],
+                         ["txn_type", "idem_key", "payload"])
+        self.assertEqual(txn_item["properties"]["txn_type"]["enum"],
+                         list(tools.TXN_TYPES))
+        gs = by_name["get_txn_status"]["inputSchema"]
+        self.assertEqual(gs["required"], ["idem_key"])
+
+    def test_write_tools_expose_client_ref(self):
+        by_name = {t["name"]: t for t in tools.TOOLS}
+        for name in ("create_partner", "create_invoice", "create_credit_note",
+                     "record_lab_analysis", "register_trace_event",
+                     "register_production_lot"):
+            prop = by_name[name]["inputSchema"]["properties"]["client_ref"]
+            self.assertEqual(prop["pattern"], tools.CLIENT_REF_PATTERN, name)
+        # Sin client_ref en v1, documentado en README:
+        for name in ("create_withholding", "record_payment"):
+            self.assertNotIn(
+                "client_ref", by_name[name]["inputSchema"]["properties"], name)
+
+
+class TestLotClientRefOptionality(unittest.TestCase):
+    """register_production_lot: client_ref se guarda SOLO si stock.lot expone
+    el campo; si no, la clave de idempotencia sigue siendo lot_name."""
+
+    def _base(self):
+        return {
+            "product.product": [{"id": 10, "name": "Café", "tracking": "lot"}],
+            "l10n_ec.agro.crop": [{"id": 100, "code": "cacao",
+                                   "name": "Cacao"}],
+        }
+
+    def _args(self):
+        return {"product_id": 10, "lot_name": "LOTE-CR-1",
+                "crop_code": "cacao", "client_ref": "LOT-REF-1",
+                "harvest_date": "2026-06-15"}
+
+    def test_client_ref_stored_when_model_has_field(self):
+        fake = FakeOdooRpc(self._base(),
+                           model_fields={"stock.lot": {"client_ref"}})
+        res = tools.call_tool(fake, "register_production_lot", self._args())
+        self.assertEqual(res["status"], "ok")
+        self.assertIs(res["created"], True)
+        self.assertEqual(fake.created[-1][1]["client_ref"], "LOT-REF-1")
+        self.assertNotIn("warnings", res)
+        again = tools.call_tool(fake, "register_production_lot", self._args())
+        self.assertEqual(again, {
+            "status": "ok", "created": False,
+            "id": fake.records["stock.lot"][0]["id"],
+            "note": "duplicado — client_ref ya registrado"})
+        self.assertEqual(len(fake.records["stock.lot"]), 1)
+
+    def test_client_ref_not_stored_when_model_lacks_field(self):
+        fake = FakeOdooRpc(self._base())       # stock.lot SIN client_ref
+        res = tools.call_tool(fake, "register_production_lot", self._args())
+        self.assertEqual(res["status"], "ok")
+        self.assertIs(res["created"], True)
+        self.assertNotIn("client_ref", fake.created[-1][1])
+        self.assertTrue(any("lot_name" in w for w in res["warnings"]))
+        again = tools.call_tool(fake, "register_production_lot", self._args())
+        self.assertIs(again["created"], False)
+        self.assertIn("idempotente", again["note"])
+        self.assertEqual(len(fake.records["stock.lot"]), 1)
+
+
+class TestProductionLotCropLookup(unittest.TestCase):
+    """Defecto (load-test 2026-12-08): el lookup de crop_code upcaseaba el
+    input y por eso nunca igualaba los códigos congelados (minúsculas byte a
+    byte: banana, plantain, cacao, coffee).  Regla: matching en Python sobre
+    los code del catálogo — la coincidencia EXACTA gana; si no la hay, la
+    coincidencia sin distinguir mayúsculas (compat. legacy); 0 coincidencias
+    -> error honesto de inexistencia; >1 -> error honesto de ambigüedad.
+    NUNCA ilike/like con input del caller (comodines % o _) y nunca
+    auto-crear filas."""
+
+    def _fake(self, crop_codes):
+        return FakeOdooRpc({
+            "product.product": [{"id": 10, "name": "Cacao en grano",
+                                 "tracking": "lot"}],
+            "l10n_ec.agro.crop": [{"id": 100 + i, "code": code,
+                                   "name": code.upper()}
+                                  for i, code in enumerate(crop_codes)],
+        })
+
+    def _call(self, fake, crop_code):
+        return tools.call_tool(fake, "register_production_lot", {
+            "product_id": 10, "lot_name": "LOTE-CROP-1",
+            "crop_code": crop_code, "harvest_date": "2026-06-15"})
+
+    def test_lowercase_frozen_code_resolves(self):
+        fake = self._fake(["cacao"])
+        res = self._call(fake, "cacao")
+        self.assertEqual(res["status"], "ok")
+        self.assertIs(res["created"], True)
+        self.assertEqual(fake.created[-1][1]["l10n_ec_crop_type"],
+                         fake.records["l10n_ec.agro.crop"][0]["id"])
+
+    def test_legacy_uppercase_resolves_case_insensitive(self):
+        fake = self._fake(["cacao"])
+        res = self._call(fake, "CACAO")
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(fake.created[-1][1]["l10n_ec_crop_type"],
+                         fake.records["l10n_ec.agro.crop"][0]["id"])
+
+    def test_unknown_code_honest_error_no_create(self):
+        fake = self._fake(["cacao"])
+        res = self._call(fake, "naranja")
+        self.assertEqual(res["status"], "error")
+        self.assertIn("cultivo 'naranja' no existe en el catálogo "
+                      "l10n_ec.agro.crop", res["error"])
+        self.assertIn("catálogo", res.get("hint", ""))
+        self.assertEqual(fake.created, [])
+
+    def test_ambiguous_codes_error_no_create(self):
+        fake = self._fake(["CACAO", "cacao"])
+        # Sin coincidencia exacta -> ambiguo entre las dos del catálogo.
+        res = self._call(fake, "Cacao")
+        self.assertEqual(res["status"], "error")
+        self.assertIn("código de cultivo ambiguo: Cacao", res["error"])
+        self.assertIn("CACAO", res["hint"])
+        self.assertIn("cacao", res["hint"])
+        self.assertEqual(fake.created, [])
+
+    def test_exact_match_wins_over_case_insensitive_noise(self):
+        fake = self._fake(["CACAO", "cacao"])
+        res = self._call(fake, "cacao")
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(fake.created[-1][1]["l10n_ec_crop_type"], 101)
+
+    def test_wildcard_input_never_matches(self):
+        fake = self._fake(["cacao"])
+        for wild in ("%", "_", "cac_o", "ca%ao"):
+            res = self._call(fake, wild)
+            self.assertEqual(res["status"], "error", wild)
+            self.assertIn("no existe en el catálogo", res["error"], wild)
+        self.assertEqual(fake.created, [])    # jamás un create silencioso
+
+
+class TestBatchRpcRoundtrips(unittest.TestCase):
+    """Rendimiento del lote a máquina (load-test 2026-12-08): el dedup del
+    lote completo cuesta UNA consulta y la resolución de lotes se memoiza por
+    invocación.  Conteo de RPCs documentado para un lote de N ítems sobre L
+    lotes distintos:
+
+        1 search_read de dedup  (0 si ningún ítem lleva client_ref)
+      + L search_read de stock.lot (memoizadas por invocación)
+      + 1 create masivo
+      = 2 + L RPCs  (3 con un solo lote), independientemente de N."""
+
+    def _fake(self, extra=None):
+        records = {"stock.lot": [{"id": 1, "name": "LOTE-001"}]}
+        records.update(extra or {})
+        return FakeOdooRpc(records)
+
+    @staticmethod
+    def _event(ref):
+        return {"lot_id": 1, "stage": "harvest", "event_date": "2026-06-15",
+                "client_ref": ref}
+
+    def test_200_new_refs_cost_three_rpcs(self):
+        fake = self._fake()
+        res = tools.call_tool(fake, "record_trace_events", {"events": [
+            self._event("E-%03d" % i) for i in range(200)]})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["summary"],
+                         {"total": 200, "created": 200, "duplicate": 0,
+                          "error": 0})
+        self.assertEqual(len(fake.calls), 3, fake.calls)
+        self.assertEqual(
+            fake.count_calls("search_read", "l10n_ec.agro.trace_event"), 1)
+        self.assertEqual(fake.count_calls("search_read", "stock.lot"), 1)
+        self.assertEqual(
+            fake.count_calls("create", "l10n_ec.agro.trace_event"), 1)
+
+    def test_no_refs_skips_dedup_query(self):
+        fake = self._fake()
+        res = tools.call_tool(fake, "record_trace_events", {"events": [
+            {"lot_id": 1, "stage": "harvest", "event_date": "2026-06-15"}
+            for _ in range(3)]})
+        self.assertEqual(res["summary"]["created"], 3)
+        self.assertEqual(
+            fake.count_calls("search_read", "l10n_ec.agro.trace_event"), 0)
+        self.assertEqual(len(fake.calls), 2, fake.calls)   # lote + create
+
+    def test_100_of_200_existing_one_dedup_query(self):
+        existing = [{"id": 1000 + k, "client_ref": "OLD-%03d" % k,
+                     "stage": "harvest", "lot_id": 1,
+                     "event_date": "2026-06-01"} for k in range(100)]
+        fake = self._fake({"l10n_ec.agro.trace_event": existing})
+        events = ([self._event("OLD-%03d" % k) for k in range(100)]
+                  + [self._event("NEW-%03d" % k) for k in range(100)])
+        res = tools.call_tool(fake, "record_trace_events", {"events": events})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["summary"],
+                         {"total": 200, "created": 100, "duplicate": 100,
+                          "error": 0})
+        # UNA sola consulta de dedup para los 200 ítems.
+        self.assertEqual(
+            fake.count_calls("search_read", "l10n_ec.agro.trace_event"), 1)
+        self.assertEqual(len(fake.calls), 3, fake.calls)
+        for k in range(100):
+            self.assertEqual(res["results"][k]["status"], "duplicate")
+            self.assertEqual(res["results"][k]["id"], 1000 + k)  # id heredada
+        for k in range(100, 200):
+            self.assertEqual(res["results"][k]["status"], "created")
+
+    def test_200_with_in_batch_duplicates_three_rpcs(self):
+        fake = self._fake()
+        events = ([self._event("E-%03d" % k) for k in range(100)]
+                  + [self._event("E-%03d" % k) for k in range(100)])
+        res = tools.call_tool(fake, "record_trace_events", {"events": events})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["summary"],
+                         {"total": 200, "created": 100, "duplicate": 100,
+                          "error": 0})
+        for k in range(100):
+            created = res["results"][k]
+            dup = res["results"][100 + k]
+            self.assertEqual(created["status"], "created")
+            self.assertEqual(dup["status"], "duplicate")
+            self.assertEqual(dup["id"], created["id"])   # herencia exacta
+        self.assertEqual(
+            fake.count_calls("search_read", "l10n_ec.agro.trace_event"), 1)
+        self.assertEqual(len(fake.calls), 3, fake.calls)
+
+    def test_lab_analyses_same_roundtrips(self):
+        fake = self._fake()
+        res = tools.call_tool(fake, "record_lab_analyses", {"analyses": [
+            {"lot_id": 1, "analyte": "humedad", "value": 10.0 + (i % 5) * 0.1,
+             "analysis_date": "2026-06-15", "client_ref": "L-%03d" % i}
+            for i in range(200)]})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["summary"],
+                         {"total": 200, "created": 200, "duplicate": 0,
+                          "error": 0})
+        self.assertEqual(
+            fake.count_calls("search_read", "l10n_ec.agro.analysis"), 1)
+        self.assertEqual(fake.count_calls("search_read", "stock.lot"), 1)
+        self.assertEqual(
+            fake.count_calls("create", "l10n_ec.agro.analysis"), 1)
+        self.assertEqual(len(fake.calls), 3, fake.calls)
+
+    def test_lot_lookups_scale_with_distinct_lots(self):
+        # L lotes distintos -> 2 + L RPCs (documentado), con N >> L.
+        fake = FakeOdooRpc({"stock.lot": [
+            {"id": 2, "name": "LOTE-A"}, {"id": 3, "name": "LOTE-B"}]})
+        res = tools.call_tool(fake, "record_trace_events", {"events": [
+            {"lot_id": 2 + (i % 2), "stage": "harvest",
+             "event_date": "2026-06-15", "client_ref": "M-%03d" % i}
+            for i in range(50)]})
+        self.assertEqual(res["summary"]["created"], 50)
+        self.assertEqual(fake.count_calls("search_read", "stock.lot"), 2)
+        self.assertEqual(len(fake.calls), 4, fake.calls)
+
+
+class TestEnqueueTxnsScale(unittest.TestCase):
+    """tool_enqueue_txns a máquina (load-test 2026-12-08): UNA consulta de
+    dedup + UN create masivo para todo el lote, con la validación del
+    contrato outbox congelado por ítem (fail-closed si el contrato no carga).
+
+    Conteo de RPCs documentado para un lote de N ítems sobre este fake:
+
+        _company_info (1 vez por invocación): res.users read + res.company
+        read + sonda fields_get de campos opcionales  = 3 RPCs
+      + 1 search_read de dedup (idem_key in [...])
+      + 1 create masivo (lista de dicts)
+      = 5 RPCs totales, independientemente de N.
+    """
+
+    def _fake(self, extra=None):
+        records = {
+            "res.users": [{"id": 2, "company_id": [1, "AgroDemo"]}],
+            "res.company": [{"id": 1, "name": "AgroDemo", "vat": RUC_OK}],
+            "l10n_ec.txn.outbox": [],
+        }
+        records.update(extra or {})
+        return FakeOdooRpc(records)
+
+    @staticmethod
+    def _txn(key):
+        return {"txn_type": "register_trace_event", "idem_key": key,
+                "payload": {"stage": "harvest", "event_date": "2026-06-15"}}
+
+    def test_contract_module_is_single_source_of_truth(self):
+        mod = tools._load_outbox_contract()
+        self.assertEqual(list(mod.TXN_TYPES), list(tools.TXN_TYPES))  # deriva
+        self.assertIs(mod, tools._load_outbox_contract())   # memo por proceso
+        with self.assertRaises(ValueError):
+            mod.validate_idem_key("bad key")
+
+    def test_200_new_txns_five_rpcs(self):
+        fake = self._fake()
+        res = tools.call_tool(fake, "enqueue_txns", {"txns": [
+            self._txn("K-%03d" % i) for i in range(200)]})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["summary"],
+                         {"total": 200, "created": 200, "duplicate": 0,
+                          "error": 0})
+        # 3 de la sonda única de _company_info + 1 dedup + 1 create masivo.
+        self.assertEqual(len(fake.calls), 5, fake.calls)
+        self.assertEqual(fake.count_calls("read", "res.users"), 1)
+        self.assertEqual(fake.count_calls("read", "res.company"), 1)
+        self.assertEqual(fake.count_calls("fields_get", "res.company"), 1)
+        self.assertEqual(
+            fake.count_calls("search_read", "l10n_ec.txn.outbox"), 1)
+        self.assertEqual(fake.count_calls("create", "l10n_ec.txn.outbox"), 1)
+
+    def test_100_of_200_existing_one_dedup_query(self):
+        existing = [{"id": 2000 + k, "idem_key": "OLD-%03d" % k,
+                     "company_id": 1, "state": "pending", "attempts": 0,
+                     "payload": "{}"} for k in range(100)]
+        fake = self._fake({"l10n_ec.txn.outbox": existing})
+        txns = ([self._txn("OLD-%03d" % k) for k in range(100)]
+                + [self._txn("NEW-%03d" % k) for k in range(100)])
+        res = tools.call_tool(fake, "enqueue_txns", {"txns": txns})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["summary"],
+                         {"total": 200, "created": 100, "duplicate": 100,
+                          "error": 0})
+        # UNA sola consulta de dedup para los 200 ítems + 1 create masivo.
+        self.assertEqual(
+            fake.count_calls("search_read", "l10n_ec.txn.outbox"), 1)
+        self.assertEqual(fake.count_calls("create", "l10n_ec.txn.outbox"), 1)
+        self.assertEqual(len(fake.calls), 5, fake.calls)
+        for k in range(100):
+            self.assertEqual(res["results"][k]["status"], "duplicate")
+            self.assertIs(res["results"][k]["created"], False)
+            self.assertEqual(res["results"][k]["id"], 2000 + k)  # id real
+        for k in range(100, 200):
+            self.assertEqual(res["results"][k]["status"], "created")
+            self.assertIs(res["results"][k]["created"], True)
+
+    def test_in_batch_duplicate_idem_key_inherits_id(self):
+        fake = self._fake()
+        res = tools.call_tool(fake, "enqueue_txns", {"txns": [
+            self._txn("K-SAME"), self._txn("K-SAME"), self._txn("K-OTHER")]})
+        self.assertEqual(
+            [(r["idem_key"], r["status"]) for r in res["results"]],
+            [("K-SAME", "created"), ("K-SAME", "duplicate"),
+             ("K-OTHER", "created")])
+        self.assertEqual(res["results"][1]["id"], res["results"][0]["id"])
+        self.assertEqual(len(fake.records["l10n_ec.txn.outbox"]), 2)
+
+    def test_invalid_idem_key_per_item_error_no_row(self):
+        fake = self._fake()
+        res = tools.call_tool(fake, "enqueue_txns", {"txns": [
+            self._txn("bad key!"),        # espacio y símbolo
+            self._txn("x" * 129),         # >128
+            self._txn("K-OK"),
+        ]})
+        self.assertEqual(res["status"], "ok_with_errors")
+        self.assertEqual(res["results"][0]["status"], "error")
+        self.assertIn("idem_key inválida", res["results"][0]["error"])
+        self.assertIn("solo se permiten letras", res["results"][0]["error"])
+        self.assertEqual(res["results"][1]["status"], "error")
+        self.assertIn("idem_key inválida", res["results"][1]["error"])
+        self.assertIn("128", res["results"][1]["error"])
+        self.assertEqual(res["results"][2]["status"], "created")
+        # Ni una fila para las claves inválidas.
+        self.assertEqual(len(fake.records["l10n_ec.txn.outbox"]), 1)
+        self.assertEqual(
+            fake.records["l10n_ec.txn.outbox"][0]["idem_key"], "K-OK")
+
+    def test_payload_contract_errors_per_item_others_created(self):
+        fake = self._fake()
+        res = tools.call_tool(fake, "enqueue_txns", {"txns": [
+            {"txn_type": "register_trace_event", "idem_key": "K-1",
+             "payload": {"lot_id": 1}},          # faltan stage, event_date
+            {"txn_type": "register_trace_event", "idem_key": "K-2",
+             "payload": {"stage": "harvest", "event_date": "2026-06-15",
+                         "inventada": 1}},       # clave desconocida
+            self._txn("K-3"),
+        ]})
+        self.assertEqual(res["status"], "ok_with_errors")
+        self.assertEqual(res["results"][0]["status"], "error")
+        self.assertIn("faltan claves requeridas", res["results"][0]["error"])
+        self.assertIn("stage", res["results"][0]["error"])
+        self.assertEqual(res["results"][1]["status"], "error")
+        self.assertIn("claves desconocidas", res["results"][1]["error"])
+        self.assertEqual(res["results"][2]["status"], "created")
+        self.assertEqual(res["summary"],
+                         {"total": 3, "created": 1, "duplicate": 0,
+                          "error": 2})
+        self.assertEqual(len(fake.records["l10n_ec.txn.outbox"]), 1)
+
+    def test_bulk_create_conflict_falls_back_to_duplicate(self):
+        class ConflictFake(FakeOdooRpc):
+            """Escritor concurrente que gana la carrera: el create masivo
+            inserta las filas (del otro proceso) y devuelve error de
+            restricción única — la condición de conflicto exacta."""
+
+            def execute(self, model, method, args=None, kwargs=None):
+                if (method == "create" and model == "l10n_ec.txn.outbox"
+                        and isinstance((args or [None])[0], list)):
+                    self.executed.append((model, method, args))
+                    self.calls.append(("create", model))
+                    for v in args[0]:
+                        FakeOdooRpc._create(self, model, v)
+                    raise odoo_client.OdooRPCError(
+                        "duplicate key value violates unique constraint "
+                        "\"txn_outbox_company_idem_key_uniq\"")
+                return super().execute(model, method, args, kwargs)
+
+        fake = ConflictFake({
+            "res.users": [{"id": 2, "company_id": [1, "AgroDemo"]}],
+            "res.company": [{"id": 1, "name": "AgroDemo", "vat": RUC_OK}],
+            "l10n_ec.txn.outbox": [],
+        })
+        res = tools.call_tool(fake, "enqueue_txns", {"txns": [
+            self._txn("K-1"), self._txn("K-2")]})
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["summary"],
+                         {"total": 2, "created": 0, "duplicate": 2,
+                          "error": 0})
+        by_key = {r["idem_key"]: r for r in res["results"]}
+        row_ids = {r["idem_key"]: r["id"]
+                   for r in fake.records["l10n_ec.txn.outbox"]}
+        for key in ("K-1", "K-2"):
+            item = by_key[key]
+            self.assertEqual(item["status"], "duplicate")
+            self.assertIs(item["created"], False)
+            self.assertEqual(item["id"], row_ids[key])   # sin pérdida de datos
+
+    def test_contract_loader_fail_closed(self):
+        # El cargador falla honesto ante un camino inexistente.
+        with self.assertRaises(tools.ToolError) as ctx:
+            tools._load_outbox_contract("/no/existe/outbox_contract.py")
+        self.assertIn("contrato outbox no disponible", str(ctx.exception))
+        # Y la tool FALLA CERRADO: error de llamado completa, cero RPCs a
+        # Odoo, cero filas — jamás omite la validación en silencio.
+        fake = self._fake()
+        saved = tools._OUTBOX_CONTRACT_PATH
+        tools._OUTBOX_CONTRACT_PATH = "/no/existe/outbox_contract.py"
+        try:
+            res = tools.call_tool(fake, "enqueue_txns",
+                                  {"txns": [self._txn("K-1")]})
+        finally:
+            tools._OUTBOX_CONTRACT_PATH = saved
+        self.assertEqual(res["status"], "error")
+        self.assertIn("contrato outbox no disponible", res["error"])
+        self.assertEqual(fake.calls, [])
+        self.assertEqual(fake.created, [])
 
 
 if __name__ == "__main__":

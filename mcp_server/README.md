@@ -18,10 +18,10 @@ sin techo de aportación).
 |---|---|
 | `server.py` | Entrada: loop stdio JSON-RPC (`initialize`, `tools/*`, `resources/*`, `ping`) |
 | `odoo_client.py` | Cliente JSON-RPC 2.0 de Odoo (`service/db|common|object`, auth por `session_id`); credenciales obligatorias (`OdooConfigError` fail-fast) |
-| `tools.py` | 18 herramientas MCP + handlers; todo error vuelve estructurado |
+| `tools.py` | 25 herramientas MCP + handlers; todo error vuelve estructurado |
 | `rules.py` | Motor de reglas ecuatoriano, **sin imports de Odoo** (unit-testeable offline) |
 | `sri_client.py` | Consulta DIRECTA al SRI (catastro) con caché, control de tasa 2 s/5-min, reintentos y kill-switch (`SRI_DISABLED`) — control AGT-04. Integrado a las tools con `via="sri"` (no es código muerto) |
-| `test_server.py` | `unittest` stdlib: handshake real por subprocess + reglas (77 tests) |
+| `test_server.py` | `unittest` stdlib: handshake real por subprocess + reglas (157 tests) |
 | `bridge.py` | **SOMATECH-ODOO-BRIDGE P1**: tokens HMAC-SHA256, RBAC Odoo→rol→entidades (deny-by-default), lecturas `kpis/list/detail` con registry de entidades |
 | `bridge_http.py` | API HTTP/JSON stdlib del bridge (`/auth/login`, `/api/...`, `/healthz`) + conector Odoo JSON-RPC |
 | `test_bridge.py` | Contract tests del bridge: token/RBAC/aislamiento de tenant/contratos + capa HTTP real en puerto efímero (87 tests) |
@@ -158,6 +158,92 @@ Sin `ODOO_URL`/`ODOO_USER`/`ODOO_PASSWORD` el cliente Odoo **no se construye**
 | `record_payment` | `account.payment` + `action_post` contra factura |
 | `send_ride` | Reporte/URL si existe, clave de acceso, estado SRI, XML |
 | `get_stock_level` | Existencias por producto |
+| `register_production_lot` | `stock.lot` + atributos agro; idempotente por `lot_name`; `crop_code` se resuelve en Python sobre `l10n_ec.agro.crop` (coincidencia exacta gana, fallback sin distinguir mayúsculas, ambiguo/inexistente = error honesto; jamás `ilike` con input del caller) |
+| `record_lab_analysis` | `l10n_ec.agro.analysis` con contrato LAB congelado (`lab_codes.py`); thc aplica el límite legal 1% peso seco con frontera estricta |
+| `register_trace_event` | `l10n_ec.agro.trace_event` append-only (inmutable) |
+| `record_trace_events` | Lote de eventos de trazabilidad (ver Escala abajo) |
+| `record_lab_analyses` | Lote de análisis de laboratorio (ver Escala abajo) |
+| `enqueue_txns` | Encola transacciones en `l10n_ec.txn.outbox` (ver Escala abajo) |
+| `get_txn_status` | Estado de una transacción de la cola por `idem_key` (ver Escala abajo) |
+
+## Escala: idempotencia y lotes
+
+### `client_ref` — clave de idempotencia opcional
+
+Las tools de escritura aceptan un parámetro opcional **`client_ref`**
+(patrón estricto `^[A-Za-z0-9._:-]{1,128}$`, **sin recortes en silencio**: un
+valor con espacios, comodines o >128 caracteres se rechaza con hint claro).
+Si ya existe un registro que carga esa clave, la tool devuelve **exactamente**
+la respuesta congelada de duplicado y **nunca** crea un segundo registro:
+
+```json
+{"status": "ok", "created": false, "id": 123,
+ "note": "duplicado — client_ref ya registrado"}
+```
+
+El alta exitosa con `client_ref` añade `"created": true` a la respuesta.
+Sin `client_ref` el comportamiento es idéntico al de siempre.
+
+| Tool | Campo donde se guarda la clave | Notas |
+|---|---|---|
+| `create_partner` | `res.partner.ref` | duplicado → respuesta congelada |
+| `create_invoice` | `account.move.ref` (dominio `move_type=out_invoice`) | duplicado → respuesta congelada |
+| `create_credit_note` | `account.move.ref` (dominio `move_type=out_refund`) | duplicado → respuesta congelada |
+| `record_lab_analysis` | `l10n_ec.agro.analysis.client_ref` | duplicado → respuesta congelada |
+| `register_trace_event` | `l10n_ec.agro.trace_event.client_ref` | duplicado → respuesta congelada |
+| `register_production_lot` | `stock.lot.client_ref` **solo si el modelo expone el campo** (sonda `fields_get`) | si no lo expone, se acepta pero NO se guarda y la respuesta lleva `warnings`; la **clave de idempotencia del lote es `lot_name`** |
+| `create_withholding` | **sin `client_ref` en v1** — la retención se identifica 1:1 por su factura origen (`account.move` + codDoc 07) y el contrato congelado no define campo de referencia en `account.retention`; no se inventa ninguno | |
+| `record_payment` | **sin `client_ref` en v1** — el pago se identifica por factura + importe + fecha y `account.payment` no tiene campo de referencia congelado; no se inventa ninguno | |
+
+### Lotes de escritura
+
+- `record_trace_events` `{events: [...], client_ref_prefix?: string}` — cada
+  ítem acepta los argumentos de `register_trace_event` (más `client_ref`).
+- `record_lab_analyses` `{analyses: [...], client_ref_prefix?: string}` — cada
+  ítem acepta los argumentos de `record_lab_analysis` (más `client_ref`).
+- Los ítems sin `client_ref` propio con `client_ref_prefix` derivan la clave
+  `"<prefijo>-<índice>"` (índice base 0 del array).
+- **`BATCH_MAX_ITEMS = 200`** (exportado desde `tools.py`): un lote mayor se
+  rechaza **completo** con `code=INVALID_PARAMS` y hint claro — nunca se
+  procesa parcialmente en silencio.
+- Dedup por `client_ref` por ítem (una sola consulta `client_ref in [...]`
+  para todo el lote, contra Odoo y dentro del propio lote); los ítems nuevos
+  se crean en **una sola llamada** a Odoo (`create` con lista de dicts) cuando
+  es posible. Un ítem con error (validación o `ValidationError` del modelo) es
+  el error de **ese** ítem y jamás bloquea a los demás. Coste de RPC de un
+  lote de N ítems sobre L lotes distintos: **2 + L** (1 dedup + L resoluciones
+  de lote memoizadas por invocación + 1 create), independientemente de N.
+- Respuesta: `{"status": "ok"|"ok_with_errors", "results": [...],
+  "summary": {"total", "created", "duplicate", "error"}}`, con un resultado
+  por ítem `{"client_ref", "status": "created"|"duplicate"|"error", "id"?,
+  "error"?}` en el mismo orden del lote.
+
+### Cola de transacciones (`l10n_ec.txn.outbox`)
+
+- `enqueue_txns` `{txns: [{txn_type, idem_key, payload}]}`: cada ítem se
+  valida contra el **contrato congelado** `l10n_ec_outbox/outbox_contract.py`
+  (`validate_idem_key` + `validate_payload`; sus mensajes se superfician tal
+  cual) — si el contrato no se puede cargar la tool **falla cerrado** (error
+  de llamado completa, jamás omite la validación). Lookup de duplicados por
+  `(company_id, idem_key)` en **una sola consulta** para todo el lote
+  (`idem_key in [...]`) — duplicado devuelve la fila existente
+  (`created: false`); los ítems nuevos se crean en **un solo** `create`
+  (lista de dicts, `state=pending`, `attempts=0`, `payload` serializado como
+  JSON). Si el create masivo falla (carrera de restricción única con un
+  escritor concurrente) se reintenta por ítem: clave ya existente →
+  `duplicate` con su id (sin pérdida de datos); si no, `error` honesto.
+  `txn_type` debe ser uno de los tipos congelados: `register_trace_event`,
+  `record_trace_events`, `record_lab_analysis`, `record_lab_analyses`,
+  `register_production_lot` — un tipo desconocido es **error por ítem**
+  (nunca se adivina). Respuesta por ítem: `{"idem_key", "status":
+  "created"|"duplicate"|"error", "created", "id"?, "error"?}` + el mismo
+  `summary` de conteos.
+- `get_txn_status` `{idem_key}` → exactamente
+  `{"state", "attempts", "result_ref"?, "error"?, "received_at",
+  "processed_at"?}` (`received_at` = `create_date`; `processed_at` solo
+  cuando la transmisión terminó). Si el `idem_key` no existe responde
+  `{"status": "error", "hint": "idem_key no registrado"}` — nunca inventa
+  estado.
 
 ## Ejemplos de prompts (en español, para el agente)
 
@@ -179,7 +265,7 @@ Sin `ODOO_URL`/`ODOO_USER`/`ODOO_PASSWORD` el cliente Odoo **no se construye**
 ## Verificación
 
 ```bash
-python3 mcp_server/test_server.py     # 77 tests, sin Odoo (3 se saltan sin stdnum)
+python3 mcp_server/test_server.py     # 157 tests, sin Odoo (3 se saltan sin stdnum)
 python3 mcp_server/test_bridge.py     # 87 tests (bridge P1+P2+P3), sin Odoo
 ```
 

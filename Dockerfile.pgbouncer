@@ -1,0 +1,20 @@
+# =====================================================================
+# pgbouncer — pooler de conexiones PostgreSQL para el cluster Odoo
+# Ecuador. Imagen mínima y auditable: alpine + pgbouncer, sin magia.
+#
+# Ver config/pgbouncer.ini para el diseño (session pooling, multi-tenant
+# con BD comodín) y config/pgbouncer-entrypoint.sh para el manejo de
+# credenciales (solo desde .env, nunca en git).
+# =====================================================================
+FROM alpine:3.20
+
+RUN apk add --no-cache pgbouncer su-exec \
+    && adduser -D -H -s /sbin/nologin pgbouncer 2>/dev/null || true
+
+COPY config/pgbouncer.ini /etc/pgbouncer/pgbouncer.ini
+COPY config/pgbouncer-entrypoint.sh /usr/local/bin/pgbouncer-entrypoint.sh
+RUN chmod 755 /usr/local/bin/pgbouncer-entrypoint.sh
+
+EXPOSE 6432
+
+ENTRYPOINT ["/usr/local/bin/pgbouncer-entrypoint.sh"]

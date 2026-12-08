@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Worker del outbox transaccional: reclama filas pendientes y ejecuta
+         el handler real (reintentos con backoff y recuperación de filas
+         "processing" obsoletas — ver outbox_contract.STALE_PROCESSING_MINUTES). -->
+    <record id="cron_l10n_ec_txn_outbox_process" model="ir.cron">
+        <field name="name">l10n_ec_outbox: process transaction outbox</field>
+        <field name="model_id" ref="model_l10n_ec_txn_outbox"/>
+        <field name="state">code</field>
+        <field name="code">model.cron_process_outbox()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
+</odoo>

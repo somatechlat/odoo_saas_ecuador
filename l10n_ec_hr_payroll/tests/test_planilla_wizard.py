@@ -150,10 +150,7 @@ class TestPlanillaWizard(TransactionCase):
             planilla_export.CSV_ENCODING
         )
         self.assertIn("EXTRACTO INTERNO", csv_text)
-        self.assertIn(
-            "FORMATO OFICIAL IESS PENDIENTE DE VERIFICACIÓN (PHASE D)",
-            csv_text,
-        )
+        self.assertIn("NO constituye el formato oficial", csv_text)
         parsed = planilla_export.parse_planilla_csv(csv_text)
         self.assertEqual(len(parsed["rows"]), 1)
         self.assertEqual(parsed["rows"][0]["cedula"], GOOD_CEDULA)
@@ -170,8 +167,8 @@ class TestPlanillaWizard(TransactionCase):
         self.assertEqual(len(data["rows"]), 1)
         self.assertEqual(data["totals"]["registros"], 1)
         self.assertIn("EXTRACTO INTERNO", data["csv"])
-        self.assertIn("PHASE D", data["disclaimer"])
-        self.assertIn("PHASE D", data["format_note"])
+        self.assertIn("EXTRACTO INTERNO", data["disclaimer"])
+        self.assertIn("EXTRACTO INTERNO", data["format_note"])
         self.assertEqual(data["delimiter"], ";")
         self.assertEqual(data["encoding"], "utf-8")
         self.assertAlmostEqual(

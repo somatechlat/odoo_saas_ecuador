@@ -10,7 +10,12 @@ column mapping of
 
 Internal data model (one row per payslip of the period)
 -------------------------------------------------------
-* ``cedula`` — worker cédula, validated mod-10 (:func:`is_cedula`).
+* ``tipo_identificacion`` — SRI/IESS identification-type code:
+  ``02`` = cédula, ``03`` = pasaporte (same catalog as the official
+  fixed-width layout, where ``01`` = RUC).  Inferred from the ID when the
+  record does not carry it explicitly (:func:`resolve_id_type`).
+* ``cedula`` — worker identification number (cédula validated mod-10
+  via :func:`is_cedula`, passport via :func:`is_passport`).
 * ``apellidos_nombres`` — worker full name.
 * ``cargo`` — job position.
 * ``dias_trabajados`` — days worked in the period.
@@ -20,8 +25,12 @@ Internal data model (one row per payslip of the period)
 * ``aporte_patronal``  = sueldo × 11.15%
 * ``secap``            = sueldo ×  0.50%
 * ``iece``             = sueldo ×  0.50%
+* ``fondos_reserva``   — monthly fondos de reserva (CT arts. 196/197:
+  8.33% of the remuneration, born after the first year of service),
+  carried from the payslip where ``fondos_reserva_amount`` computed it.
 * ``total_aporte``     = aporte_personal + aporte_patronal + secap + iece
-  (21.60% of the materia gravada at the verified rates).
+  (21.60% of the materia gravada at the verified rates).  Fondos de
+  reserva is NOT part of this total: it is a separate FRO obligation.
 
 The contribution math is delegated to ``l10n_ec_payroll_calc.iess_contributions``
 (full remuneration basis, cents rounding) — a single source of truth for
@@ -53,7 +62,11 @@ __all__ = [
     "CSV_ENCODING",
     "DEFAULT_RATES",
     "CSV_COLUMNS",
+    "ID_TYPE_CEDULA",
+    "ID_TYPE_PASSPORT",
     "is_cedula",
+    "is_passport",
+    "resolve_id_type",
     "build_planilla_rows",
     "validate_planilla_rows",
     "planilla_totals",
@@ -84,7 +97,9 @@ DEFAULT_RATES = {
 }
 
 # Internal column order → CSV header labels.
+# ``tipo_identificacion``: SRI/IESS catalog — 02 = cédula, 03 = pasaporte.
 CSV_COLUMNS = (
+    ("tipo_identificacion", "tipo identificacion"),
     ("cedula", "cedula"),
     ("apellidos_nombres", "apellidos y nombres"),
     ("cargo", "cargo"),
@@ -94,6 +109,7 @@ CSV_COLUMNS = (
     ("aporte_patronal", "aporte patronal 11.15%"),
     ("secap", "secap 0.5%"),
     ("iece", "iece 0.5%"),
+    ("fondos_reserva", "fondos de reserva 8.33%"),
     ("total_aporte", "total aporte"),
 )
 
@@ -103,8 +119,26 @@ _MONEY_FIELDS = (
     "aporte_patronal",
     "secap",
     "iece",
+    "fondos_reserva",
     "total_aporte",
 )
+
+# SRI/IESS identification-type codes (shared with iess_planilla_oficial:
+# 01 = RUC — employers only, never workers —, 02 = cédula, 03 = pasaporte).
+ID_TYPE_CEDULA = "02"
+ID_TYPE_PASSPORT = "03"
+
+# Accepted spellings for an explicit ``tipo_identificacion`` in a record.
+_ID_TYPE_ALIASES = {
+    "02": ID_TYPE_CEDULA,
+    "2": ID_TYPE_CEDULA,
+    "cedula": ID_TYPE_CEDULA,
+    "cédula": ID_TYPE_CEDULA,
+    "03": ID_TYPE_PASSPORT,
+    "3": ID_TYPE_PASSPORT,
+    "pasaporte": ID_TYPE_PASSPORT,
+    "passport": ID_TYPE_PASSPORT,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -137,6 +171,40 @@ def is_cedula(value):
     return check == int(digits[9])
 
 
+def is_passport(value):
+    """Passport number (SRI/IESS identification type 03): 4-20
+    ASCII alphanumeric characters or hyphens."""
+    text = str(value or "").strip()
+    if not 4 <= len(text) <= 20:
+        return False
+    return all(
+        ch == "-" or (ch.isascii() and ch.isalnum()) for ch in text
+    )
+
+
+def resolve_id_type(record):
+    """SRI/IESS identification type of a record: 02 = cédula, 03 = pasaporte.
+
+    An explicit ``tipo_identificacion`` in the record wins (aliases such as
+    "cedula"/"pasaporte" are accepted).  Otherwise the type is inferred from
+    the identification itself: exactly 10 digits (or empty) → cédula (02),
+    anything else → pasaporte (03).  A purely numeric passport must
+    therefore carry the explicit type.  Raises ``ValueError`` for an
+    unknown explicit code.
+    """
+    explicit = str(record.get("tipo_identificacion") or "").strip().lower()
+    if explicit:
+        code = _ID_TYPE_ALIASES.get(explicit)
+        if code is None:
+            raise ValueError(
+                "tipo_identificacion %r desconocido (use 02=cédula, "
+                "03=pasaporte)." % (record.get("tipo_identificacion"),)
+            )
+        return code
+    ident = str(record.get("cedula") or "").strip()
+    return ID_TYPE_CEDULA if not ident or ident.isdigit() else ID_TYPE_PASSPORT
+
+
 # ---------------------------------------------------------------------------
 # Row building / validation / totals / CSV
 # ---------------------------------------------------------------------------
@@ -146,13 +214,18 @@ def build_planilla_rows(records, rates=None):
 
     ``records``: iterable of dicts with keys ``cedula``,
     ``apellidos_nombres``, ``cargo``, ``dias_trabajados`` and ``sueldo``
-    (the materia gravada — full remuneration of the period).
+    (the materia gravada — full remuneration of the period).  Optional
+    keys: ``tipo_identificacion`` (02 = cédula / 03 = pasaporte; inferred
+    from the ID when absent — :func:`resolve_id_type`) and
+    ``fondos_reserva`` (already-computed FRO amount, CT arts. 196/197;
+    defaults to 0.0).
 
     ``rates``: optional dict overriding :data:`DEFAULT_RATES` (the Odoo
     wizard passes the live ``ir.config_parameter`` rates).
 
     Every contribution is computed on the FULL ``sueldo`` — LSS art. 11
-    has no ceiling. Raises ``ValueError`` for a negative sueldo.
+    has no ceiling. Raises ``ValueError`` for a negative sueldo or an
+    unknown explicit ``tipo_identificacion``.
     """
     merged = dict(DEFAULT_RATES)
     if rates:
@@ -169,6 +242,7 @@ def build_planilla_rows(records, rates=None):
         )
         rows.append(
             {
+                "tipo_identificacion": resolve_id_type(record),
                 "cedula": str(record.get("cedula") or "").strip(),
                 "apellidos_nombres": str(
                     record.get("apellidos_nombres") or ""
@@ -180,6 +254,9 @@ def build_planilla_rows(records, rates=None):
                 "aporte_patronal": contrib["patronal"],
                 "secap": contrib["secap"],
                 "iece": contrib["iece"],
+                "fondos_reserva": calc._money(
+                    float(record.get("fondos_reserva") or 0.0)
+                ),
                 "total_aporte": calc._money(
                     contrib["personal"]
                     + contrib["patronal"]
@@ -192,7 +269,11 @@ def build_planilla_rows(records, rates=None):
 
 
 def validate_planilla_rows(rows):
-    """Validate extract rows: cédula mod-10 + non-negative amounts.
+    """Validate extract rows: identification (cédula mod-10 / passport)
+    + non-negative amounts.
+
+    ``tipo_identificacion`` selects the check: 02 = cédula (mod-10),
+    03 = pasaporte (:func:`is_passport`); anything else is rejected.
 
     Returns the list of human-readable errors (empty when valid).
     No row is ever silently dropped — invalid rows are REJECTED with the
@@ -201,10 +282,24 @@ def validate_planilla_rows(rows):
     errors = []
     for index, row in enumerate(rows, start=1):
         cedula = row.get("cedula") or ""
-        if not is_cedula(cedula):
+        tipo = row.get("tipo_identificacion") or ID_TYPE_CEDULA
+        if tipo == ID_TYPE_PASSPORT:
+            if not is_passport(cedula):
+                errors.append(
+                    "Fila %d: pasaporte %r inválido (tipo identificación "
+                    "03 requiere 4-20 caracteres alfanuméricos)."
+                    % (index, cedula)
+                )
+        elif tipo == ID_TYPE_CEDULA:
+            if not is_cedula(cedula):
+                errors.append(
+                    "Fila %d: cédula %r inválida (dígito verificador mod-10 "
+                    "no verifica)." % (index, cedula)
+                )
+        else:
             errors.append(
-                "Fila %d: cédula %r inválida (dígito verificador mod-10 no "
-                "verifica)." % (index, cedula)
+                "Fila %d (%s): tipo de identificación %r inválido "
+                "(use 02=cédula, 03=pasaporte)." % (index, cedula, tipo)
             )
         if not (row.get("apellidos_nombres") or "").strip():
             errors.append(
@@ -237,6 +332,7 @@ def planilla_totals(rows):
         "aporte_patronal": 0.0,
         "secap": 0.0,
         "iece": 0.0,
+        "fondos_reserva": 0.0,
         "total_aporte": 0.0,
     }
     for row in rows:
@@ -285,6 +381,7 @@ def planilla_csv(rows, totals):
         "aporte_patronal",
         "secap",
         "iece",
+        "fondos_reserva",
         "total_aporte",
     ):
         buffer.write("# TOTAL;%s;%s\n" % (key, _fmt(totals[key])))

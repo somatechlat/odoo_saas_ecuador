@@ -319,6 +319,18 @@ class TestVacaciones(unittest.TestCase):
         # 6 months → 7.5 days
         self.assertEqual(calc.vacaciones_accrued_days(6, 0), 7.5)
 
+    def test_accrued_days_seniority_boundary_art_69(self):
+        # CT art. 69 (verbatim): "+1 day for each EXCEEDING year" granted
+        # to workers with MORE than five years ("por más de cinco años ...
+        # por cada uno de los años excedentes").  5 completed years = 15
+        # days; the FIRST extra day is earned with the 6th completed year.
+        self.assertEqual(calc.vacaciones_seniority_days(5), 0.0)
+        self.assertEqual(calc.vacaciones_seniority_days(6), 1.0)
+        self.assertEqual(calc.vacaciones_accrued_days(12, 5), 15.0)
+        self.assertEqual(calc.vacaciones_accrued_days(12, 6), 16.0)
+        # The extra is capped at +15 (total 30) — art. 69 last paragraph.
+        self.assertEqual(calc.vacaciones_seniority_days(20), 15.0)
+
     def test_accrued_days_seniority_cap(self):
         # 10 years → +5 days (capped at +15)
         self.assertEqual(calc.vacaciones_accrued_days(12, 10), 20.0)
@@ -338,6 +350,97 @@ class TestVacaciones(unittest.TestCase):
             calc.years_of_service(date(2020, 1, 1), date(2026, 6, 1)), 6
         )
         self.assertEqual(calc.months_of_service(None, date(2026, 1, 1)), 0)
+
+
+class TestVacacionesAging(unittest.TestCase):
+    """CT art. 75 (3-period accumulation cap) + art. 74 (100% surcharge)."""
+
+    def test_accumulation_cap_constant(self):
+        # CT art. 75: accumulation limited to 3 periods.
+        self.assertEqual(calc.VACATION_MAX_ACCUMULATION_YEARS, 3)
+
+    def test_surcharge_constant(self):
+        # CT art. 74: "recargo del cien por ciento" → ×2.
+        self.assertEqual(calc.VACATION_AGED_SURCHARGE_MULT, 2.0)
+
+    def test_aged_days_pay_double(self):
+        # 10 days, 4 of them aged past the art. 75 limit → 6 at 1× + 4 at 2×.
+        self.assertEqual(
+            calc.vacaciones_pay(480.0, 10, aged_days=4), 224.00
+        )
+        # Same with the art. 71 perceived base: 6,960/360 × (6 + 8).
+        self.assertEqual(
+            calc.vacaciones_pay(
+                480.0, 10, perceived_year=480.0 * 12 + 1200.0, aged_days=4
+            ),
+            270.67,
+        )
+
+    def test_all_days_aged_pay_double(self):
+        self.assertEqual(
+            calc.vacaciones_pay(480.0, 10, aged_days=10), 320.00
+        )
+
+    def test_fresh_days_unchanged(self):
+        self.assertEqual(
+            calc.vacaciones_pay(480.0, 10, aged_days=0), 160.00
+        )
+
+    def test_aged_days_validated(self):
+        with self.assertRaises(ValueError):
+            calc.vacaciones_pay(480.0, 10, aged_days=11)
+        with self.assertRaises(ValueError):
+            calc.vacaciones_pay(480.0, 10, aged_days=-1)
+
+
+class TestUtilidadesCap(unittest.TestCase):
+    """CT art. 97.1: individual participation capped at 24 SBU."""
+
+    def test_cap_constant(self):
+        self.assertEqual(calc.UTILIDADES_MAX_SBU, 24.0)
+
+    def test_cap_amount(self):
+        self.assertEqual(calc.utilidades_individual_cap(482.0), 11568.0)
+
+    def test_cap_rejects_negative(self):
+        with self.assertRaises(ValueError):
+            calc.utilidades_individual_cap(-1.0)
+        with self.assertRaises(ValueError):
+            calc.utilidades_individual_cap(482.0, max_sbu_multiple=-2.0)
+
+
+class TestAddMonths(unittest.TestCase):
+    """Calendar-month arithmetic used by the fondos de reserva window."""
+
+    def test_add_year(self):
+        self.assertEqual(
+            calc.add_months(date(2020, 1, 1), 12), date(2021, 1, 1)
+        )
+        self.assertEqual(
+            calc.add_months(date(2020, 6, 30), 12), date(2021, 6, 30)
+        )
+
+    def test_day_clamped_to_month_length(self):
+        # Jan 31 + 1 month → Feb 29 (2020 is a leap year).
+        self.assertEqual(
+            calc.add_months(date(2020, 1, 31), 1), date(2020, 2, 29)
+        )
+        # Jan 31 + 1 month in a non-leap year → Feb 28.
+        self.assertEqual(
+            calc.add_months(date(2021, 1, 31), 1), date(2021, 2, 28)
+        )
+
+    def test_cross_year_boundaries(self):
+        self.assertEqual(
+            calc.add_months(date(2020, 11, 15), 3), date(2021, 2, 15)
+        )
+        self.assertEqual(
+            calc.add_months(date(2020, 2, 29), -2), date(2019, 12, 29)
+        )
+
+    def test_rejects_missing_date(self):
+        with self.assertRaises(ValueError):
+            calc.add_months(None, 12)
 
 
 class TestAccountMaps(unittest.TestCase):

@@ -50,8 +50,8 @@ IESS_FIELD_WIDTHS_HEADER = (
 # Worker record (Type 2)
 IESS_FIELD_WIDTHS_WORKER = (
     ("record_type", 1),       # "2"
-    ("worker_id_type", 2),    # "02" = cédula
-    ("worker_id", 13),        # Cédula 10 digits + 3 filler
+    ("worker_id_type", 2),    # "02" = cédula | "03" = pasaporte
+    ("worker_id", 13),        # Cédula 10 digits / passport + filler
     ("worker_name", 60),      # Last names + first names
     ("position", 30),         # Job title
     ("days_worked", 2),       # Days (01-31)
@@ -61,7 +61,8 @@ IESS_FIELD_WIDTHS_WORKER = (
     ("secap", 10),            # SECAP (cents)
     ("iece", 10),             # IECE (cents)
     ("total", 10),            # Total aportes (cents)
-    ("filler", 32),           # spaces
+    ("reserve_funds", 10),    # Fondos de reserva 8.33% (cents, CT 196/197)
+    ("filler", 22),           # spaces
 )
 
 # Trailer (Type 3)
@@ -73,8 +74,9 @@ IESS_FIELD_WIDTHS_TRAILER = (
     ("total_employer", 14),   # Sum of employer contributions (cents)
     ("total_secap", 14),      # Sum of SECAP (cents)
     ("total_iece", 14),       # Sum of IECE (cents)
-    ("total_all", 14),        # Grand total (cents)
-    ("filler", 100),          # spaces
+    ("total_all", 14),        # Grand total aportes (cents)
+    ("total_reserve_funds", 14),  # Sum of fondos de reserva (cents)
+    ("filler", 86),           # spaces
 )
 
 
@@ -110,10 +112,19 @@ def _build_header(company_ruc, company_name, year, month, total_workers):
 
 
 def _build_worker_row(row):
-    """Build a Type 2 worker record from an internal planilla row."""
+    """Build a Type 2 worker record from an internal planilla row.
+
+    The identification type comes from the row (``tipo_identificacion``:
+    02 = cédula, 03 = pasaporte — same catalog as the header's 01 = RUC);
+    cédula is the default for rows built before that field existed.
+    The fondos de reserva provision of the period (CT arts. 196/197) is
+    emitted as its own cents column (``reserve_funds``), separate from the
+    21.60% ``total`` of the aportes.
+    """
+    id_type = row.get("tipo_identificacion") or internal.ID_TYPE_CEDULA
     parts = [
         "2",
-        "02",  # cédula
+        id_type,
         _pad_left(row.get("cedula", ""), 13),
         _pad_right(row.get("apellidos_nombres", ""), 60),
         _pad_right(row.get("cargo", ""), 30),
@@ -124,7 +135,8 @@ def _build_worker_row(row):
         _money_to_cents(row.get("secap")),
         _money_to_cents(row.get("iece")),
         _money_to_cents(row.get("total_aporte")),
-        " " * 32,
+        _money_to_cents(row.get("fondos_reserva")),
+        " " * 22,
     ]
     return "".join(parts)
 
@@ -140,7 +152,8 @@ def _build_trailer(rows, totals):
         _money_to_cents(totals.get("secap"), 14),
         _money_to_cents(totals.get("iece"), 14),
         _money_to_cents(totals.get("total_aporte"), 14),
-        " " * 100,
+        _money_to_cents(totals.get("fondos_reserva"), 14),
+        " " * 86,
     ]
     return "".join(parts)
 

@@ -54,6 +54,7 @@ class L10nEcPayrollPlanillaWizard(models.TransientModel):
     total_aporte_patronal = fields.Float("Total Patronal 11.15%", readonly=True)
     total_secap = fields.Float("Total SECAP 0.5%", readonly=True)
     total_iece = fields.Float("Total IECE 0.5%", readonly=True)
+    total_fondos_reserva = fields.Float("Total Fondos de Reserva", readonly=True)
     total_aporte = fields.Float("Total Aporte", readonly=True)
 
     # ------------------------------------------------------------------
@@ -98,15 +99,27 @@ class L10nEcPayrollPlanillaWizard(models.TransientModel):
         for slip in payslips:
             employee = slip.employee_id
             job = slip.contract_id.job_id or employee.job_id
+            # SRI/IESS tipo de identificación: 02 = cédula, 03 = pasaporte.
+            if employee.identification_id:
+                ident = employee.identification_id
+                id_type = planilla_export.ID_TYPE_CEDULA
+            else:
+                ident = employee.passport_id or ""
+                id_type = planilla_export.ID_TYPE_PASSPORT
             records.append(
                 {
-                    "cedula": employee.identification_id or "",
+                    "cedula": ident,
+                    "tipo_identificacion": id_type,
                     "apellidos_nombres": employee.name or "",
                     "cargo": job.name if job else "",
                     "dias_trabajados": slip.days_worked,
                     # Materia gravada: the stored contribution base is the
                     # FULL remuneration of the period (LSS art. 11).
                     "sueldo": slip.iess_contribution_base,
+                    # FRO of the period (CT arts. 196/197), already computed
+                    # by l10n_ec_payroll_calc.fondos_reserva_amount in the
+                    # payslip (8.33%, born after the first year of service).
+                    "fondos_reserva": slip.reserve_funds,
                 }
             )
         return records
@@ -155,6 +168,7 @@ class L10nEcPayrollPlanillaWizard(models.TransientModel):
                     "total_aporte_patronal": totals["aporte_patronal"],
                     "total_secap": totals["secap"],
                     "total_iece": totals["iece"],
+                    "total_fondos_reserva": totals["fondos_reserva"],
                     "total_aporte": totals["total_aporte"],
                 }
             )
@@ -165,6 +179,7 @@ class L10nEcPayrollPlanillaWizard(models.TransientModel):
         self.action_compute()
         rows = [
             {
+                "tipo_identificacion": line.tipo_identificacion,
                 "cedula": line.cedula,
                 "apellidos_nombres": line.apellidos_nombres,
                 "cargo": line.cargo,
@@ -174,6 +189,7 @@ class L10nEcPayrollPlanillaWizard(models.TransientModel):
                 "aporte_patronal": line.aporte_patronal,
                 "secap": line.secap,
                 "iece": line.iece,
+                "fondos_reserva": line.fondos_reserva,
                 "total_aporte": line.total_aporte,
             }
             for line in self.line_ids
@@ -188,6 +204,7 @@ class L10nEcPayrollPlanillaWizard(models.TransientModel):
                 "aporte_patronal": self.total_aporte_patronal,
                 "secap": self.total_secap,
                 "iece": self.total_iece,
+                "fondos_reserva": self.total_fondos_reserva,
                 "total_aporte": self.total_aporte,
             },
         )
@@ -265,7 +282,8 @@ class L10nEcPayrollPlanillaLine(models.TransientModel):
         required=True,
         ondelete="cascade",
     )
-    cedula = fields.Char("Cédula")
+    tipo_identificacion = fields.Char("Tipo Identificación (02/03)")
+    cedula = fields.Char("Cédula / Pasaporte")
     apellidos_nombres = fields.Char("Apellidos y Nombres")
     cargo = fields.Char("Cargo")
     dias_trabajados = fields.Float("Días Trabajados")
@@ -274,4 +292,5 @@ class L10nEcPayrollPlanillaLine(models.TransientModel):
     aporte_patronal = fields.Float("Aporte Patronal 11.15%")
     secap = fields.Float("SECAP 0.5%")
     iece = fields.Float("IECE 0.5%")
+    fondos_reserva = fields.Float("Fondos de Reserva 8.33%")
     total_aporte = fields.Float("Total Aporte")

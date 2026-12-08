@@ -29,6 +29,8 @@ Contribution base                LSS art. 11: materia de aportación = the
 Overtime rates/topes (art. 55)   CT art. 55: hora = sueldo/240; +50%
                                  suplementaria, +100% extraordinaria,
                                  +25% nocturna; 4 h/día y 12 h/semana.
+Art. 17 hour surcharge           CT art. 17: eventual/ocasional hour value
+                                 +35% (art_17_surcharge_factor).
 Deduction caps                   CT art. 91: remuneración inembargable
                                  salvo pensiones alimenticias (COEP);
                                  cuotas de crédito quirografario Biess.
@@ -48,7 +50,12 @@ Vacaciones                       CT arts. 69 (15 días + 1/año desde el 6º),
                                  71 (1/24 de TODO lo percibido: horas
                                  ordinarias, suplementarias, extraordinarias
                                  y retribuciones accesorias normales),
-                                 72 (irrenunciable), 73 (aviso 3 meses).
+                                 72 (irrenunciable), 73 (aviso 3 meses),
+                                 74 (recargo 100% por lo no gozado fuera
+                                 del límite de acumulación), 75 (la
+                                 acumulación se limita a 3 períodos).
+Utilidades                       CT art. 97.1: tope individual de la
+                                 participación = 24 SBU.
 Retención IR                     Res. NAC-DGERCGC25-00000043 (tabla 2026);
                                  proyección acumulada YTD (no mensual×12).
 ===============================  ==========================================
@@ -59,6 +66,7 @@ __all__ = [
     "iess_contributions",
     "hour_rate",
     "overtime_amount",
+    "art_17_surcharge_factor",
     "check_overtime_caps",
     "check_daily_overtime",
     "check_weekly_overtime",
@@ -75,7 +83,13 @@ __all__ = [
     "normalize_decimo_cuarto_region",
     "fondos_reserva_amount",
     "vacaciones_pay",
+    "vacaciones_seniority_days",
     "vacaciones_accrued_days",
+    "VACATION_MAX_ACCUMULATION_YEARS",
+    "VACATION_AGED_SURCHARGE_MULT",
+    "UTILIDADES_MAX_SBU",
+    "utilidades_individual_cap",
+    "add_months",
     "months_of_service",
     "years_of_service",
     "days_inclusive",
@@ -165,6 +179,21 @@ def overtime_amount(hours, monthly_wage, recargo_pct):
     if hours < 0:
         raise ValueError("Hours cannot be negative")
     return _money(hours * hour_rate(monthly_wage) * (1.0 + recargo_pct / 100.0))
+
+
+def art_17_surcharge_factor(surcharge_pct):
+    """CT art. 17: eventual/ocasional hour value surcharge factor.
+
+    "Los valores horarios se incrementarán en el treinta y cinco por
+    ciento (35%)": every hour-based amount — including the ordinary wage,
+    which is hours × valor hora — is multiplied by
+    ``1 + surcharge_pct / 100``.  ``surcharge_pct`` comes from the
+    contract type (eventual/ocasional: 35).
+    """
+    surcharge_pct = float(surcharge_pct)
+    if surcharge_pct < 0:
+        raise ValueError("Surcharge percentage cannot be negative")
+    return 1.0 + surcharge_pct / 100.0
 
 
 def check_daily_overtime(day_hours, max_per_day=4.0, label=""):
@@ -470,15 +499,36 @@ def fondos_reserva_amount(
 # 7. VACACIONES (CT art. 69 / KB_LABOR_TERMINATION.md §3.3)
 # ===========================================================================
 
-# CT art. 69: base 15 days/year; +1 day per completed year after year 5,
-# capped so the extra never exceeds 15 days (total max 30 days).
+# CT art. 69 (verbatim, Codificación 2005-017): "Todo trabajador tendrá
+# derecho a gozar anualmente de un período ininterrumpido de quince días de
+# descanso, incluidos los días no laborables.  Los trabajadores que hubieren
+# prestado servicios por MÁS DE CINCO AÑOS en la misma empresa o al mismo
+# empleador, tendrán derecho a gozar adicionalmente de un día de vacaciones
+# por cada uno de los AÑOS EXCEDENTES [...] Los días de vacaciones
+# adicionales por antigüedad no excederán de quince".
+#
+# Literal reading: the extra day is granted per EXCEEDING year after "más de
+# cinco años" — 5 completed years = 15 days (0 extra), the first extra day is
+# earned with the 6th completed year (16 days), extra capped at 15 days
+# (total max 30).
 VACATION_BASE_DAYS = 15.0
 VACATION_SENIORITY_AFTER_YEARS = 5
 VACATION_MAX_EXTRA_DAYS = 15.0
 
+# CT art. 75: vacation accumulation is limited to 3 periods (years) — days
+# accrued more than 3 years back that remain un-enjoyed are "aged" beyond
+# the legal accumulation cap.
+VACATION_MAX_ACCUMULATION_YEARS = 3
+# CT art. 74: the vacation portion the worker could NOT enjoy (outside the
+# art. 75 accumulation limit) is paid at termination with a 100% surcharge
+# ("con un recargo del cien por ciento") → multiplier 2.
+VACATION_AGED_SURCHARGE_MULT = 2.0
 
-def vacaciones_pay(monthly_wage, unused_days, perceived_year=None):
-    """Vacation pay per CT art. 71.
+
+def vacaciones_pay(
+    monthly_wage, unused_days, perceived_year=None, aged_days=0.0
+):
+    """Vacation pay per CT art. 71, with the CT art. 74 surcharge.
 
     The 15-day vacation period = 1/24 of **everything perceived** during
     a complete year (art. 71).  Therefore:
@@ -492,18 +542,49 @@ def vacaciones_pay(monthly_wage, unused_days, perceived_year=None):
     wages + horas suplementarias/extraordinarias + normal accessory pay)
     to use that legal base; when omitted the monthly wage is used.
 
+    ``aged_days`` (CT art. 74): days aged past the art. 75 accumulation
+    limit are paid with a 100% surcharge — they count DOUBLE
+    (``VACATION_AGED_SURCHARGE_MULT = 2``) in the payable amount.
+
     Note: the old formula ``monthly / 24 × days`` overpaid by 25%
     (the 1/24 factor applies to the 15-day PERIOD, not per day).
     """
     if unused_days < 0:
         raise ValueError("Unused vacation days cannot be negative")
+    if perceived_year is not None and perceived_year < 0:
+        raise ValueError("Perceived income cannot be negative")
+    if aged_days < 0 or aged_days > unused_days:
+        raise ValueError("aged_days must be between 0 and unused_days")
+    fresh_days = float(unused_days) - float(aged_days)
+    payable_days = (
+        fresh_days + VACATION_AGED_SURCHARGE_MULT * float(aged_days)
+    )
     if perceived_year is not None:
-        if perceived_year < 0:
-            raise ValueError("Perceived income cannot be negative")
         # Art. 71: perceived_year / 24 for 15 days → per-day = /360
-        return _money(float(perceived_year) / 360.0 * float(unused_days))
+        return _money(float(perceived_year) / 360.0 * payable_days)
     # Equivalent: monthly / 30 per day
-    return _money(float(monthly_wage) / 30.0 * float(unused_days))
+    return _money(float(monthly_wage) / 30.0 * payable_days)
+
+
+def vacaciones_seniority_days(
+    completed_years,
+    seniority_after_years=VACATION_SENIORITY_AFTER_YEARS,
+    max_extra_days=VACATION_MAX_EXTRA_DAYS,
+):
+    """Extra vacation days for seniority — CT art. 69 (single source of truth).
+
+    Art. 69 grants "+1 day for each EXCEEDING year" only to workers with
+    MORE than five years of service ("por más de cinco años [...] por cada
+    uno de los años excedentes").  Therefore 5 completed years → 0 extra
+    days (15 total) and the first extra day is earned with the 6th
+    completed year (16 total).  The extra never exceeds 15 days (30 total).
+
+    Shared by :func:`vacaciones_accrued_days`, the liquidación wizard and
+    the vacation ledger (``l10n_ec_vacation``) so every accrual applies the
+    same boundary.
+    """
+    extra_years = float(completed_years) - float(seniority_after_years)
+    return min(max(extra_years, 0.0), float(max_extra_days))
 
 
 def vacaciones_accrued_days(
@@ -516,22 +597,67 @@ def vacaciones_accrued_days(
     """Accrued vacation days at termination.
 
     * base: ``15 × (months worked ÷ 12)`` (KB_LABOR_TERMINATION §3.3)
-    * seniority: +1 day per completed year after year 5, capped at +15
-      (total never exceeds 30 days, CT art. 69 / vacation ledger rules).
+    * seniority: +1 day per EXCEEDING year after year 5 (first extra day
+      with the 6th completed year), capped at +15 (total never exceeds 30
+      days, CT art. 69) — see :func:`vacaciones_seniority_days`.
     """
     months = min(max(0.0, months_worked), 12.0)
     base = base_days * months / 12.0
-    extra = 0.0
-    if completed_years > seniority_after_years:
-        extra = min(
-            float(completed_years - seniority_after_years), max_extra_days
-        )
+    extra = vacaciones_seniority_days(
+        completed_years, seniority_after_years, max_extra_days
+    )
     return min(base + extra, base_days + max_extra_days)
+
+
+# ===========================================================================
+# 7bis. UTILIDADES — individual share cap (CT art. 97.1)
+# ===========================================================================
+
+# CT art. 97: 10% of the net profit is distributed among the workers;
+# art. 97 (1) limits the INDIVIDUAL share to 24 SBU ("El límite de la
+# participación individual no excederá del equivalente a veinticuatro
+# salarios básicos unificados del trabajador en general").
+UTILIDADES_MAX_SBU = 24.0
+
+
+def utilidades_individual_cap(sbu, max_sbu_multiple=UTILIDADES_MAX_SBU):
+    """Individual cap on the utilidades share: ``24 × SBU`` (CT art. 97.1)."""
+    if sbu < 0:
+        raise ValueError("SBU cannot be negative")
+    if max_sbu_multiple < 0:
+        raise ValueError("SBU multiple cannot be negative")
+    return _money(float(sbu) * float(max_sbu_multiple))
 
 
 # ===========================================================================
 # 8. SERVICE TIME
 # ===========================================================================
+
+def add_months(start_date, months):
+    """Calendar-month arithmetic with day-of-month clamping.
+
+    ``add_months(date(2020, 1, 31), 1) == date(2020, 2, 29)`` — the day is
+    clamped to the target month's length.  Pure stdlib (no dateutil) so the
+    library stays standalone-importable.
+    """
+    if not start_date:
+        raise ValueError("start_date is required")
+    months = int(months)
+    total = start_date.month - 1 + months
+    year = start_date.year + total // 12
+    month = total % 12 + 1
+    day = min(start_date.day, _monthrange(year, month))
+    return date(year, month, day)
+
+
+def _monthrange(year, month):
+    """Number of days in ``year``/``month`` (leap-year aware)."""
+    lengths = (
+        31, 29 if _is_leap(year) else 28, 31, 30, 31, 30,
+        31, 31, 30, 31, 30, 31,
+    )
+    return lengths[month - 1]
+
 
 def months_of_service(start_date, end_date):
     """Completed months between two dates (0 when end <= start)."""

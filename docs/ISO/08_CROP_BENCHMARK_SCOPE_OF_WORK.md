@@ -13,6 +13,7 @@
 | R1 | FertiGlobal Banana Program | Crop Management Program (CMP) | fertiglobal.com/cmp/banana-program/ | Manejo por etapas fenológicas, 8 tecnologías de nutrición/bioactivación, programa agronómico por cultivo |
 | R2 | CacaoX App | Smart Cacao Farm Management | cacaox.app | QR por árbol, tracking de cosechas (mazorcas), analytics por variedad, offline, moon phases, alertas |
 | R3 | FoodReady Coffee Guide | Benchmark 8 software coffee inventory | foodready.ai/guides/best-coffee-inventory-management-software/ | Lot traceability, roasting shrinkage 12-20%, HACCP/SQF/BRC, FIFO/FEFO, landed costs, BOM, mock recall <30min |
+| R4 | Symphony Plantation AI | Coffee Plantation ERP | symphonyplantation.ai/solutions/coffee-plantation-erp/ | Estate/block management, registros BKM de campo (labor + materiales), cosecha + compra a pequeños productores (cereza/grano verde), procesamiento natural/lavado/honey (humedad, pérdida de peso, rendimiento), trazabilidad EUDR (GPS de parcelas, balance de masa), pesaje/calidad (descuentos, grading), recolección selectiva de cereza roja por bloque, monitoreo de plagas/enfermedades (broca, roya), vivero/semilleros, manejo de sombra, contratos de venta + exportación multi-moneda |
 
 ---
 
@@ -142,7 +143,7 @@ l10n_ec.cacao.certification  — Certificaciones (Orgánico, Rainforest, Fair Tr
 
 ---
 
-## PARTE 3 — BENCHMARK: CAFÉ (R3: FoodReady + 8 soluciones)
+## PARTE 3 — BENCHMARK: CAFÉ (R3: FoodReady + 8 soluciones · R4: Symphony Plantation)
 
 ### 3.1 Qué hace el mercado (benchmark 8 soluciones)
 
@@ -162,7 +163,23 @@ l10n_ec.cacao.certification  — Certificaciones (Orgánico, Rainforest, Fair Tr
 | **Offline mobile** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **SCORE (FoodReady)** | **9.8** | 8.9 | 8.5 | 8.4 | 8.2 | 8.0 | 7.8 | 7.5 |
 
-### 3.2 Qué necesitamos en Odoo para café
+### 3.2 Symphony Plantation AI (R4) — Coffee Plantation ERP
+
+| Capacidad | Descripción | Nivel |
+|-----------|-------------|-------|
+| **Estate/block management** | Finca dividida en lotes/bloques (área, variedad, edad, productividad por bloque) | ⭐⭐⭐⭐⭐ |
+| **BKM field records** | Registros de campo de labores + insumos/materiales por bloque (Better-Known Methods) | ⭐⭐⭐⭐⭐ |
+| **Harvest + compra a productores** | Cosecha propia (estate) Y compra de cereza/grano verde a pequeños productores (smallholders) | ⭐⭐⭐⭐⭐ |
+| **Procesamiento** | Natural / lavado / honey con control de humedad, pérdida de peso y rendimiento por lote | ⭐⭐⭐⭐⭐ |
+| **EUDR traceability** | GPS de parcelas, balance de masa (mass balance), due diligence para exportación a la UE | ⭐⭐⭐⭐⭐ |
+| **Weighing & quality** | Pesaje con descuentos (humedad, defectos), grading/clasificación del grano | ⭐⭐⭐⭐⭐ |
+| **Recolección selectiva** | Picking selectivo de cereza roja por bloque (pasadas múltiples) | ⭐⭐⭐⭐⭐ |
+| **Pest/disease monitoring** | Monitoreo de broca del café (berry borer) y roya (leaf rust) por lote | ⭐⭐⭐⭐ |
+| **Nursery / seedlings** | Vivero: semillero, germinación, siembra, traspaso a campo | ⭐⭐⭐⭐ |
+| **Shade tree management** | Manejo de árboles de sombra (densidad, poda, especie) | ⭐⭐⭐⭐ |
+| **Sales contracts + export** | Contratos de venta, precios por calidad, exportación multi-moneda | ⭐⭐⭐⭐⭐ |
+
+### 3.3 Gap analysis: lo que necesitamos en Odoo para café
 
 | Feature | Estado actual Odoo | Gap | Prioridad |
 |---------|--------------------|-----|-----------|
@@ -180,8 +197,13 @@ l10n_ec.cacao.certification  — Certificaciones (Orgánico, Rainforest, Fair Tr
 | **Quality control** (puntaje SCA, humedad, defectos) | ❌ No existe | **ALTO** | P1 |
 | **Sensory logs** (taza, aroma, acidez, cuerpo) | ❌ No existe | MEDIO | P2 |
 | **Certifications** (Orgánico, Fair Trade, Rainforest, 4C) | ❌ No existe | MEDIO | P2 |
+| **EUDR support** (GPS plots, mass balance, due diligence) — NUEVO requisito (R4) | ❌ No existe | **CRÍTICO** | P0 |
+| **Selective picking per block** (recolección selectiva de cereza roja, pasadas múltiples) | ❌ No existe | **ALTO** | P1 |
+| **Nursery module** (vivero, semillero, germinación, siembra) | ❌ No existe | MEDIO | P2 |
+| **Farmer purchase module** (compra de cereza/grano verde a pequeños productores con pesaje y precio) | ❌ No existe | **ALTO** | P1 |
+| **Processing stages** (natural/lavado/honey con humedad, % pérdida y rendimiento cereza→grano verde) | 🟠 `mrp.bom` cubre merma de tostado; falta cereza→verde | **ALTO** | P1 |
 
-### 3.3 Especificación funcional — Módulo Café (`l10n_ec_coffee`)
+### 3.4 Especificación funcional — Módulo Café (`l10n_ec_coffee`)
 
 **Modelos requeridos:**
 
@@ -193,6 +215,14 @@ l10n_ec.coffee.blend          — Mezclas (proporción por lote de origen)
 l10n_ec.coffee.certification  — Certificaciones (Orgánico, Fair Trade, Rainforest, 4C, UTZ)
 l10n_ec.coffee.traceability   — Trazabilidad completa (finca → beneficio → secado → tostado → empaque → cliente)
 l10n_ec.coffee.landed_cost    — Costos de importación (flete, seguro, aduana, transporte local)
+
+Adiciones por R4 (Symphony Plantation) — NUEVOS requisitos:
+l10n_ec.coffee.plot           — Parcela/bloque con GPS (trazabilidad EUDR, balance de masa)
+l10n_ec.coffee.farm.purchase  — Compra a pequeños productores (cereza/grano verde: pesaje, calidad, precio)
+l10n_ec.coffee.processing     — Proceso natural/lavado/honey (humedad, % pérdida, rendimiento cereza→verde)
+l10n_ec.coffee.picking        — Recolección selectiva de cereza roja por bloque (pasadas múltiples)
+l10n_ec.coffee.nursery        — Vivero (semillero, germinación, siembra, traspaso a campo)
+l10n_ec.coffee.shade          — Manejo de árboles de sombra (especie, densidad, poda)
 ```
 
 **Conexiones obligatorias:**
@@ -212,6 +242,8 @@ l10n_ec.coffee.landed_cost    — Costos de importación (flete, seguro, aduana,
 - **Puntaje SCA** = suma(puntaje_taza × factor) / num_catas (80+ = specialty)
 - **% humedad** = (peso_húmedo - peso_seco) / peso_húmedo × 100 (ideal 10-12%)
 - **Rendimiento beneficio** = kg_café_seco / kg_cereza_fresca (típico 5-6:1)
+- **Rendimiento cereza→verde** (R4) = kg_grano_verde / kg_cereza_comprada por lote de proceso (natural/lavado/honey), con % pérdida de peso registrada por fase
+- **EUDR balance de masa** (R4) = kg_declarados_UE ≤ kg_trazables_GPS (por parcela, en el período)
 
 ---
 
@@ -286,6 +318,9 @@ C1. l10n_ec_coffee:
     - Landed cost allocation (flete, seguro, aduana)
     - Certification tracking
     - BOM integration (mrp.bom con % merma)
+    - R4 (Symphony): EUDR traceability (parcelas GPS + balance de masa)
+    - R4 (Symphony): farmer purchase (compra cereza/grano verde a productores)
+    - R4 (Symphony): processing stages (natural/lavado/honey, rendimiento cereza→verde)
     - Tests: 30+
 ```
 
@@ -402,13 +437,15 @@ D2. Integration tests:
 
 ## PARTE 5 — RESUMEN EJECUTIVO
 
-### Lo que los 3 benchmarks demuestran:
+### Lo que los 4 benchmarks demuestran:
 
 1. **Banano (FertiGlobal)**: El manejo por ETAPA FENOLÓGICA es el core. Sin esto, no hay programación agronómica real. Necesitamos: plot → growth stage → treatment plan → harvest → yield.
 
 2. **Cacao (CacaoX)**: El QR POR ÁRBOL + analytics de productividad es lo que separa un "ERP genérico" de un "sistema de precisión agrícola". Necesitamos: tree QR → harvest per tree → variety analytics → underperformer alerts.
 
 3. **Café (FoodReady benchmark)**: La TRAZABILIDAD + % MERMA + QUALITY CONTROL son los 3 pilares. Sin mock recall <30 min y sin % merma en BOM, no hay compliance serio. Necesitamos: coffee lot → quality → roasting batch (with shrinkage) → traceability chain → mock recall.
+
+4. **Café finca (Symphony Plantation, R4)**: The ERP must handle BOTH estate-grown AND smallholder-purchased coffee with source-plot traceability for EUDR. El ERP debe manejar café DE PLANTACIÓN PROPIA y COMPRADO A PEQUEÑOS PRODUCTORES, ambos con trazabilidad por parcela de origen (GPS + balance de masa) para EUDR. Sin módulo de compra a productores + trazabilidad de parcela + procesamiento con rendimiento cereza→verde, no hay exportación de café a la UE.
 
 ### Inversión total estimada:
 - **8 semanas** de desarrollo

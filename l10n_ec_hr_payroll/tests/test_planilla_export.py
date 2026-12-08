@@ -43,14 +43,16 @@ BAD_CEDULA = "1710034067"                # 10 digits, wrong check digit
 
 
 def _record(cedula=GOOD_CEDULA, name="Pérez, Ana", cargo="Operario",
-            dias=30.0, sueldo=1000.0):
-    return {
+            dias=30.0, sueldo=1000.0, **extra):
+    record = {
         "cedula": cedula,
         "apellidos_nombres": name,
         "cargo": cargo,
         "dias_trabajados": dias,
         "sueldo": sueldo,
     }
+    record.update(extra)
+    return record
 
 
 class TestRowMath(unittest.TestCase):
@@ -122,6 +124,72 @@ class TestCedulaValidation(unittest.TestCase):
         self.assertEqual(planilla.validate_planilla_rows(rows), [])
 
 
+class TestIdentificacionYFondos(unittest.TestCase):
+    """tipo_identificacion (02=cédula / 03=pasaporte) + fondos_reserva."""
+
+    def test_tipo_identificacion_cedula_inferido(self):
+        (row,) = planilla.build_planilla_rows([_record()])
+        self.assertEqual(row["tipo_identificacion"], "02")
+
+    def test_tipo_identificacion_pasaporte_inferido_y_valido(self):
+        (row,) = planilla.build_planilla_rows([_record(cedula="A1234567")])
+        self.assertEqual(row["tipo_identificacion"], "03")
+        self.assertEqual(planilla.validate_planilla_rows([row]), [])
+
+    def test_tipo_identificacion_explicito(self):
+        # A purely numeric passport must carry the explicit type.
+        (row,) = planilla.build_planilla_rows(
+            [_record(cedula="123456789012", tipo_identificacion="03")]
+        )
+        self.assertEqual(row["tipo_identificacion"], "03")
+        self.assertEqual(planilla.validate_planilla_rows([row]), [])
+        (row2,) = planilla.build_planilla_rows(
+            [_record(cedula="A1234567", tipo_identificacion="pasaporte")]
+        )
+        self.assertEqual(row2["tipo_identificacion"], "03")
+
+    def test_tipo_identificacion_desconocido_rechazado(self):
+        with self.assertRaises(ValueError):
+            planilla.build_planilla_rows(
+                [_record(tipo_identificacion="01")]
+            )
+
+    def test_pasaporte_invalido_flagged(self):
+        (row,) = planilla.build_planilla_rows([_record(cedula="A1234567")])
+        row["cedula"] = "AB"  # too short
+        errors = planilla.validate_planilla_rows([row])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("pasaporte", errors[0])
+
+    def test_fondos_reserva_carry_totals_and_round_trip(self):
+        (row,) = planilla.build_planilla_rows(
+            [_record(sueldo=1000.0, fondos_reserva=83.30)]
+        )
+        self.assertEqual(row["fondos_reserva"], 83.30)
+        totals = planilla.planilla_totals([row])
+        self.assertEqual(totals["fondos_reserva"], 83.30)
+        # FRO is NOT part of the 21.60% IESS total.
+        self.assertEqual(totals["total_aporte"], 216.0)
+        text = planilla.planilla_csv([row], totals)
+        self.assertIn("# TOTAL;fondos_reserva;83.30", text)
+        parsed = planilla.parse_planilla_csv(text)
+        self.assertAlmostEqual(
+            parsed["rows"][0]["fondos_reserva"], 83.30, places=2
+        )
+        self.assertAlmostEqual(
+            parsed["totals"]["fondos_reserva"], 83.30, places=2
+        )
+
+    def test_fondos_reserva_defaults_to_zero_and_rejects_negative(self):
+        (row,) = planilla.build_planilla_rows([_record()])
+        self.assertEqual(row["fondos_reserva"], 0.0)
+        (row2,) = planilla.build_planilla_rows(
+            [_record(fondos_reserva=-1.0)]
+        )
+        errors = planilla.validate_planilla_rows([row2])
+        self.assertTrue(any("fondos_reserva" in e for e in errors))
+
+
 class TestTotalsAndCsv(unittest.TestCase):
 
     def test_totals_block_sums(self):
@@ -142,9 +210,8 @@ class TestTotalsAndCsv(unittest.TestCase):
         text = planilla.planilla_csv(rows, planilla.planilla_totals(rows))
         self.assertTrue(text.startswith("# "))
         self.assertIn("EXTRACTO INTERNO", text)
-        self.assertIn(
-            "FORMATO OFICIAL IESS PENDIENTE DE VERIFICACIÓN (PHASE D)", text
-        )
+        self.assertIn("NO constituye el formato oficial", text)
+        self.assertIn("iess_planilla_oficial.py", text)
         self.assertIn("delimitador ';'", text)
         self.assertIn("codificación utf-8", text)
 

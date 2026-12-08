@@ -31,11 +31,13 @@
                         <field name="total_aporte_patronal"/>
                         <field name="total_secap"/>
                         <field name="total_iece"/>
+                        <field name="total_fondos_reserva"/>
                         <field name="total_aporte"/>
                     </group>
                 </group>
                 <field name="line_ids">
                     <list editable="bottom" create="false" delete="false">
+                        <field name="tipo_identificacion"/>
                         <field name="cedula"/>
                         <field name="apellidos_nombres"/>
                         <field name="cargo"/>
@@ -45,6 +47,7 @@
                         <field name="aporte_patronal"/>
                         <field name="secap"/>
                         <field name="iece"/>
+                        <field name="fondos_reserva"/>
                         <field name="total_aporte"/>
                     </list>
                 </field>

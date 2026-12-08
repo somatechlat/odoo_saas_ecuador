@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- ============================================================
+             External bank / BIESS loan configuration parameters.
+             Legal base: BIESS Manual de Crédito (quota 30% haberes líquidos,
+             rate bands), CT Art. 91 (inembargabilidad), CT Art. 107
+             (discount priority).
+             ============================================================ -->
+        <record id="cfg_biess_quota_cap" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_quota_cap_percent</field>
+            <field name="value">30.0</field>
+        </record>
+        <record id="cfg_biess_quirografario_min" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_quirografario_min_rate</field>
+            <field name="value">6.50</field>
+        </record>
+        <record id="cfg_biess_quirografario_max" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_quirografario_max_rate</field>
+            <field name="value">12.99</field>
+        </record>
+        <record id="cfg_biess_hipotecario_min" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_hipotecario_min_rate</field>
+            <field name="value">2.99</field>
+        </record>
+        <record id="cfg_biess_hipotecario_max" model="ir.config_parameter">
+            <field name="key">l10n_ec.biess_hipotecario_max_rate</field>
+            <field name="value">8.74</field>
+        </record>
+    </data>
+</odoo>

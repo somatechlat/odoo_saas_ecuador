@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_bank_loan_user,bank.loan user,model_l10n_ec_bank_loan,base.group_user,1,0,0,0
+access_bank_loan_hr,bank.loan hr,model_l10n_ec_bank_loan,hr.group_hr_user,1,1,1,1

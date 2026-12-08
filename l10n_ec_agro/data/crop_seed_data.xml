@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- ============================================================
+             FROZEN shared crop codes — production seed (NOT demo).
+
+             `l10n_ec.crop.catalog` (l10n_ec_crop_base) is the FROZEN
+             cross-system registry (SomaPDB ProductProfile.crop_type maps
+             to its `code`; MiMo-SFT contract).  `stock.lot.l10n_ec_crop_type`
+             is a Many2one to THIS model (l10n_ec.agro.crop), so the frozen
+             codes must exist here as rows for lots to carry them.
+
+             These rows are the FK MIRROR of the frozen registry:
+               * code values are byte-for-byte the frozen strings
+                 (banana / plantain / cacao / coffee) — never upcased;
+               * every frozen code MUST have a row here — locked by
+                 l10n_ec_agro/tests/test_crop_mirror_standalone.py;
+               * names mirror l10n_ec_crop_base/data/crop_catalog_data.xml.
+
+             Without this seed the crop catalog is EMPTY on production
+             databases (the only rows used to live in demo data) and no
+             production lot can be registered at all.
+             ============================================================ -->
+
+        <record id="seed_crop_banana" model="l10n_ec.agro.crop">
+            <field name="name">Banano</field>
+            <field name="code">banana</field>
+        </record>
+
+        <record id="seed_crop_plantain" model="l10n_ec.agro.crop">
+            <field name="name">Plátano</field>
+            <field name="code">plantain</field>
+        </record>
+
+        <record id="seed_crop_cacao" model="l10n_ec.agro.crop">
+            <field name="name">Cacao</field>
+            <field name="code">cacao</field>
+        </record>
+
+        <record id="seed_crop_coffee" model="l10n_ec.agro.crop">
+            <field name="name">Café</field>
+            <field name="code">coffee</field>
+        </record>
+    </data>
+</odoo>

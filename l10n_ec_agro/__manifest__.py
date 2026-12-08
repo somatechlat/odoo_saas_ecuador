@@ -37,10 +37,11 @@ Diseño: docs/srs/SRS_VERTICAL_AGRO_TRACEABILITY.md (§6).
     "license": "LGPL-3",
     "depends": [
         "l10n_ec_base", "l10n_ec_stock", "l10n_ec_quality",
-        "l10n_ec_vertical", "stock", "mrp", "sale",
+        "l10n_ec_vertical", "l10n_ec_crop_base", "stock", "mrp", "sale",
     ],
     "data": [
         "security/ir.model.access.csv",
+        "data/crop_seed_data.xml",
         "views/l10n_ec_agro_views.xml",
     ],
     "demo": [

@@ -96,7 +96,22 @@ class L10nEcAgroAnalysis(models.Model):
     certificate = fields.Binary(string="Certificado", attachment=True)
     analysis_date = fields.Date(string="Fecha", required=True, default=fields.Date.context_today)
     company_id = fields.Many2one(related="lot_id.company_id", store=True, index=True)
+    client_ref = fields.Char(
+        string="Client Reference",
+        index=True,
+        help="Idempotency key from the caller (MCP/outbox). Retries with the "
+             "same key never create a second event.",
+    )
     display_name = fields.Char(compute="_compute_display_name")
+
+    _sql_constraints = [
+        (
+            "company_client_ref_uniq",
+            "unique(company_id, client_ref)",
+            "Ya existe un análisis con este client_ref para la empresa (la "
+            "clave de idempotencia es única por empresa).",
+        ),
+    ]
 
     @api.depends("analyte")
     def _compute_panel(self):

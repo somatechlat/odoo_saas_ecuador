@@ -8,3 +8,4 @@ from . import test_cycle
 from . import test_lab_gate
 from . import test_events_immutable
 from . import test_guardrails
+from . import test_crop_seed

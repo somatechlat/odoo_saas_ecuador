@@ -20,7 +20,14 @@ class L10nEcAgroCrop(models.Model):
     _check_company_auto = True
 
     name = fields.Char(string="Cultivo", required=True, translate=True, index=True)
-    code = fields.Char(string="Código", size=32, help="Código corto estable (ej. CAFE, CACAO).")
+    code = fields.Char(
+        string="Código", size=32,
+        help="Código corto estable. Los códigos compartidos congelados "
+             "(banana, plantain, cacao, coffee) viven en l10n_ec.crop.catalog "
+             "y se reflejan aquí byte a byte (ver data/crop_seed_data.xml y el "
+             "test de espejo); extensiones locales pueden usar otra "
+             "convención (ej. ORTIGA).",
+    )
     active = fields.Boolean(default=True)
 
     _sql_constraints = [

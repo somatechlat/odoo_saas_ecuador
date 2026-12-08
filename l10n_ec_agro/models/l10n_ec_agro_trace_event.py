@@ -46,7 +46,22 @@ class L10nEcAgroTraceEvent(models.Model):
     company_id = fields.Many2one(
         related="lot_id.company_id", store=True, index=True
     )
+    client_ref = fields.Char(
+        string="Client Reference",
+        index=True,
+        help="Idempotency key from the caller (MCP/outbox). Retries with the "
+             "same key never create a second event.",
+    )
     display_name = fields.Char(compute="_compute_display_name")
+
+    _sql_constraints = [
+        (
+            "company_client_ref_uniq",
+            "unique(company_id, client_ref)",
+            "Ya existe un evento de trazabilidad con este client_ref para la "
+            "empresa (la clave de idempotencia es única por empresa).",
+        ),
+    ]
 
     @api.depends("lot_id", "stage", "event_date")
     def _compute_display_name(self):

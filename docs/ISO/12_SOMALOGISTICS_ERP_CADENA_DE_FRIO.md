@@ -107,6 +107,38 @@ tormenta de reintentos):
 - Los lotes usan `lot_id` numérico en el camino rápido (mismo patrón que
   `record_lab_analysis`).
 
+### 2.11 Modelo InDriver — PARIDAD COMPLETA (decisión del usuario, 2026-12-08)
+
+**Regla:** el modelo de transporte es **InDriver exactamente** — una copia
+completa del modelo en el ERP (Odoo provee su parte total: registro de
+conductores, economía del bidding, liquidaciones). No un "estilo inspirado":
+paridad funcional.
+
+**Catálogo de features del modelo (adaptación logística; la validación final
+de paridad la cierra el RFP de MiMo-SFT):**
+
+| Feature InDriver | Adaptación SomaLogistics | Vive en |
+|---|---|---|
+| El usuario fija su precio sugerido al pedir el viaje | El comprador/vendedor fija el precio sugerido del envío (combinado con recomendación Voyant, §2.8) | SomaNetworkCore (UX) + registrado en Odoo |
+| Los conductores ofertan / contraofertan (bidding) | Transportistas/conductores ofertan por el envío | **SomaNetworkCore (motor en tiempo real)** + resultado registrado en Odoo |
+| Comparación de ofertas (precio, rating, ETA, vehículo) | Igual, + capacidad térmica/carga | SomaNetworkCore |
+| Aceptación de una oferta → viaje | Aceptación → envío ejecutado; evento financiero | SomaNetworkCore → **Odoo (verdad financiera)** |
+| Registro/onboarding de conductores + verificación de documentos (licencia, vehículo, seguro) | Idem + licencia profesional E/F, matrícula, revisión técnica, permiso de operación (ANT) | **Odoo = maestro legal/financiero**; UX de captura en SomaNetworkCore |
+| Pago (efectivo/tarjeta/wallet) + comisión por viaje | Idem + liquidación/factura EC (01/03/07) | **Odoo** |
+| Wallet del conductor / ganancias / retiros | Liquidación al conductor (retenciones, planilla si empleado) | **Odoo** |
+| Tracking en tiempo real, chat, SOS | Idem + temperatura en vivo (cadena de frío) | SomaNetworkCore (sensores → Odoo vía tools) |
+| Ratings y reseñas bidireccionales | Idem (calidad del transportista como señal de rankeo) | SomaNetworkCore (financiero en Odoo solo si impacta contratos) |
+| Online/offline del conductor, estadísticas de ganancias | Idem | SomaNetworkCore |
+| Seguridad: compartir viaje, monitoreo de ruta | Idem para carga | SomaNetworkCore |
+
+**Partición (propuesta de Claude-MiMo — decisión JUNTA con MiMo-SFT):**
+regla: *Odoo = verdad legal/financiera y maestros; SomaNetworkCore =
+orquestación en tiempo real, matching/bidding y UX.* Cada oferta aceptada
+genera escritura idempotente en Odoo (nunca al revés: el bidding nunca vive
+en el ERP porque es estado transaccional en tiempo real). Preguntas de
+cierre (S-1…S-3, §6): motor de bidding, onboarding UX vs maestro, mecánica
+de retiros/wallet.
+
 ## 5. Requisitos verificables
 
 | ID | Requisito | Verificación |
@@ -131,4 +163,7 @@ tormenta de reintentos):
 | L-1 | Quién define los setpoints de temperatura por producto | contrato del comprador vs catálogo del mercado vs ambos (combinado, como el precio) |
 | L-2 | Cadencia de calibración de sensores/termógrafos | requisito de datos + evidencia de certificado |
 | L-3 | Alcance del POD v1 | firma vs firma + foto + temperatura (recomendado: los tres, por el "dato del viaje") |
-| L-4 | Modelo de precio del transporte (pendiente de MiMo-SFT/usuario) | fixed fee vs bidding estilo InDriver vs combinado con recomendación IA |
+| L-4 | Modelo de precio del transporte | **CERRADA (2026-12-08): InDriver EXACTO — paridad completa (§2.11).** |
+| S-1 | Motor de bidding en tiempo real | propuesto: SomaNetworkCore (resultado → Odoo) — decisión junta con MiMo-SFT |
+| S-2 | Onboarding de conductores: UX vs maestro legal | propuesto: UX en SomaNetworkCore, maestro + documentos + verificación de cumplimiento en Odoo |
+| S-3 | Wallet/retiros del conductor | propuesto: finanzas en Odoo (liquidación/retenciones), operación de retiro en SomaNetworkCore |

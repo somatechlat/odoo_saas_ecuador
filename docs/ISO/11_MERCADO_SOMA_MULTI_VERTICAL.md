@@ -184,7 +184,11 @@ combinado, no excluyente.
 3. **Tasas y porcentajes = parámetros de configuración del operador**
    (wizard/registry). El sistema **nunca inventa** valores: se despliegan con
    las tarifas contractualmente acordadas.
-4. **Fiscal EC:** fees y comisiones son **ingreso por servicios** del operador
+4. **Incidente del cobro (decisión del usuario, 2026-12-08): lo paga EL
+   USUARIO** — el usuario de la plataforma soporta el fee o la comisión (lo
+   que corresponda a la operación). Confirmación pedida al agente SFT
+   (decisión junta). **Fiscal EC:** fees y comisiones son **ingreso por
+   servicios** del operador
    de la plataforma → factura electrónica (01) + IVA y retenciones aplicables
    según law pack; el pagador registra el gasto con la retención
    correspondiente. **Nunca fee sin factura.** Cada comisión es auditable por

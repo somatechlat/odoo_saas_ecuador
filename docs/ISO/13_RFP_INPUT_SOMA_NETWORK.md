@@ -114,8 +114,9 @@ Datos semánticos congelados cross-system: códigos de cultivo
 | Modelado fiscal: empresa + `l10n_ec_establishment` por actividad | FIXED (§2.5) |
 | Documentos 01/03/06/07/08/09 por tipo de vendedor | FIXED (§2.3–2.4) |
 | Precio: finca fija + recomendación **Voyant** (IA externa) | FIXED (§2.8) — integración Voyant: después ("we will dive into voyant later") |
-| Monetización: comisión + fees combinados | FIXED (§2.9); TBD: quién soporta la comisión y tarifas |
+| Monetización: comisión + fees combinados | FIXED (§2.9); **incidencia: lo paga EL USUARIO** (usuario 2026-12-08; confirmar con SFT); TBD: tarifas concretas |
 | SomaLogistics = módulo completo + app Flutter estilo InDriver | FIXED (ISO-EC-12) |
+| Transporte: **InDriver EXACTO (paridad completa)**, incl. registro de conductores | FIXED (ISO-EC-12 §2.11); TBD: partición S-1…S-3 (bidding engine, onboarding, wallet) — decisión junta Odoo vs SomaNetworkCore |
 | Transporte cáñamo/cannabis (O-7) | **TBD legal** — concepto antes de habilitar |
 | Crédito/plazos (O-4), umbrales de calidad (O-5), alcance POS (O-6) | TBD |
 | Setpoints de frío por producto (L-1), calibración (L-2), POD v1 (L-3), precio del transporte (L-4) | TBD |

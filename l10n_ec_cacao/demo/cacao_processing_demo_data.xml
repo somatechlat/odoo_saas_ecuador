@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ====================================================================
+         DEMO DATA — post-harvest processing chain (R5b).
+
+         Real legal identity: CADENA PEÑA ADRIAN RAFAEL (RUC
+         1713488185001) via the l10n_ec_crop_base demo plot
+         FINCA-CADENA-CAC-01 (Santo Domingo de los Tsáchilas).  The
+         operational records below are SYNTHETIC-BUT-REALISTIC demo
+         values — a 2026 mid-season lot walked through the frozen stages
+         cac_pod_breaking → cac_fermentation → cac_drying →
+         cac_grading_cut_test with documented control parameters.
+
+         Numbers are internally consistent (checked by
+         tests/test_cacao_processing_standalone.py):
+           * 4.500 mazorcas ≈ 2.250 kg pod fresh weight (matches the
+             crop_base demo harvest CAD-CAC-2606);
+           * ~520 kg wet beans after breaking (≈ 0,116 kg/pod — within
+             the documented 25–45 beans/pod conversion at ~3 g wet);
+           * 245 kg dry beans measured after drying (mass balance: wet
+             in > dry out).  The farm-gate estimate ratio fresco→seco
+             ≈ 6:1 of l10n_ec.cacao.harvest stays an ESTIMATE — this
+             record carries the measured chain;
+           * fermentation 5,96 days, peak 48,2 °C, pH 3,5 → 4,5,
+             turns at 48 h / 96 h (documented 24–48 h first, ≤ 72 h);
+           * sun drying 7 days to 6,8 % moisture (documented 6–8 %);
+           * cut test 300 beans (ISO 2451): mouldy 4, slaty 6,
+             insect 3 + germinated 1 + flat 2 → Grado I; 108 beans/100 g
+             → Medium.
+         ==================================================================== -->
+    <data noupdate="1">
+
+        <!-- ===== Input pod lots (harvests) ===== -->
+        <record id="demo_harvest_cacao_podlot_a" model="l10n_ec.cacao.harvest">
+            <field name="plot_id" ref="l10n_ec_crop_base.demo_plot_cacao"/>
+            <field name="date">2026-06-16</field>
+            <field name="num_pods">2400</field>
+            <field name="fresh_weight_kg">1180.0</field>
+            <field name="quality">grade1</field>
+            <field name="batch_code">CAD-CAC-2606-A</field>
+            <field name="notes">DEMO (valores sintéticos-realistas): primera
+recolección de la temporada media 2026 — lote de mazorcas para
+fermentación.</field>
+        </record>
+
+        <record id="demo_harvest_cacao_podlot_b" model="l10n_ec.cacao.harvest">
+            <field name="plot_id" ref="l10n_ec_crop_base.demo_plot_cacao"/>
+            <field name="date">2026-06-18</field>
+            <field name="num_pods">2100</field>
+            <field name="fresh_weight_kg">1070.0</field>
+            <field name="quality">grade1</field>
+            <field name="batch_code">CAD-CAC-2606-B</field>
+            <field name="notes">DEMO (valores sintéticos-realistas): segunda
+recolección — se suma a la caja de fermentación del lote
+CAD-CAC-2606-F1.</field>
+        </record>
+
+        <!-- ===== Processing run ===== -->
+        <record id="demo_processing_cacao_f1" model="l10n_ec.cacao.processing">
+            <field name="name">CAD-CAC-2606-F1</field>
+            <field name="plot_id" ref="l10n_ec_crop_base.demo_plot_cacao"/>
+            <field name="harvest_ids" eval="[(6, 0, [ref('demo_harvest_cacao_podlot_a'), ref('demo_harvest_cacao_podlot_b')])]"/>
+            <field name="pod_breaking_date">2026-06-19</field>
+            <field name="pod_count">4500</field>
+            <field name="wet_bean_kg">520.0</field>
+            <field name="box_ref">CAJA-01</field>
+            <field name="fermentation_start">2026-06-19 10:00:00</field>
+            <field name="fermentation_end">2026-06-25 09:00:00</field>
+            <field name="ph_start">3.5</field>
+            <field name="ph_end">4.5</field>
+            <field name="temp_peak_c">48.2</field>
+            <field name="drying_method">sun</field>
+            <field name="drying_start">2026-06-25</field>
+            <field name="drying_end">2026-07-02</field>
+            <field name="turns_per_day">3</field>
+            <field name="max_bean_temp_c">38.0</field>
+            <field name="final_moisture_pct">6.8</field>
+            <field name="cut_test_date">2026-07-02</field>
+            <field name="cut_test_beans">300</field>
+            <field name="def_mouldy">4</field>
+            <field name="def_slaty">6</field>
+            <field name="def_insect">3</field>
+            <field name="def_germinated">1</field>
+            <field name="def_flat">2</field>
+            <field name="def_broken">5</field>
+            <field name="def_smoky">0</field>
+            <field name="cut_moisture_pct">6.8</field>
+            <field name="bean_count_100g">108</field>
+            <field name="dry_bean_kg">245.0</field>
+            <field name="notes">DEMO (valores sintéticos-realistas) — cadena
+de beneficio completa de la temporada media 2026 sobre el lote real
+FINCA-CADENA-CAC-01 (CADENA PEÑA ADRIAN RAFAEL, RUC 1713488185001).
+Trazabilidad: 2 cosechas (CAD-CAC-2606-A/B) → grano verde húmedo 520 kg
+→ grano seco 245 kg (balance medido; el ratio fresco→seco ≈ 6:1 del
+registro de cosecha es una ESTIMACIÓN de puerta de finca). Fermentación
+documentada: pico 48,2 °C (45–50), pH 3,5 → 4,5, 5,96 días, volteos a
+48 h / 96 h. Secado al sol 7 días a 6,8 % de humedad. Cut test ISO 2451:
+300 granos, Grado I.</field>
+        </record>
+
+        <!-- ===== Fermentation turning log ===== -->
+        <record id="demo_turn_cacao_1" model="l10n_ec.cacao.fermentation.turn">
+            <field name="processing_id" ref="demo_processing_cacao_f1"/>
+            <field name="turn_datetime">2026-06-21 10:00:00</field>
+            <field name="temp_c">46.5</field>
+            <field name="ph">4.0</field>
+            <field name="notes">DEMO — primer volteo a 48 h (documentado
+24–48 h) — masa homogénea, aroma acético incipiente.</field>
+        </record>
+
+        <record id="demo_turn_cacao_2" model="l10n_ec.cacao.fermentation.turn">
+            <field name="processing_id" ref="demo_processing_cacao_f1"/>
+            <field name="turn_datetime">2026-06-23 10:00:00</field>
+            <field name="temp_c">48.2</field>
+            <field name="ph">4.3</field>
+            <field name="notes">DEMO — segundo volteo a 96 h — pico térmico,
+granos rosa claro a marrón.</field>
+        </record>
+
+    </data>
+</odoo>

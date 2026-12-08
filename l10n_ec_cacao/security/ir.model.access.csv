@@ -7,3 +7,7 @@ access_cacao_harvest_user,cacao.harvest user,model_l10n_ec_cacao_harvest,base.gr
 access_cacao_harvest_manager,cacao.harvest manager,model_l10n_ec_cacao_harvest,base.group_system,1,1,1,1
 access_cacao_health_user,cacao.health user,model_l10n_ec_cacao_health,base.group_user,1,1,1,0
 access_cacao_health_manager,cacao.health manager,model_l10n_ec_cacao_health,base.group_system,1,1,1,1
+access_cacao_processing_user,cacao.processing user,model_l10n_ec_cacao_processing,base.group_user,1,1,1,0
+access_cacao_processing_manager,cacao.processing manager,model_l10n_ec_cacao_processing,base.group_system,1,1,1,1
+access_cacao_ferm_turn_user,cacao.fermentation.turn user,model_l10n_ec_cacao_fermentation_turn,base.group_user,1,1,1,0
+access_cacao_ferm_turn_manager,cacao.fermentation.turn manager,model_l10n_ec_cacao_fermentation_turn,base.group_system,1,1,1,1

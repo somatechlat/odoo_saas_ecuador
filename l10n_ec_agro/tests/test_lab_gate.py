@@ -47,8 +47,8 @@ class TestAgroLabGate(common.TransactionCase):
             Quant._update_available_quantity(product, cls.stock_loc, 10.0, lot_id=lot)
             return product, lot
 
-        cls.product_bad, cls.lot_bad = _lot_flow("LOTE-BAD", "Humedad", 18.0, 12.0)
-        cls.product_good, cls.lot_good = _lot_flow("LOTE-GOOD", "Humedad", 9.0, 12.0)
+        cls.product_bad, cls.lot_bad = _lot_flow("LOTE-BAD", "humedad", 18.0, 12.0)
+        cls.product_good, cls.lot_good = _lot_flow("LOTE-GOOD", "humedad", 9.0, 12.0)
         cls.product_none, cls.lot_none = _lot_flow("LOTE-NONE")
 
     def _make_picking(self, product, lot, dest, picking_type=None, qty=1.0):

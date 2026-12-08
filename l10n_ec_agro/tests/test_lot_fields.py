@@ -69,7 +69,7 @@ class TestAgroLotFields(common.TransactionCase):
         analysis = self.env["l10n_ec.agro.analysis"].create(
             {
                 "lot_id": self.lot.id,
-                "analyte": "THC",
+                "analyte": "thc",
                 "value": 0.5,
                 "unit": "%",
                 "limit": 1.0,
@@ -82,6 +82,6 @@ class TestAgroLotFields(common.TransactionCase):
     def test_lab_state_derived_from_analyses(self):
         """El estado de laboratorio se deriva: failed si algún análisis no conforme."""
         self.env["l10n_ec.agro.analysis"].create(
-            {"lot_id": self.lot.id, "analyte": "Humedad", "value": 18.0, "limit": 12.0, "unit": "%"}
+            {"lot_id": self.lot.id, "analyte": "humedad", "value": 18.0, "limit": 12.0, "unit": "%"}
         )
         self.assertEqual(self.lot.l10n_ec_lab_state, "failed")

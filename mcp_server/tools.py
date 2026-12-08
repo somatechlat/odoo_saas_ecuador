@@ -19,9 +19,21 @@ Odoo APIs used here were read from the actual module sources:
 """
 import datetime
 import logging
+import os
+import sys
 import unicodedata
 
 import rules
+
+# Contrato LAB compartido (códigos de analito congelados): el módulo puro
+# l10n_ec_agro/lab_codes.py es la única fuente de verdad (mismo patrón de
+# importación por sys.path que usan los tests del repo).
+_AGRO_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "l10n_ec_agro"
+)
+if _AGRO_DIR not in sys.path:
+    sys.path.insert(0, _AGRO_DIR)
+import lab_codes  # noqa: E402
 
 _log = logging.getLogger("mcp.tools")
 
@@ -1718,6 +1730,13 @@ def tool_record_lab_analysis(client, args):
     Updates lot lab_state (computed from analyses).  FR-AG-03 gate: a lot
     with a failed analysis cannot ship — enforced by stock.move validation
     in l10n_ec_agro.
+
+    Frozen LAB contract (``l10n_ec_agro/lab_codes.py`` — shared with
+    SomaFood, same shared-code pattern as crop codes): ``analyte`` MUST be
+    a frozen code (case-insensitive, never guessed).  ``thc`` carries the
+    documented legal limit (1% dry weight, STRICT boundary — Disposición
+    General Tercera, art. 127 Ley Orgánica Reformatoria al COIP, RO Sup.
+    107, 24-XII-2019) which is auto-applied when ``limit`` is omitted.
     """
     lot_id = args.get("lot_id")
     if not lot_id:
@@ -1725,13 +1744,20 @@ def tool_record_lab_analysis(client, args):
             "field": "lot_id", "label": "Lote",
             "question": "¿Cuál es el ID del lote de producción (stock.lot)?",
             "severity": "blocker"}])
-    analyte = (args.get("analyte") or "").strip()
-    if not analyte:
+    analyte_raw = (args.get("analyte") or "").strip()
+    if not analyte_raw:
         return _needs_data([{
             "field": "analyte", "label": "Analito",
-            "question": "¿Qué analito se midió (humedad, THC, CBD, "
-                        "residuos, ...)?",
+            "question": "¿Qué analito se midió (código del contrato LAB: "
+                        "humedad, thc, cbd, residuos, ...)?",
             "severity": "blocker"}])
+    analyte = lab_codes.normalize_analyte(analyte_raw)
+    if not analyte:
+        return _err(
+            "analyte desconocido: '%s'" % analyte_raw,
+            hint="Use un código del contrato LAB congelado: %s"
+                 % ", ".join(sorted(lab_codes.ANALYTE_CODES)),
+            codes=sorted(lab_codes.ANALYTE_CODES))
     if args.get("value") is None:
         return _needs_data([{
             "field": "value", "label": "Valor",
@@ -1746,6 +1772,31 @@ def tool_record_lab_analysis(client, args):
     if analysis_date > datetime.date.today():
         return _err("analysis_date no puede estar en el futuro: %s"
                     % analysis_date)
+
+    panel = (args.get("panel") or "").strip() or lab_codes.panel_for(analyte)
+    if panel not in lab_codes.PANELS:
+        return _err(
+            "panel desconocido: '%s'" % panel,
+            hint="Paneles del contrato LAB: %s"
+                 % ", ".join(sorted(lab_codes.PANELS)))
+    try:
+        loq = float(args.get("loq") or 0.0)
+    except (TypeError, ValueError):
+        return _err("loq debe ser numérico")
+    if loq < 0:
+        return _err("loq no puede ser negativa")
+    value = float(args["value"])
+    if args.get("limit") is not None:
+        limit = float(args.get("limit") or 0.0)
+    else:
+        # Límite legal documentado del código (thc: 1% en peso seco,
+        # frontera estricta) — solo si el llamador no declaró límite.
+        limit = float(lab_codes.legal_limit_for(analyte) or 0.0)
+    if lab_codes.is_strict_max(analyte) and limit and value == limit:
+        return _err(
+            "thc %s%% = límite %s%%: la ley exige INFERIOR al límite "
+            "(< 1%% en peso seco — Disposición General Tercera). Este lote "
+            "es sustancia fiscalizada, no cáñamo." % (value, limit))
     client = _require(client)
 
     # Validate lot exists.
@@ -1754,31 +1805,33 @@ def tool_record_lab_analysis(client, args):
     if not lots:
         return _err("lote %s no encontrado" % lot_id)
 
-    value = float(args["value"])
-    limit = float(args.get("limit") or 0.0)
-    passed = True
-    if limit > 0:
-        passed = value <= limit
-
     vals = {
         "lot_id": int(lot_id),
         "analyte": analyte,
         "value": value,
         "analysis_date": analysis_date.isoformat(),
-        "passed": passed,
     }
-    if args.get("unit"):
-        vals["unit"] = args["unit"]
+    unit = args.get("unit") or lab_codes.unit_for(analyte)
+    if unit:
+        vals["unit"] = unit
     if limit > 0:
         vals["limit"] = limit
+    if loq > 0:
+        vals["loq"] = loq
     if args.get("lab_name"):
         vals["lab_name"] = args["lab_name"]
+    if args.get("lab_accreditation"):
+        vals["lab_accreditation"] = args["lab_accreditation"]
+    if args.get("coa_ref"):
+        vals["coa_ref"] = args["coa_ref"]
 
     analysis_id = _odoo_call(client, "l10n_ec.agro.analysis", "create", [vals])
     analysis = _odoo_call(client, "l10n_ec.agro.analysis", "read",
                           [[analysis_id], [
-                              "id", "analyte", "value", "unit", "limit",
-                              "passed", "analysis_date", "lot_id"]])[0]
+                              "id", "analyte", "panel", "value", "unit",
+                              "limit", "loq", "passed", "analysis_date",
+                              "lab_name", "lab_accreditation", "coa_ref",
+                              "lot_id"]])[0]
 
     # Re-read lot lab_state (computed field).
     lot = _odoo_call(client, "stock.lot", "read",
@@ -1789,11 +1842,16 @@ def tool_record_lab_analysis(client, args):
         "lot_id": int(lot_id),
         "lot_name": lots[0]["name"],
         "analyte": analysis["analyte"],
+        "panel": analysis.get("panel"),
         "value": analysis["value"],
         "unit": analysis.get("unit"),
         "limit": analysis.get("limit"),
+        "loq": analysis.get("loq"),
         "passed": analysis["passed"],
         "analysis_date": _iso(analysis["analysis_date"]),
+        "lab_name": analysis.get("lab_name"),
+        "lab_accreditation": analysis.get("lab_accreditation"),
+        "coa_ref": analysis.get("coa_ref"),
         "lab_state": lot.get("l10n_ec_lab_state"),
     }
 
@@ -2324,19 +2382,43 @@ TOOLS = [
             "Registra análisis de laboratorio para un lote "
             "(l10n_ec.agro.analysis). Actualiza el estado de laboratorio del "
             "lote (passed/failed). Gate FR-AG-03: un lote con análisis "
-            "reprobado no puede salir del stock interno."),
+            "reprobado no puede salir del stock interno. Contrato LAB "
+            "congelado (l10n_ec_agro/lab_codes.py): analito por código; thc "
+            "aplica el límite legal 1% en peso seco con frontera estricta "
+            "(Disposición General Tercera)."),
         "inputSchema": {
             "type": "object",
             "required": ["lot_id", "analyte", "value", "analysis_date"],
             "properties": {
                 "lot_id": {"type": "integer"},
-                "analyte": {"type": "string",
-                            "description": "humedad, THC, CBD, residuos, ..."},
+                "analyte": {
+                    "type": "string",
+                    "enum": sorted(lab_codes.ANALYTE_CODES),
+                    "description": "Código congelado del contrato LAB "
+                                   "(thc, cbd, humedad, ph, residuos, ...).",
+                },
                 "value": {"type": "number"},
-                "unit": {"type": "string"},
+                "unit": {"type": "string",
+                         "description": "Por defecto la unidad canónica del "
+                                        "código (%, mg/kg, ...)."},
                 "limit": {"type": "number",
-                          "description": "0 = sin límite documentado"},
+                          "description": "0 = sin límite documentado. Si se "
+                                         "omite, aplica el límite legal del "
+                                         "código (thc: 1% peso seco, "
+                                         "frontera estricta <)."},
+                "loq": {"type": "number",
+                        "description": "Límite de cuantificación del "
+                                       "laboratorio."},
+                "panel": {"type": "string",
+                          "enum": sorted(lab_codes.PANELS)},
                 "lab_name": {"type": "string"},
+                "lab_accreditation": {"type": "string",
+                                      "description": "Ej.: SAE — NTE "
+                                      "INEN-ISO/IEC 17025:2018 con alcance "
+                                      "THC en plantas (AM 003-2025 def. 23)."},
+                "coa_ref": {"type": "string",
+                            "description": "Referencia del Certificate of "
+                                           "Analysis."},
                 "analysis_date": {"type": "string", "format": "date"},
             },
         },

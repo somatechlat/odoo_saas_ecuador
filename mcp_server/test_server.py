@@ -35,6 +35,9 @@ import server           # noqa: E402
 import odoo_client      # noqa: E402
 import sri_client       # noqa: E402
 
+# Contrato LAB congelado — tools.py ya inserta l10n_ec_agro/ en sys.path.
+import lab_codes        # noqa: E402
+
 
 # Identificadores REALES — únicos aceptados (nada inventado):
 #   cédula 1710888882      -> persona natural (stdnum.ec.ci OK)
@@ -468,6 +471,77 @@ class TestAgroTraceabilityTools(unittest.TestCase):
                               {"lot_id": 1, "analyte": "Humedad", "value": 12.5})
         self.assertEqual(res["status"], "needs_data")
         self.assertIn("analysis_date", self._missing_fields(res))
+
+    # -- record_lab_analysis: contrato LAB congelado ------------------
+    def test_lab_analysis_unknown_analyte_structured_error(self):
+        """Nunca se inventa un código: analito desconocido -> error con la
+        lista congelada, sin tocar Odoo, jamás un traceback."""
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "plaguicidas",
+                               "value": 12.5, "analysis_date": "2026-06-20"})
+        self.assertEqual(res["status"], "error")
+        self.assertIn("contrato LAB", res.get("hint", ""))
+        self.assertEqual(res.get("codes"),
+                         sorted(lab_codes.ANALYTE_CODES))
+        self.assertNotIn("Traceback", json.dumps(res))
+
+    def test_lab_analysis_analyte_normalization(self):
+        """'Humedad'/'THC' normalizan a los códigos congelados (validación
+        del código ocurre antes del contacto con Odoo)."""
+        for raw in ("Humedad", "humedad", "  HUMEDAD "):
+            res = tools.call_tool(None, "record_lab_analysis",
+                                  {"lot_id": 1, "analyte": raw,
+                                   "value": 12.5,
+                                   "analysis_date": "2026-06-20"})
+            # Pasa la validación de código y falla en la conexión a Odoo
+            # (client=None) — es decir, error ESTRUCTURADO, no de código.
+            self.assertEqual(res["status"], "error")
+            self.assertNotIn("analyte desconocido", res.get("error", ""))
+
+    def test_lab_analysis_thc_exact_limit_rejected(self):
+        """Frontera estricta (DG Tercera): THC = 1% exacto NO es cáñamo."""
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "thc", "value": 1.0,
+                               "limit": 1.0, "analysis_date": "2026-06-20"})
+        self.assertEqual(res["status"], "error")
+        self.assertIn("INFERIOR", res["error"])
+
+    def test_lab_analysis_thc_below_limit_passes_legal_gate(self):
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "thc", "value": 0.42,
+                               "limit": 1.0, "analysis_date": "2026-06-20"})
+        # Supera la frontera legal; falla recién en la conexión a Odoo.
+        self.assertEqual(res["status"], "error")
+        self.assertNotIn("INFERIOR", res.get("error", ""))
+
+    def test_lab_analysis_unknown_panel_rejected(self):
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "humedad", "value": 12.5,
+                               "panel": "biologia_marina",
+                               "analysis_date": "2026-06-20"})
+        self.assertEqual(res["status"], "error")
+        self.assertIn("panel desconocido", res["error"])
+
+    def test_lab_analysis_negative_loq_rejected(self):
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "humedad", "value": 12.5,
+                               "loq": -0.1, "analysis_date": "2026-06-20"})
+        self.assertEqual(res["status"], "error")
+        self.assertIn("loq", res["error"])
+
+    def test_lab_analysis_schema_frozen_contract(self):
+        tool = next(t for t in tools.TOOLS
+                    if t["name"] == "record_lab_analysis")
+        props = tool["inputSchema"]["properties"]
+        for field in ("panel", "loq", "lab_accreditation", "coa_ref",
+                      "lab_name", "limit", "unit"):
+            self.assertIn(field, props)
+        self.assertEqual(props["analyte"]["enum"],
+                         sorted(lab_codes.ANALYTE_CODES))
+        self.assertEqual(props["panel"]["enum"],
+                         sorted(lab_codes.PANELS))
+        self.assertEqual(tool["inputSchema"]["required"],
+                         ["lot_id", "analyte", "value", "analysis_date"])
 
     def test_lab_analysis_future_date_rejected(self):
         future = (datetime.date.today()

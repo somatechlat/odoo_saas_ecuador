@@ -158,10 +158,11 @@ ENTITIES = {
     "analisis": {
         "model": "l10n_ec.agro.analysis",
         "fields": [
-            "id", "lot_id", "analyte", "value", "unit", "limit", "passed",
-            "lab_name", "analysis_date",
+            "id", "lot_id", "analyte", "panel", "value", "unit", "limit", "loq",
+            "passed", "lab_name", "lab_accreditation", "coa_ref",
+            "analysis_date",
         ],
-        "filters": {"passed": "passed", "analyte": "analyte"},
+        "filters": {"passed": "passed", "analyte": "analyte", "panel": "panel"},
         "groupby": None,
         "order": "id desc",
     },

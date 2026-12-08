@@ -1,7 +1,8 @@
 # ISO-EC-11 — Tenants Multi-Vertical + Mercado Soma (farm → restaurante)
 
-**Fecha:** 2026-12-08 · **Versión:** 1.1 (añade: matriz de documentos 01/03/06/07,
-modelado multi-vertical por establecimientos, transporte y laguna legal O-7)
+**Fecha:** 2026-12-08 · **Versión:** 1.3 (O-1/O-2/O-3 CERRADAS: precio combinado
+finca + recomendación IA §2.8; fees + comisiones combinados §2.9; SomaLogistics
+módulo completo + app Flutter §2.10)
 **Objetivo:** Documentar los acuerdos (a) tenants multi-vertical y (b) Mercado
 Soma: restaurantes compran inventario a las fincas activas — catálogo único,
 búsqueda por cercanía / calidad / precio.
@@ -71,7 +72,10 @@ compra se decide por **cercanía, calidad y precio**.
    - **Calidad:** datos reales del lote — análisis de laboratorio (contrato
      LAB congelado: 12 analitos, THC<1% donde aplica), grados (p. ej. cut test
      ISO 2451 para cacao), frescura (fecha de cosecha).
-   - **Precio:** lista de precios de cada finca (por producto/lote).
+   - **Precio:** lista de precios de cada finca (por producto/lote) — la
+     finca fija el precio de transacción. El sistema muestra además el
+     **precio de mercado recomendado** por la IA (§2.8), combinado en la
+     misma vista.
 3. Selección y compra → orden en el marketplace → ejecución vía outbox con
    `idem_key` (reintentos seguros; 0 duplicados bajo tormenta de reintentos,
    medido con harness).
@@ -146,6 +150,66 @@ fabrica documentos: los emite Odoo por la herramienta MCP correspondiente con
   (`record_lab_analyses`, `register_trace_event`, `stock.lot`) — el mercado no
   tiene una segunda copia de la verdad.
 
+### 2.8 Modelo de precio — COMBINADO (O-1 CERRADA por el usuario, 2026-12-08)
+
+**Regla:** la finca define sus precios Y el sistema muestra precios de mercado
+recomendados basados en la feature de IA del sistema. Combinado, no
+excluyente.
+
+1. **Precio de la finca = precio de transacción.** La lista de precios de la
+   finca es la verdad para cobrar; la IA **nunca** la sobreescribe ni fija el
+   precio final. La finca puede listar por encima/debajo de la recomendación.
+2. **Precio de mercado recomendado (IA) = señal adjunta.** Se muestra junto al
+   precio de la finca, calculado por la feature de IA del lado SomaFood
+   (`apps/ai`, agente externo) sobre **datos reales del mercado**: ventas
+   transaccionadas (verdad fiscal en Odoo), ofertas activas, estacionalidad,
+   cercanía y calidad. En Odoo jamás corre inferencia (regla del proyecto).
+3. **Regla de honestidad (bloqueante):** con datos insuficientes el sistema
+   muestra **"sin datos suficientes"** — nunca inventa un precio recomendado.
+   Toda recomendación es auditable: registra su base de datos (rango de
+   fechas, N de transacciones) junto al valor mostrado.
+
+### 2.9 Fees y comisiones — COMBINADO (O-2 CERRADA por el usuario, 2026-12-08)
+
+**Regla:** el mercado cobra **comisiones Y fees** — ambos aplican, modelo
+combinado, no excluyente.
+
+1. **Comisión por transacción:** % sobre cada venta del mercado (marketplace
+   take-rate).
+2. **Fees:** suscripción SaaS por tenant (según verticales y `vertical_size`
+   del wizard) + fees de servicio (p. ej. listado/destacado de oferta).
+3. **Tasas y porcentajes = parámetros de configuración del operador**
+   (wizard/registry). El sistema **nunca inventa** valores: se despliegan con
+   las tarifas contractualmente acordadas.
+4. **Fiscal EC:** fees y comisiones son **ingreso por servicios** del operador
+   de la plataforma → factura electrónica (01) + IVA y retenciones aplicables
+   según law pack; el pagador registra el gasto con la retención
+   correspondiente. **Nunca fee sin factura.** Cada comisión es auditable por
+   transacción (orden, base, tarifa aplicada).
+
+### 2.10 SomaLogistics — módulo completo de logística (O-3 CERRADA por el usuario, 2026-12-08)
+
+**Decisión:** la logística es un **módulo completo — app SomaLogistics acoplada
+a Odoo** para administrar las **finanzas de la logística** (costos de entrega,
+flete, transportistas, tarifas, margen), más una **app Flutter estilo InDriver**
+en el lado conductor/transportista.
+
+1. **Odoo = verdad financiera de la logística:** costo de entrega/flete por
+   orden y ruta (costo incorporado al lote cuando aplica), pago a
+   transportistas/conductores con retenciones según régimen, tarifa de delivery
+   cobrada (ingreso por servicios, factura 01 + IVA law pack), margen por
+   entrega, conciliación contra guía de remisión (06).
+2. **App Flutter (lado conductor/transportista), estilo InDriver:** gestión de
+   trabajos de transporte (oferta/aceptación), ruta y navegación, estado de
+   entrega, prueba de entrega (POD), liquidación del conductor.
+3. **Contratista vs empleado:** conductor contratista → factura/liquidación +
+   retenciones (law pack); empleado → planilla IESS con nuestros módulos de
+   nómina (décimos, fondos de reserva).
+4. **Integración y trazabilidad:** cada entrega enlaza **lote + guía de
+   remisión (06) + comprobante** (clave de acceso); la app consume el contrato
+   de tools/API existente; cero segunda copia de la verdad (los costos viven
+   en Odoo).
+
 ## 3. Requisitos verificables (trazables)
 
 | ID | Requisito | Verificación |
@@ -161,6 +225,16 @@ fabrica documentos: los emite Odoo por la herramienta MCP correspondiente con
 | MKT-06 | Retenciones aplicadas según corresponda | tests `l10n_ec_withholding` |
 | MKT-07 | Trazabilidad del lote intacta finca → restaurante → POS | test de cadena CTE + `comprobante` |
 | MKT-08 | Cero conceptos jurídicos extranjeros en la capa legal | revisión ISO (matriz 01) |
+| PR-01 | Precio de la finca = precio de transacción; la IA nunca lo sobreescribe | test de checkout |
+| PR-02 | Precio recomendado (IA) calculado sobre datos reales del mercado | test con datos fijos |
+| PR-03 | Datos insuficientes → "sin datos suficientes"; nunca precio inventado | test de honestidad |
+| PR-04 | Recomendación auditable (base de datos registrada con el valor) | test de auditoría |
+| FEE-01 | Monetización combinada: comisión por transacción + fees (suscripción/servicio) | test de liquidación de fee/comisión |
+| FEE-02 | Tasas = parámetros configurables del operador; nunca inventadas por el sistema | test de configuración |
+| FEE-03 | Fees/comisiones facturados como servicios (01 + IVA + retenciones law pack); nunca fee sin factura | tests de emisión |
+| LOG-01 | SomaLogistics = módulo completo de finanzas de logística en Odoo (costos entrega/flete, pagos a transportistas, tarifas, margen) | tests de costo por entrega/ruta |
+| LOG-02 | App Flutter conductor/transportista estilo InDriver (trabajos, ruta, POD, liquidación) | pruebas de app + contrato API |
+| LOG-03 | Toda entrega enlaza lote + guía de remisión (06) + comprobante | test de cadena |
 
 ## 4. SLO (hereda los medidos del camino de ingesta)
 
@@ -170,11 +244,11 @@ fabrica documentos: los emite Odoo por la herramienta MCP correspondiente con
 
 ## 5. Decisiones abiertas (NO inventadas — requieren decisión)
 
-| # | Decisión | Opciones |
+| # | Decisión | Estado / opciones |
 |---|---|---|
-| O-1 | Modelo de precio y propiedad de la lista de precios | finca fija su precio vs mercado sugiere rango |
-| O-2 | Comisión / fee del marketplace | % por transacción vs suscripción vs ninguno v1 |
-| O-3 | Logística/entrega en v1 | solo enlace (la finca entrega) vs marketplace coordina transporte |
+| O-1 | Modelo de precio | **CERRADA (§2.8) — combinado:** la finca fija su precio + el sistema muestra precio de mercado recomendado por IA sobre datos reales |
+| O-2 | Fees / comisiones | **CERRADA (§2.9) — combinado:** comisión por transacción + fees (suscripción/servicio); tasas = configuración del operador. Sub-abiertas: quién soporta la comisión (vendedor/comprador/reparto) y las tarifas concretas (valores contractuales a configurar) |
+| O-3 | Logística | **CERRADA (§2.10):** SomaLogistics = módulo completo (Odoo finanzas de logística + app Flutter estilo InDriver). Sub-abiertas: modelo de precio del transporte (¿bidding estilo InDriver donde transportistas ofertan?) y alcance funcional completo de la app |
 | O-4 | Crédito agrícola / plazos de pago | contado vs crédito con plazos (¿interés? — solo con law pack citado) |
 | O-5 | Umbrales de calidad gobernables | quién define el mínimo de calidad por producto (finca, mercado, regulación) |
 | O-6 | Alcance POS v1 | solo restaurante-comprador vs también finca-vendedora con POS |

@@ -12,6 +12,15 @@ Legal base (Ecuadorian only):
     producción agrícola, declaración jurada de THC, demarcación shapefile
     UTM WGS84 17S).
   * AM 141 — tarifario de licencias.
+
+Holder policy (project rule, stricter than the law): the licenciataria is
+ALWAYS a persona jurídica — everything runs through CANNACHAIN S.A.S.
+(RUC 1793125212001).  AM 003-2025 art. 3 def. 24/36 legally admits
+"persona natural o jurídica" as licenciataria/solicitante (and Art. 34
+even sets a requirement track for personas naturales); this project
+deliberately restricts holders to companies.  The law is documented
+truthfully in docs/ISO/10_CANNABIS_REGULACION_ECUADOR.md §2.6 — the
+stricter operating rule never falsifies the legal text.
 """
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
@@ -30,6 +39,12 @@ class L10nEcCannabisLicense(models.Model):
     _order = "date_issue desc, id desc"
 
     name = fields.Char("License No.", required=True)
+    holder_id = fields.Many2one(
+        "res.partner", "Licenciataria", required=True,
+        help="License holder. Project rule (stricter than AM 003-2025 def. "
+             "24): only persona jurídica — everything runs through "
+             "CANNACHAIN S.A.S.",
+    )
     license_type = fields.Selection(
         [(str(k), v[0]) for k, v in sorted(LICENSE_TYPES.items())],
         string="License Type",
@@ -123,6 +138,25 @@ class L10nEcCannabisLicense(models.Model):
                 raise ValidationError(
                     _("The authorized area (%s ha) cannot exceed the plot area (%s ha).")
                     % (rec.authorized_area_ha, rec.plot_id.area_ha)
+                )
+
+    @api.constrains("holder_id")
+    def _check_holder_is_company(self):
+        """Project rule: no natural person holds a cannabis license.
+
+        AM 003-2025 def. 24/36 legally admit persona natural o jurídica;
+        this project deliberately runs everything through a persona
+        jurídica (CANNACHAIN S.A.S.).  Stricter operating rule — the law is
+        documented truthfully in docs/ISO/10 §2.6.
+        """
+        for rec in self:
+            if rec.holder_id and not rec.holder_id.is_company:
+                raise ValidationError(
+                    _("%s is a natural person. Project rule: every cannabis "
+                      "license is held by a PERSONA JURÍDICA (CANNACHAIN "
+                      "S.A.S.) — no natural person operates the crop. "
+                      "(AM 003-2025 def. 24 allows both; the project rule is "
+                      "stricter by choice.)") % rec.holder_id.display_name
                 )
 
     @api.constrains("date_issue", "date_expiry")

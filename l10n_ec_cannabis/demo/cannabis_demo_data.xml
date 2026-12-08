@@ -92,6 +92,7 @@ propagación (Licencia 1/2) — demo.</field>
         <!-- ===== MAG licenses (AM 003-2025) ===== -->
         <record id="license_cannachain_l4" model="l10n_ec.cannabis.license">
             <field name="name">MAG-CANAMO-L4-2025-0041</field>
+            <field name="holder_id" ref="partner_cannachain"/>
             <field name="license_type">4</field>
             <field name="plot_id" ref="plot_cannachain_yaruqui"/>
             <field name="authorized_area_ha">5.0</field>
@@ -110,6 +111,7 @@ Demarcación shapefile UTM WGS84 Zona 17S (EPSG:32717).</field>
 
         <record id="license_cannachain_l3" model="l10n_ec.cannabis.license">
             <field name="name">MAG-CANAMO-L3-2025-0042</field>
+            <field name="holder_id" ref="partner_cannachain"/>
             <field name="license_type">3</field>
             <field name="plot_id" ref="plot_cannachain_ibarra"/>
             <field name="authorized_area_ha">1.2</field>

@@ -146,6 +146,17 @@ class TestLicenseConstraints(unittest.TestCase):
                 continue
             self.assertEqual(f["sworn_thc_declaration"], "True", xml_id)
 
+    def test_holder_is_company_never_natural_person(self):
+        """Project rule: every license held by CANNACHAIN S.A.S. (persona
+        jurídica) — no natural person operates the crop."""
+        for xml_id, f in self.demo.items():
+            if not xml_id.startswith("license_"):
+                continue
+            self.assertEqual(
+                f["holder_id"]["ref"], "partner_cannachain", xml_id)
+        holder = self.demo["partner_cannachain"]
+        self.assertEqual(holder["company_type"], "company")
+
     def test_cultivation_minimum_areas(self):
         """FAQ MAG: Lic. 3 cielo abierto >= 1 ha; Lic. 4 cielo abierto >= 5 ha."""
         for xml_id, f in self.demo.items():

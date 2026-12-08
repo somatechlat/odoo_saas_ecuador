@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- ============================================================
+             Shared crop-type catalog (Odoo + SomaFood).
+             These codes are the single source of truth for crop-type
+             identifiers (maps to SomaPDB ProductProfile.crop_type).
+             Per ISO-EC-08 benchmark: banana (FertiGlobal), cacao (CacaoX),
+             coffee (FoodReady + Symphony Plantation). Extensible.
+             ============================================================ -->
+
+        <record id="crop_banana" model="l10n_ec.crop.catalog">
+            <field name="name">Banano</field>
+            <field name="code">banana</field>
+            <field name="category">banana</field>
+            <field name="scientific_name">Musa acuminata</field>
+            <field name="sequence">10</field>
+            <field name="default_cycle_days">330</field>
+            <field name="default_density_per_ha">2000</field>
+            <field name="harvest_unit">bunch</field>
+        </record>
+
+        <record id="crop_plantain" model="l10n_ec.crop.catalog">
+            <field name="name">Plátano</field>
+            <field name="code">plantain</field>
+            <field name="category">banana</field>
+            <field name="scientific_name">Musa × paradisiaca</field>
+            <field name="sequence">20</field>
+            <field name="default_cycle_days">300</field>
+            <field name="default_density_per_ha">2000</field>
+            <field name="harvest_unit">bunch</field>
+        </record>
+
+        <record id="crop_cacao" model="l10n_ec.crop.catalog">
+            <field name="name">Cacao</field>
+            <field name="code">cacao</field>
+            <field name="category">cacao</field>
+            <field name="scientific_name">Theobroma cacao</field>
+            <field name="sequence">30</field>
+            <field name="default_cycle_days">1095</field>
+            <field name="default_density_per_ha">1100</field>
+            <field name="harvest_unit">pod</field>
+        </record>
+
+        <record id="crop_coffee" model="l10n_ec.crop.catalog">
+            <field name="name">Café</field>
+            <field name="code">coffee</field>
+            <field name="category">coffee</field>
+            <field name="scientific_name">Coffea arabica</field>
+            <field name="sequence">40</field>
+            <field name="default_cycle_days">900</field>
+            <field name="default_density_per_ha">3300</field>
+            <field name="harvest_unit">kg</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================
+         DEMO DATA — CADENA PEÑA ADRIAN RAFAEL (finca de cultivos)
+
+         REAL legal identity (per SRI en Línea RUC query, dic-2026):
+           * CADENA PEÑA ADRIAN RAFAEL, RUC 1713488185001, PERSONA
+             NATURAL, estado ACTIVO, régimen GENERAL, RIMPE GENERAL.
+           * Actividad económica principal: CULTIVO DE PLANTAS MEDICINALES.
+           * Inicio de actividades: 1999-03-09.
+
+         SYNTHETIC operational records (demo): plot codes, GPS points,
+         areas, harvest quantities and batch codes are realistic-but-
+         invented development values.  Plots span the real growing zones
+         for each crop in Ecuador (banano/cacao en Santo Domingo de los
+         Tsáchilas; café en Intag-Imbabura; plantas medicinales en el
+         valle).
+         ================================================================ -->
+    <data noupdate="0">
+
+        <!-- ===== Partner (real identity) ===== -->
+        <record id="partner_cadena_pena" model="res.partner">
+            <field name="name">CADENA PEÑA ADRIAN RAFAEL</field>
+            <field name="company_type">person</field>
+            <field name="vat">1713488185001</field>
+            <field name="country_id" ref="base.ec"/>
+            <field name="city">Santo Domingo</field>
+            <field name="function">Productor agrícola (persona natural)</field>
+            <field name="comment">RUC 1713488185001 — PERSONA NATURAL, ACTIVO,
+régimen GENERAL, RIMPE GENERAL. Actividad económica principal (SRI):
+CULTIVO DE PLANTAS MEDICINALES. Inicio de actividades: 1999-03-09.</field>
+        </record>
+
+        <!-- ===== Extra catalog row (demo): medicinal plants ===== -->
+        <record id="demo_crop_plantas_medicinales" model="l10n_ec.crop.catalog">
+            <field name="name">Plantas Medicinales</field>
+            <field name="code">plantas_medicinales</field>
+            <field name="category">medicinal</field>
+            <field name="scientific_name">Varias (ortiga, menta, …)</field>
+            <field name="sequence">110</field>
+            <field name="default_cycle_days">180</field>
+            <field name="default_density_per_ha">8000</field>
+            <field name="harvest_unit">kg</field>
+        </record>
+
+        <!-- ===== Plots (synthetic demo, real growing zones) ===== -->
+        <record id="demo_plot_banana" model="l10n_ec.crop.plot">
+            <field name="name">FINCA-CADENA-BAN-01</field>
+            <field name="crop_id" ref="crop_banana"/>
+            <field name="partner_id" ref="partner_cadena_pena"/>
+            <field name="area_ha">8.0</field>
+            <field name="planting_date">2024-03-15</field>
+            <field name="density_per_ha">2000</field>
+            <field name="latitude">-0.0512</field>
+            <field name="longitude">-79.1985</field>
+            <field name="altitude_m">620</field>
+            <field name="state">productive</field>
+        </record>
+
+        <record id="demo_plot_cacao" model="l10n_ec.crop.plot">
+            <field name="name">FINCA-CADENA-CAC-01</field>
+            <field name="crop_id" ref="crop_cacao"/>
+            <field name="partner_id" ref="partner_cadena_pena"/>
+            <field name="area_ha">5.0</field>
+            <field name="planting_date">2021-06-10</field>
+            <field name="density_per_ha">1100</field>
+            <field name="latitude">-0.0488</field>
+            <field name="longitude">-79.1930</field>
+            <field name="altitude_m">610</field>
+            <field name="state">productive</field>
+        </record>
+
+        <record id="demo_plot_coffee" model="l10n_ec.crop.plot">
+            <field name="name">FINCA-CADENA-CAF-01</field>
+            <field name="crop_id" ref="crop_coffee"/>
+            <field name="partner_id" ref="partner_cadena_pena"/>
+            <field name="area_ha">6.0</field>
+            <field name="planting_date">2022-04-01</field>
+            <field name="density_per_ha">3300</field>
+            <field name="latitude">0.3795</field>
+            <field name="longitude">-78.6410</field>
+            <field name="altitude_m">1150</field>
+            <field name="state">productive</field>
+        </record>
+
+        <record id="demo_plot_medicinal" model="l10n_ec.crop.plot">
+            <field name="name">FINCA-CADENA-MED-01</field>
+            <field name="crop_id" ref="demo_crop_plantas_medicinales"/>
+            <field name="partner_id" ref="partner_cadena_pena"/>
+            <field name="area_ha">2.0</field>
+            <field name="planting_date">2025-02-20</field>
+            <field name="density_per_ha">8000</field>
+            <field name="latitude">-0.0505</field>
+            <field name="longitude">-79.1960</field>
+            <field name="altitude_m">615</field>
+            <field name="state">productive</field>
+        </record>
+
+        <!-- ===== Harvests (synthetic demo, 2026 season) ===== -->
+        <record id="demo_harvest_banana" model="l10n_ec.crop.harvest">
+            <field name="plot_id" ref="demo_plot_banana"/>
+            <field name="date">2026-05-20</field>
+            <field name="quantity">1200</field>
+            <field name="weight_kg">36000</field>
+            <field name="quality_grade">grade1</field>
+            <field name="destination">export</field>
+            <field name="batch_code">CAD-BAN-2605</field>
+            <field name="notes">1.200 racimos (≈30 kg/racimo) — ciclo 2026.</field>
+        </record>
+
+        <record id="demo_harvest_cacao" model="l10n_ec.crop.harvest">
+            <field name="plot_id" ref="demo_plot_cacao"/>
+            <field name="date">2026-06-18</field>
+            <field name="quantity">4500</field>
+            <field name="weight_kg">2250</field>
+            <field name="quality_grade">grade1</field>
+            <field name="destination">processing</field>
+            <field name="batch_code">CAD-CAC-2606</field>
+            <field name="notes">4.500 mazorcas frescas (≈0,5 kg/mazorca) →
+fermentación/secado (ratio fresco→seco ≈ 6:1).</field>
+        </record>
+
+        <record id="demo_harvest_coffee" model="l10n_ec.crop.harvest">
+            <field name="plot_id" ref="demo_plot_coffee"/>
+            <field name="date">2026-07-25</field>
+            <field name="quantity">2400</field>
+            <field name="weight_kg">2400</field>
+            <field name="quality_grade">premium</field>
+            <field name="destination">processing</field>
+            <field name="batch_code">CAD-CAF-2607</field>
+            <field name="notes">2.400 kg cereza → beneficio (ratio cereza→verde
+≈ 5:1). Lote para trazabilidad EUDR.</field>
+        </record>
+
+        <record id="demo_harvest_medicinal" model="l10n_ec.crop.harvest">
+            <field name="plot_id" ref="demo_plot_medicinal"/>
+            <field name="date">2026-04-10</field>
+            <field name="quantity">1500</field>
+            <field name="weight_kg">1500</field>
+            <field name="quality_grade">grade1</field>
+            <field name="destination">processing</field>
+            <field name="batch_code">CAD-MED-2604</field>
+            <field name="notes">Plantas medicinales (ortiga, menta) — actividad
+principal declarada en el RUC 1713488185001.</field>
+        </record>
+
+    </data>
+</odoo>

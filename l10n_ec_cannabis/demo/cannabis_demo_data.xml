@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================
+         DEMO DATA — CANNACHAIN S.A.S.
+
+         REAL legal identity (per SCVS expediente 734989 + SRI en Línea
+         RUC query, dic-2026):
+           * CANNACHAIN S.A.S., RUC 1793125212001, Sociedad por Acciones
+             Simplificada, constituida 11/02/2021, Quito-Pichincha.
+           * Actividad económica principal: CULTIVO DE LINO Y CÁÑAMO.
+           * Representante legal: ENCALADA EGUEZ VICTOR AUGUSTO,
+             identificación 1716341274.
+           * Establecimientos SRI: 001 Quito/Iñaquito (matriz),
+             002 Imbabura/Ibarra/San Antonio, 003 Quito/Yaruqui.
+
+         SYNTHETIC operational records (clearly demo): plot codes, license
+         numbers, certificate numbers, lot codes, GPS points and commercial
+         documents are realistic-but-invented development/demo values.
+         Legal parameters are real: THC < 1% (DG Tercera LORCOIP), Licencia
+         4 = min. 5 ha cielo abierto (AM 003-2025 / FAQ MAG), Licencia 3 =
+         min. 1 ha cielo abierto, demarcación UTM WGS84 17S, trazabilidad
+         semilla→venta (AM 003-2025 art. 1).
+         ================================================================ -->
+    <data noupdate="0">
+
+        <!-- ===== Partners (real identity) ===== -->
+        <record id="partner_cannachain" model="res.partner">
+            <field name="name">CANNACHAIN S.A.S.</field>
+            <field name="company_type">company</field>
+            <field name="vat">1793125212001</field>
+            <field name="country_id" ref="base.ec"/>
+            <field name="city">Quito</field>
+            <field name="street">Av. Los Shyris S/N y Av. Portugal, Iñaquito</field>
+            <field name="function">Sociedad por Acciones Simplificada (S.A.S.)</field>
+            <field name="comment">Expediente SCVS 734989. Constituida 11/02/2021.
+Actividad económica principal (SRI): CULTIVO DE LINO Y CÁÑAMO.
+Obligada a llevar contabilidad. Régimen GENERAL.</field>
+        </record>
+
+        <record id="partner_encalada" model="res.partner">
+            <field name="name">ENCALADA EGUEZ VICTOR AUGUSTO</field>
+            <field name="company_type">person</field>
+            <field name="vat">1716341274</field>
+            <field name="country_id" ref="base.ec"/>
+            <field name="parent_id" ref="partner_cannachain"/>
+            <field name="function">Representante Legal</field>
+        </record>
+
+        <!-- ===== Synthetic demo counterparties ===== -->
+        <record id="partner_demo_seed_supplier" model="res.partner">
+            <field name="name">Vivero Genético del Norte S.A.S. (demo)</field>
+            <field name="company_type">company</field>
+            <field name="country_id" ref="base.ec"/>
+            <field name="comment">Proveedor sintético de material vegetal de
+propagación (Licencia 1/2) — demo.</field>
+        </record>
+
+        <record id="partner_demo_buyer" model="res.partner">
+            <field name="name">Distribuidora Verde Andino S.A.S. (demo)</field>
+            <field name="company_type">company</field>
+            <field name="country_id" ref="base.ec"/>
+            <field name="comment">Comprador sintético de biomasa — demo.</field>
+        </record>
+
+        <!-- ===== Plots (est. 003 Yaruqui + est. 002 Ibarra) ===== -->
+        <record id="plot_cannachain_yaruqui" model="l10n_ec.crop.plot">
+            <field name="name">CANCH-YAR-01</field>
+            <field name="crop_id" ref="crop_canamo_industrial"/>
+            <field name="partner_id" ref="partner_cannachain"/>
+            <field name="area_ha">5.2</field>
+            <field name="planting_date">2026-03-10</field>
+            <field name="density_per_ha">2500</field>
+            <field name="latitude">-0.2223</field>
+            <field name="longitude">-78.4068</field>
+            <field name="altitude_m">2450</field>
+            <field name="state">productive</field>
+        </record>
+
+        <record id="plot_cannachain_ibarra" model="l10n_ec.crop.plot">
+            <field name="name">CANCH-IBA-01</field>
+            <field name="crop_id" ref="crop_cannabis_no_psicoactivo"/>
+            <field name="partner_id" ref="partner_cannachain"/>
+            <field name="area_ha">1.2</field>
+            <field name="planting_date">2026-04-20</field>
+            <field name="density_per_ha">1800</field>
+            <field name="latitude">0.3472</field>
+            <field name="longitude">-78.1315</field>
+            <field name="altitude_m">2210</field>
+            <field name="state">productive</field>
+        </record>
+
+        <!-- ===== MAG licenses (AM 003-2025) ===== -->
+        <record id="license_cannachain_l4" model="l10n_ec.cannabis.license">
+            <field name="name">MAG-CANAMO-L4-2025-0041</field>
+            <field name="license_type">4</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="authorized_area_ha">5.0</field>
+            <field name="date_issue">2025-06-15</field>
+            <field name="date_expiry">2027-06-14</field>
+            <field name="fee_paid">375.0</field>
+            <field name="sworn_thc_declaration">True</field>
+            <field name="production_plan_ref">ANEXO3-2026-001</field>
+            <field name="demarcation_zone">17</field>
+            <field name="demarcation_south">True</field>
+            <field name="state">active</field>
+            <field name="notes">Licencia 4 — Cultivo de cáñamo industrial,
+cielo abierto (área mínima 5 ha desde la primera siembra, FAQ MAG AM 141).
+Demarcación shapefile UTM WGS84 Zona 17S (EPSG:32717).</field>
+        </record>
+
+        <record id="license_cannachain_l3" model="l10n_ec.cannabis.license">
+            <field name="name">MAG-CANAMO-L3-2025-0042</field>
+            <field name="license_type">3</field>
+            <field name="plot_id" ref="plot_cannachain_ibarra"/>
+            <field name="authorized_area_ha">1.2</field>
+            <field name="date_issue">2025-09-01</field>
+            <field name="date_expiry">2027-08-31</field>
+            <field name="fee_paid">375.0</field>
+            <field name="sworn_thc_declaration">True</field>
+            <field name="production_plan_ref">ANEXO3-2026-002</field>
+            <field name="demarcation_zone">17</field>
+            <field name="demarcation_south">True</field>
+            <field name="state">active</field>
+            <field name="notes">Licencia 3 — Cultivo de cannabis no psicoactivo,
+cielo abierto (área mínima 1 ha desde la primera siembra).</field>
+        </record>
+
+        <!-- ===== THC certificates (Anexo 4) ===== -->
+        <record id="thc_cert_yaruqui_2026" model="l10n_ec.cannabis.thc.certificate">
+            <field name="name">THC-2026-001</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="license_id" ref="license_cannachain_l4"/>
+            <field name="harvest_date">2026-07-10</field>
+            <field name="sample_date">2026-07-11</field>
+            <field name="laboratory_name">Laboratorio Analítico del Austro S.A. (demo)</field>
+            <field name="thc_pct">0.42</field>
+            <field name="state">validated</field>
+            <field name="notes">Muestra de cosecha conforme Anexo 4 AM 003-2025.
+THC &lt; 1% en peso seco — cannabis no psicoactivo / cáñamo.</field>
+        </record>
+
+        <record id="thc_cert_ibarra_2026" model="l10n_ec.cannabis.thc.certificate">
+            <field name="name">THC-2026-002</field>
+            <field name="plot_id" ref="plot_cannachain_ibarra"/>
+            <field name="license_id" ref="license_cannachain_l3"/>
+            <field name="harvest_date">2026-09-15</field>
+            <field name="sample_date">2026-09-16</field>
+            <field name="laboratory_name">Laboratorio Analítico del Austro S.A. (demo)</field>
+            <field name="thc_pct">0.31</field>
+            <field name="state">validated</field>
+            <field name="notes">Muestra de cosecha conforme Anexo 4 AM 003-2025.</field>
+        </record>
+
+        <!-- ===== Seed-to-sale trace (lot CNCH-26-0001, AM 003-2025 art. 1) ===== -->
+        <record id="trace_01_semilla" model="l10n_ec.cannabis.trace.event">
+            <field name="name">CNCH-26-0001-01-SEMILLA</field>
+            <field name="stage">semilla</field>
+            <field name="date">2026-03-02</field>
+            <field name="lot_code">CNCH-26-0001</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="license_id" ref="license_cannachain_l4"/>
+            <field name="quantity_kg">12.0</field>
+            <field name="partner_id" ref="partner_demo_seed_supplier"/>
+            <field name="origin_doc">PFI-AGROCALIDAD-2026-0098</field>
+            <field name="notes">Material vegetal de propagación importado
+(Licencias 3/4 pueden importar para uso propio, AM 003-2025).
+Permiso Fitosanitario de Importación AGROCALIDAD + autorización LOASFAS.</field>
+        </record>
+
+        <record id="trace_02_siembra" model="l10n_ec.cannabis.trace.event">
+            <field name="name">CNCH-26-0001-02-SIEMBRA</field>
+            <field name="stage">siembra</field>
+            <field name="date">2026-03-10</field>
+            <field name="lot_code">CNCH-26-0001</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="license_id" ref="license_cannachain_l4"/>
+            <field name="quantity_kg">12.0</field>
+            <field name="notes">Siembra en predio CANCH-YAR-01 (5.2 ha,
+demarcado UTM WGS84 17S).</field>
+        </record>
+
+        <record id="trace_03_cultivo" model="l10n_ec.cannabis.trace.event">
+            <field name="name">CNCH-26-0001-03-CULTIVO</field>
+            <field name="stage">cultivo</field>
+            <field name="date">2026-05-15</field>
+            <field name="lot_code">CNCH-26-0001</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="license_id" ref="license_cannachain_l4"/>
+            <field name="notes">Monitoreo de cultivo conforme Plan de Producción
+Agrícola ANEXO3-2026-001 (fertilización, control fitosanitario ARCSA).</field>
+        </record>
+
+        <record id="trace_04_cosecha" model="l10n_ec.cannabis.trace.event">
+            <field name="name">CNCH-26-0001-04-COSECHA</field>
+            <field name="stage">cosecha</field>
+            <field name="date">2026-07-10</field>
+            <field name="lot_code">CNCH-26-0001</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="license_id" ref="license_cannachain_l4"/>
+            <field name="quantity_kg">4800.0</field>
+            <field name="notes">Biomasa fresca. Muestra de cosecha analizada:
+certificado THC-2026-001 (0.42% &lt; 1%).</field>
+        </record>
+
+        <record id="trace_05_postcosecha" model="l10n_ec.cannabis.trace.event">
+            <field name="name">CNCH-26-0001-05-POSTCOSECHA</field>
+            <field name="stage">postcosecha</field>
+            <field name="date">2026-07-24</field>
+            <field name="lot_code">CNCH-26-0001</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="license_id" ref="license_cannachain_l4"/>
+            <field name="quantity_kg">1600.0</field>
+            <field name="notes">Secado: 4800 kg fresco → 1600 kg seco (ratio 3:1).</field>
+        </record>
+
+        <record id="trace_06_procesamiento" model="l10n_ec.cannabis.trace.event">
+            <field name="name">CNCH-26-0001-06-PROCESAMIENTO</field>
+            <field name="stage">procesamiento</field>
+            <field name="date">2026-08-14</field>
+            <field name="lot_code">CNCH-26-0001</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="license_id" ref="license_cannachain_l4"/>
+            <field name="quantity_kg">1450.0</field>
+            <field name="notes">Procesamiento primario (Licencia 5, inmueble
+habilitado, FOR06) — trilla/selección, merma de proceso 150 kg.</field>
+        </record>
+
+        <record id="trace_07_almacenamiento" model="l10n_ec.cannabis.trace.event">
+            <field name="name">CNCH-26-0001-07-ALMACENAMIENTO</field>
+            <field name="stage">almacenamiento</field>
+            <field name="date">2026-08-15</field>
+            <field name="lot_code">CNCH-26-0001</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="license_id" ref="license_cannachain_l4"/>
+            <field name="quantity_kg">1450.0</field>
+        </record>
+
+        <record id="trace_08_venta" model="l10n_ec.cannabis.trace.event">
+            <field name="name">CNCH-26-0001-08-VENTA</field>
+            <field name="stage">venta</field>
+            <field name="date">2026-11-20</field>
+            <field name="lot_code">CNCH-26-0001</field>
+            <field name="plot_id" ref="plot_cannachain_yaruqui"/>
+            <field name="license_id" ref="license_cannachain_l4"/>
+            <field name="quantity_kg">1400.0</field>
+            <field name="partner_id" ref="partner_demo_buyer"/>
+            <field name="origin_doc">FAC-001-002-0000123</field>
+            <field name="notes">Venta de biomasa seca de cáñamo industrial
+(THC &lt; 1%, certificado THC-2026-001). Selección final 50 kg.</field>
+        </record>
+
+    </data>
+</odoo>

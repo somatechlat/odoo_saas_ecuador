@@ -13,6 +13,9 @@
         "security/ir.model.access.csv",
         "data/crop_catalog_data.xml",
     ],
+    "demo": [
+        "demo/crop_demo_data.xml",
+    ],
     "installable": True,
     "application": False,
     "auto_install": False,

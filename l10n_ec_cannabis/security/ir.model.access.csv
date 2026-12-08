@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_cannabis_license_user,cannabis.license user,model_l10n_ec_cannabis_license,base.group_user,1,1,1,0
+access_cannabis_license_manager,cannabis.license manager,model_l10n_ec_cannabis_license,base.group_system,1,1,1,1
+access_cannabis_thc_cert_user,cannabis.thc.certificate user,model_l10n_ec_cannabis_thc_certificate,base.group_user,1,1,1,0
+access_cannabis_thc_cert_manager,cannabis.thc.certificate manager,model_l10n_ec_cannabis_thc_certificate,base.group_system,1,1,1,1
+access_cannabis_trace_event_user,cannabis.trace.event user,model_l10n_ec_cannabis_trace_event,base.group_user,1,1,1,0
+access_cannabis_trace_event_manager,cannabis.trace.event manager,model_l10n_ec_cannabis_trace_event,base.group_system,1,1,1,1

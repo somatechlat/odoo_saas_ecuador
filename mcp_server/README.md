@@ -146,7 +146,7 @@ Sin `ODOO_URL`/`ODOO_USER`/`ODOO_PASSWORD` el cliente Odoo **no se construye**
 | `create_partner` | Prefill vía SRI (`via=odoo\|sri`); devuelve `missing_from_sri` |
 | `create_invoice` | Detección de contribuyente, CF ≤ $50, `needs_data` + `question` si falta dato legal, codDoc 01/03 |
 | `post_invoice` | `action_post` + `action_send_sri` (l10n_ec_edi); devuelve clave 49 díg. + estado SRI; **se niega** si la transmisión va fuera del momento de generación (Res. NAC-DGERCGC25-00000017) |
-| `create_credit_note` | codDoc 04; regla única de anulación `rules.annulment_ok` antes de crear nada: CF no anulable + solo hasta día 7 del mes siguiente |
+| `create_credit_note` | codDoc 04; regla única `rules.credit_note_ok` antes de crear nada: causal legal obligatoria `nc_reason` (RCV Art. 15: solo `annulment`/`return`/`discount`), CF sin NC (Res. NAC-DGERCGC25-00000017), comerciales negociables negociadas sin NC, sustento devolución de impuestos sin NC; `rules.annulment_ok` (día 7 del mes siguiente) SOLO para `nc_reason='annulment'` |
 | `calculate_withholding` | IR Tabla 19 / IVA casilleros 721-731 (sin % se deriva de la escala legal Res. 61; % explícito validado); plazo 5 días hábiles desde la recepción (`receipt_date`) |
 | `create_withholding` | `account.retention` (codDoc 07) con `l10n_ec.withholding.tax`; plazo 5 días hábiles (acepta `receipt_date`) |
 | `generate_payslips` | `l10n_ec.payslip` para contratos activos + `action_confirm` |

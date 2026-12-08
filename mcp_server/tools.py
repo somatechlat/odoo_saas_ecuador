@@ -19,6 +19,7 @@ Odoo APIs used here were read from the actual module sources:
 """
 import datetime
 import logging
+import unicodedata
 
 import rules
 
@@ -69,6 +70,44 @@ def _require(client):
     if client is None:
         raise ToolError("el cliente Odoo no está inicializado")
     return client
+
+
+_NC_REASON_WORDS = {
+    "anulacion": "annulment",
+    "anulacion de operacion": "annulment",
+    "devolucion": "return",
+    "aceptacion de devolucion": "return",
+    "devolucion de mercaderia": "return",
+    "descuento": "discount",
+    "bonificacion": "discount",
+    "descuento o bonificacion": "discount",
+}
+
+
+def _plain(text):
+    return "".join(
+        c for c in unicodedata.normalize("NFD", (text or "").strip().lower())
+        if unicodedata.category(c) != "Mn"
+    )
+
+
+def _nc_reason_key(value):
+    """Normalize the NC cause to a key of rules.NC_LEGAL_REASONS (F9).
+
+    Accepts the legal key ('annulment' | 'return' | 'discount') or its
+    Spanish label.  Returns None when the cause is NOT one of the 3 legal
+    causes (RCV Art. 15) — there are no others ('exchange', 'other', … are
+    NOT legal NC causes)."""
+    text = (value or "").strip().lower()
+    if text in rules.NC_LEGAL_REASONS:
+        return text
+    plain = _plain(text)
+    if plain in rules.NC_LEGAL_REASONS:
+        return plain
+    for key, label in rules.NC_LEGAL_REASONS.items():
+        if plain == _plain(label):
+            return key
+    return _NC_REASON_WORDS.get(plain)
 
 
 def _odoo_call(client, *a, **kw):
@@ -694,6 +733,18 @@ def tool_create_credit_note(client, args):
             "question": "¿Cuál es el motivo de la nota de crédito? Es "
                         "obligatorio para el comprobante y el ATS.",
             "severity": "blocker"}])
+    # F9: causal legal explícita (RCV Art. 15) — solo 3 causales existen.
+    nc_reason = _nc_reason_key(args.get("nc_reason"))
+    if nc_reason is None:
+        return _needs_data([{
+            "field": "nc_reason", "label": "Causal legal de la nota de crédito",
+            "question": "¿Cuál es la causal legal de la nota de crédito? "
+                        "Solo hay 3 (Reglamento de Comprobantes de Venta, "
+                        "Art. 15): 'annulment' (anulación de operación), "
+                        "'return' (aceptación de devolución) o 'discount' "
+                        "(descuento o bonificación). No existen otras "
+                        "causales (ni 'exchange' ni 'other').",
+            "severity": "blocker"}])
     inv = client.search_read(
         "account.move", [("id", "=", invoice_id)],
         ["id", "name", "state", "move_type", "partner_id", "invoice_date",
@@ -712,16 +763,39 @@ def tool_create_credit_note(client, args):
         partner_vat = prow[0].get("vat") if prow else None
     cf = rules.is_consumidor_final(partner_vat)
     inv_date = _to_date(inv.get("invoice_date"))
-    # REGLA ÚNICA de anulación (rules.annulment_ok, D-03): consumidor final
-    # no anulable + día 7 del mes siguiente (Res. NAC-DGERCGC25-00000017).
-    # Se evalúa ANTES de crear comprobante alguno.
-    annul = rules.annulment_ok("consumidor_final" if cf else "invoice",
-                               inv_date)
-    if not annul["allowed"]:
-        return _err(annul["reason"],
-                    hint="Solo se puede corregir dentro del plazo fiscal; "
-                         "consulte con el contador.",
-                    rule="anulacion_dia_7" if not cf else "cf_no_anulable")
+    # REGLA ÚNICA de nota de crédito (rules.credit_note_ok, F9): solo las 3
+    # causales del RCV Art. 15; CF sin NC (Res. NAC-DGERCGC25-00000017);
+    # comerciales negociables negociadas sin NC; comprobantes que sustentan
+    # devolución de impuestos sin NC.  Se evalúa ANTES de crear nada.
+    legal = rules.credit_note_ok(
+        doc_type="consumidor_final" if cf else "invoice",
+        issued_date=inv_date,
+        nc_reason=nc_reason,
+        partner_vat=partner_vat,
+        is_negotiated=bool(args.get("is_negotiated")),
+        sustains_tax_refund=bool(args.get("sustains_tax_refund")),
+    )
+    if not legal["allowed"]:
+        return _err(
+            legal["reason"],
+            hint="Las notas de crédito solo proceden por anulación, "
+                 "devolución o descuento (RCV Art. 15). Para consumidor "
+                 "final no existe corrección tributaria: use el reembolso "
+                 "interno del POS.",
+            rule="cf_no_nc" if cf else "nc_no_permitida")
+    annul = None
+    if nc_reason == "annulment":
+        # El plazo día 7 del mes siguiente (Res. NAC-DGERCGC25-00000017)
+        # aplica SOLO a la anulación de la operación.  Devoluciones y
+        # descuentos NO tienen límite (el plazo de 12 meses fue ELIMINADO
+        # en ago-2025).
+        annul = rules.annulment_ok("invoice", inv_date)
+        if not annul["allowed"]:
+            return _err(annul["reason"],
+                        hint="Solo la anulación de la operación está sujeta "
+                             "al día 7 del mes siguiente; para devoluciones "
+                             "use nc_reason='return' o 'discount'.",
+                        rule="anulacion_dia_7")
     # Copy product lines into the refund
     src_lines = client.search_read(
         "account.move.line",
@@ -742,7 +816,9 @@ def tool_create_credit_note(client, args):
         "partner_id": inv["partner_id"][0] if inv.get("partner_id") else None,
         "invoice_date": str(args.get("credit_note_date")
                             or datetime.date.today().isoformat()),
-        "narration": "Nota de crédito a %s. Motivo: %s" % (inv.get("name"), reason),
+        "narration": ("Nota de crédito a %s. Causal (RCV Art. 15): %s. "
+                      "Motivo: %s"
+                      % (inv.get("name"), legal["nc_legal_reason"], reason)),
         "invoice_line_ids": line_cmds,
         "company_id": (inv.get("company_id") or [None])[0],
     }
@@ -752,9 +828,12 @@ def tool_create_credit_note(client, args):
     refund_id = client.create("account.move", vals)
     out = {"status": "ok", "credit_note_id": refund_id,
            "original_invoice_id": invoice_id, "reason": reason,
+           "nc_reason": nc_reason,
+           "nc_legal_reason": legal["nc_legal_reason"],
            "cod_doc": "04",
-           "annulment_deadline": annul.get("deadline"),
            "warnings": []}
+    if annul is not None:
+        out["annulment_deadline"] = annul.get("deadline")
     if args.get("post", True):
         _odoo_call(client, "account.move", "action_post", [[refund_id]])
         out["posted"] = True
@@ -1953,17 +2032,40 @@ TOOLS = [
         "name": "create_credit_note",
         "description": (
             "Nota de crédito (codDoc 04) contra una factura de venta. "
-            "Respeta: CF no anulable y anulación solo hasta el día 7 del mes "
-            "siguiente (Res. NAC-DGERCGC25-00000017)."),
+            "Valida la causal legal con rules.credit_note_ok ANTES de crear "
+            "nada (RCV Art. 15: solo annulment | return | discount; CF sin "
+            "NC desde 01-ene-2026, Res. NAC-DGERCGC25-00000017; comerciales "
+            "negociables negociadas sin NC; sustento de devolución de "
+            "impuestos sin NC). El plazo día 7 del mes siguiente aplica "
+            "SOLO a nc_reason='annulment'."),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "invoice_id": {"type": "integer"},
+                "nc_reason": {
+                    "type": "string",
+                    "description": "Causal legal (RCV Art. 15): annulment "
+                                   "(anulación de operación) | return "
+                                   "(aceptación de devolución) | discount "
+                                   "(descuento o bonificación)",
+                    "enum": ["annulment", "return", "discount"],
+                },
                 "reason": {"type": "string"},
                 "credit_note_date": {"type": "string"},
                 "post": {"type": "boolean"},
+                "is_negotiated": {
+                    "type": "boolean",
+                    "description": "La factura comercial negociable ya fue "
+                                   "negociada (RCV Art. 15: NC prohibida).",
+                },
+                "sustains_tax_refund": {
+                    "type": "boolean",
+                    "description": "El comprobante sustenta devolución de "
+                                   "impuestos (Res. ...25-00000014: NC "
+                                   "prohibida).",
+                },
             },
-            "required": ["invoice_id", "reason"],
+            "required": ["invoice_id", "reason", "nc_reason"],
         },
         "handler": tool_create_credit_note,
     },

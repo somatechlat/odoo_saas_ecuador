@@ -815,10 +815,10 @@ class TestPostInvoiceTransmission(unittest.TestCase):
         self.assertIn(("account.move", "action_post", [[7]]), fake.executed)
 
 
-class TestCreditNoteAnnulment(unittest.TestCase):
-    """Defecto 1c: la ruta de anulación (create_credit_note) aplica la regla
-    canónica rules.annulment_ok (CF no anulable + día 7 del mes siguiente)
-    ANTES de crear comprobante alguno."""
+class TestCreditNoteLegalGate(unittest.TestCase):
+    """F9: create_credit_note valida la causal legal con rules.credit_note_ok
+    (las 3 causales del RCV Art. 15) ANTES de crear comprobante alguno.
+    rules.annulment_ok (día 7) SOLO aplica a la causal 'annulment'."""
 
     def _fake(self, invoice_date, partner_vat=RUC_JURIDICA):
         return FakeOdooRpc({
@@ -830,26 +830,76 @@ class TestCreditNoteAnnulment(unittest.TestCase):
                 "invoice_date": invoice_date, "company_id": [1, "C"],
                 "l10n_ec_sri_status": "autorizado"}]})
 
-    def test_cf_invoice_never_annulled(self):
+    def test_cf_invoice_never_gets_nc(self):
+        """Res. ...25-00000017: CF facturas NO admiten nota de crédito."""
         fake = self._fake(str(datetime.date.today()), "9999999999999")
         res = tools.call_tool(fake, "create_credit_note",
-                              {"invoice_id": 8, "reason": "anulación"})
+                              {"invoice_id": 8, "reason": "devolución",
+                               "nc_reason": "return"})
         self.assertEqual(res["status"], "error")
-        self.assertEqual(res.get("rule"), "cf_no_anulable")
+        self.assertEqual(res.get("rule"), "cf_no_nc")
         self.assertIn("consumidor final", res["error"].lower())
+        self.assertIn("NAC-DGERCGC25-00000017", res["error"])
         self.assertEqual(fake.created, [])   # nada se creó
 
+    def test_missing_nc_reason_asks_for_data(self):
+        fake = self._fake(str(datetime.date.today()))
+        res = tools.call_tool(fake, "create_credit_note",
+                              {"invoice_id": 8, "reason": "devolución"})
+        self.assertEqual(res["status"], "needs_data")
+        self.assertEqual(res["missing"][0]["field"], "nc_reason")
+        self.assertEqual(fake.created, [])
+
+    def test_illegal_nc_reason_rejected(self):
+        """'exchange'/'other' NO son causales legales (RCV Art. 15)."""
+        for bad in ("exchange", "other", "cambio"):
+            fake = self._fake(str(datetime.date.today()))
+            res = tools.call_tool(fake, "create_credit_note",
+                                  {"invoice_id": 8, "reason": "cambio",
+                                   "nc_reason": bad})
+            self.assertEqual(res["status"], "needs_data", bad)
+            self.assertEqual(fake.created, [], bad)
+
     def test_annulment_window_day7_enforced(self):
+        """La causal 'annulment' mantiene el día 7 del mes siguiente."""
         old = str(datetime.date.today() - datetime.timedelta(days=40))
         fake = self._fake(old)
         res = tools.call_tool(fake, "create_credit_note",
-                              {"invoice_id": 8, "reason": "anulación"})
+                              {"invoice_id": 8, "reason": "anulación",
+                               "nc_reason": "annulment"})
         self.assertEqual(res["status"], "error")
         self.assertEqual(res.get("rule"), "anulacion_dia_7")
         self.assertIn("7", res["error"])
         self.assertEqual(fake.created, [])
 
-    def test_action_path_goes_through_annulment_ok(self):
+    def test_return_has_no_day7_limit(self):
+        """Devoluciones/descuentos NO pasan por annulment_ok (el plazo de 12
+        meses fue ELIMINADO, ago-2025): proceden aunque la factura supere el
+        día 7 del mes siguiente."""
+        old = str(datetime.date.today() - datetime.timedelta(days=40))
+        fake = self._fake(old)
+        seen = []
+        original = rules.annulment_ok
+
+        def spy(*a, **kw):
+            seen.append(a)
+            return original(*a, **kw)
+
+        rules.annulment_ok = spy
+        try:
+            res = tools.call_tool(fake, "create_credit_note",
+                                  {"invoice_id": 8, "reason": "devolución",
+                                   "nc_reason": "return"})
+        finally:
+            rules.annulment_ok = original
+        self.assertEqual(res["status"], "ok")
+        self.assertTrue(res.get("credit_note_id"))
+        self.assertEqual(res.get("nc_reason"), "return")
+        self.assertEqual(res.get("nc_legal_reason"),
+                         rules.NC_LEGAL_REASONS["return"])
+        self.assertEqual(seen, [])          # jamás consultó la anulación
+
+    def test_annulment_goes_through_annulment_ok(self):
         fake = self._fake(str(datetime.date.today()))
         seen = []
         original = rules.annulment_ok
@@ -861,7 +911,8 @@ class TestCreditNoteAnnulment(unittest.TestCase):
         rules.annulment_ok = spy
         try:
             res = tools.call_tool(fake, "create_credit_note",
-                                  {"invoice_id": 8, "reason": "devolución"})
+                                  {"invoice_id": 8, "reason": "anulación",
+                                   "nc_reason": "annulment"})
         finally:
             rules.annulment_ok = original
         self.assertEqual(res["status"], "ok")
@@ -869,6 +920,49 @@ class TestCreditNoteAnnulment(unittest.TestCase):
         self.assertTrue(fake.created)
         self.assertTrue(seen)                  # la anulación pasó por la regla
         self.assertEqual(seen[0][0], "invoice")
+        self.assertIn("annulment_deadline", res)
+
+    def test_goes_through_credit_note_ok(self):
+        """La ruta de acción pasa por rules.credit_note_ok (F9)."""
+        fake = self._fake(str(datetime.date.today()))
+        seen = []
+        original = rules.credit_note_ok
+
+        def spy(*a, **kw):
+            seen.append((a, kw))
+            return original(*a, **kw)
+
+        rules.credit_note_ok = spy
+        try:
+            res = tools.call_tool(fake, "create_credit_note",
+                                  {"invoice_id": 8, "reason": "descuento",
+                                   "nc_reason": "discount"})
+        finally:
+            rules.credit_note_ok = original
+        self.assertEqual(res["status"], "ok")
+        self.assertTrue(seen)
+        self.assertEqual(seen[0][1].get("nc_reason"), "discount")
+
+    def test_negotiated_and_tax_refund_blocked(self):
+        """Comercial negociable negociada y sustento de devolución de
+        impuestos: NO NC (RCV Art. 15 + Res. ...25-00000014)."""
+        for flag in ("is_negotiated", "sustains_tax_refund"):
+            fake = self._fake(str(datetime.date.today()))
+            res = tools.call_tool(fake, "create_credit_note",
+                                  {"invoice_id": 8, "reason": "devolución",
+                                   "nc_reason": "return", flag: True})
+            self.assertEqual(res["status"], "error", flag)
+            self.assertEqual(res.get("rule"), "nc_no_permitida", flag)
+            self.assertEqual(fake.created, [], flag)
+
+    def test_nc_reason_aliases_normalize(self):
+        """Las etiquetas en español se normalizan a la clave legal."""
+        self.assertEqual(tools._nc_reason_key("anulación"), "annulment")
+        self.assertEqual(tools._nc_reason_key("Devolución"), "return")
+        self.assertEqual(tools._nc_reason_key("descuento o bonificación"),
+                         "discount")
+        self.assertIsNone(tools._nc_reason_key("exchange"))
+        self.assertIsNone(tools._nc_reason_key(None))
 
 
 class TestOdooClientConfig(unittest.TestCase):

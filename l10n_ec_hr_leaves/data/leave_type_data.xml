@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+        <!-- ============================================================
+             Ecuadorian Leave Types (hr.leave.type with EC classification)
+             Legal base: Código del Trabajo Arts. 45-46, 152-155;
+             LSS Arts. 42-44; CT Art. 69 (vacation).
+             ============================================================ -->
+
+        <!-- Art. 45: Permiso remunerado por matrimonio -->
+        <record id="leave_type_matrimonio" model="hr.leave.type">
+            <field name="name">Permiso por Matrimonio (Art. 45)</field>
+            <field name="l10n_ec_leave_category">paid_personal</field>
+            <field name="l10n_ec_max_days_per_year">3</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- Art. 45: Permiso remunerado por duelo -->
+        <record id="leave_type_duelo" model="hr.leave.type">
+            <field name="name">Permiso por Duelo (Art. 45)</field>
+            <field name="l10n_ec_leave_category">paid_personal</field>
+            <field name="l10n_ec_max_days_per_year">3</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- Art. 45: Permiso remunerado por enfermedad (hasta 15 días) -->
+        <record id="leave_type_enfermedad" model="hr.leave.type">
+            <field name="name">Permiso por Enfermedad (Art. 45)</field>
+            <field name="l10n_ec_leave_category">paid_personal</field>
+            <field name="l10n_ec_max_days_per_year">15</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- Art. 46: Licencia sin goce de sueldo -->
+        <record id="leave_type_sin_goce" model="hr.leave.type">
+            <field name="name">Licencia Sin Goce de Sueldo (Art. 46)</field>
+            <field name="l10n_ec_leave_category">unpaid_personal</field>
+            <field name="l10n_ec_max_days_per_year">0</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- LSS Art. 42-44: Incapacidad temporal por enfermedad -->
+        <record id="leave_type_incapacidad" model="hr.leave.type">
+            <field name="name">Incapacidad Temporal - Enfermedad (LSS Art. 42)</field>
+            <field name="l10n_ec_leave_category">sick_leave</field>
+            <field name="l10n_ec_requires_certificate">True</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- LSS Art. 42-44: Accidente de trabajo -->
+        <record id="leave_type_accidente" model="hr.leave.type">
+            <field name="name">Accidente de Trabajo (LSS Art. 42)</field>
+            <field name="l10n_ec_leave_category">work_accident</field>
+            <field name="l10n_ec_requires_certificate">True</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- LSS Art. 42-44: Enfermedad profesional -->
+        <record id="leave_type_enf_profesional" model="hr.leave.type">
+            <field name="name">Enfermedad Profesional (LSS Art. 42)</field>
+            <field name="l10n_ec_leave_category">occupational_disease</field>
+            <field name="l10n_ec_requires_certificate">True</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- CT Art. 152: Licencia de maternidad (12 semanas / 84 días) -->
+        <record id="leave_type_maternidad" model="hr.leave.type">
+            <field name="name">Licencia de Maternidad (Art. 152)</field>
+            <field name="l10n_ec_leave_category">maternity</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- CT Art. 152: Licencia de paternidad (15 días) -->
+        <record id="leave_type_paternidad" model="hr.leave.type">
+            <field name="name">Licencia de Paternidad (Art. 152)</field>
+            <field name="l10n_ec_leave_category">paternity</field>
+            <field name="l10n_ec_max_days_per_year">15</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- CT Art. 69: Vacaciones -->
+        <record id="leave_type_vacaciones" model="hr.leave.type">
+            <field name="name">Vacaciones (Art. 69)</field>
+            <field name="l10n_ec_leave_category">vacation</field>
+            <field name="requires_allocation">yes</field>
+            <field name="allocation_type">fixed</field>
+        </record>
+
+        <!-- Art. 45: Deber cívico / servicio militar -->
+        <record id="leave_type_civico" model="hr.leave.type">
+            <field name="name">Deber Cívico / Servicio Militar (Art. 45)</field>
+            <field name="l10n_ec_leave_category">civic_duty</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- Art. 42.2: Capacitación -->
+        <record id="leave_type_capacitacion" model="hr.leave.type">
+            <field name="name">Capacitación (Art. 42.2)</field>
+            <field name="l10n_ec_leave_category">training</field>
+            <field name="requires_allocation">no</field>
+        </record>
+
+        <!-- Art. 45: Actividad sindical -->
+        <record id="leave_type_sindical" model="hr.leave.type">
+            <field name="name">Actividad Sindical (Art. 45)</field>
+            <field name="l10n_ec_leave_category">union</field>
+            <field name="requires_allocation">no</field>
+        </record>
+    </data>
+</odoo>

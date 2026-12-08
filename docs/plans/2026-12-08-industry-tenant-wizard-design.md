@@ -82,6 +82,12 @@ the governing design; this document implements its tenant/industry layer.
   verticals appear in the wizard as disabled + "en preparación", with **no**
   feature list promised. Only `agro` (spec `agro_medium.json` already
   shipped) is `available` at first.
+- **Multi-vertical tenants (DEC-4 CLOSED by user, 2026-12-08):** one tenant
+  can operate N verticals (the real case: a full farm `agro` **and** a
+  `restaurant` under the same operator). Registry rows allow 1..N verticals
+  per tenant and per `res.company` (RUC) inside it; `derive_modules` = union
+  of the selected verticals' module sets. See `docs/ISO/
+  11_MERCADO_SOMA_MULTI_VERTICAL.md` §1 (agreement A).
 
 ### 3.2 The wizard (user experience)
 
@@ -106,9 +112,11 @@ from-scratch wizard:
 
 Steps (aligned with SFT **DEC-6** provisioning order):
 
-1. **Select industry (vertical) + size tier** — the registry's verticals
-   (available first; planned shown disabled) × `simple / medium /
+1. **Select industry (vertical, MULTI-SELECT) + size tier** — the registry's
+   verticals (available first; planned shown disabled) × `simple / medium /
    enterprise` (SRS size tiers; `size.multi_ruc` decides tenant topology).
+   N verticals per tenant allowed (DEC-4): a farm and its restaurant are one
+   tenant with `agro` + `restaurant`; module sets are unioned.
 2. **Details & features** — rendered FROM `wizard_preview` of the chosen
    `vertical_size` (never hardcoded in the view): included modules,
    features, legal requirements, fiscal setup summary. This is the
@@ -220,3 +228,12 @@ Foreign legal concepts: none, ever.
    `cacao.health.tree_id` stays a free-form **Char (QR string) +
    `plot_ref`** for grouping. Exact code format confirmed when the SFT
    tree registry ships.
+4. Multi-vertical (DEC-4) — **CLOSED by user 2026-12-08:** allowed (farm +
+   restaurant, same tenant). Documented in `docs/ISO/11_MERCADO_SOMA_MULTI_VERTICAL.md`.
+5. **Mercado Soma** (restaurants buy inventory from working farms — catalog,
+   proximity/quality/price sourcing) — **agreed by user 2026-12-08**;
+   requirements + fiscal layer documented in `docs/ISO/
+   11_MERCADO_SOMA_MULTI_VERTICAL.md` §2. Open commercial decisions (pricing
+   ownership, marketplace fees, logistics scope, credit terms, quality
+   thresholds, POS scope) listed there §5 — decided before that marketplace
+   goes `available`.

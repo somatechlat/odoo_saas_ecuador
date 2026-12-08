@@ -160,10 +160,13 @@ excluyente.
    finca es la verdad para cobrar; la IA **nunca** la sobreescribe ni fija el
    precio final. La finca puede listar por encima/debajo de la recomendación.
 2. **Precio de mercado recomendado (IA) = señal adjunta.** Se muestra junto al
-   precio de la finca, calculado por la feature de IA del lado SomaFood
-   (`apps/ai`, agente externo) sobre **datos reales del mercado**: ventas
-   transaccionadas (verdad fiscal en Odoo), ofertas activas, estacionalidad,
-   cercanía y calidad. En Odoo jamás corre inferencia (regla del proyecto).
+   precio de la finca. **Fuente (decisión del usuario, 2026-12-08): los
+   precios los maneja VOYANT** — el servicio de inteligencia de datos IA
+   (`/Users/macbookpro201916i964gb1tb/Documents/GitHub/voyant`, REST + MCP);
+   consultado por la plataforma (p. ej. "precio actual del cacao en Ecuador").
+   El detalle de integración con Voyant se documenta cuando abordemos ese
+   servicio (el usuario: "we will dive into voyant later"). En Odoo jamás
+   corre inferencia (regla del proyecto) — Odoo solo registra datos.
 3. **Regla de honestidad (bloqueante):** con datos insuficientes el sistema
    muestra **"sin datos suficientes"** — nunca inventa un precio recomendado.
    Toda recomendación es auditable: registra su base de datos (rango de

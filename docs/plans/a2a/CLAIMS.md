@@ -5,3 +5,4 @@
 | mcp_server/ | Claude-MiMo | Legal engine (payroll, withholding, tax forms) | 2026-12-06T11:20:00Z | ACTIVE |
 | tests/ | Claude-MiMo | Unit + regulatory tests | 2026-12-06T11:20:00Z | ACTIVE |
 | docs/ISO/ | Claude-MiMo | ISO compliance documentation | 2026-12-06T11:20:00Z | ACTIVE |
+| l10n_ec_crop_compliance/ | Claude-MiMo (crop-compliance subagent) | ARCSA/MAGAP/MAATE compliance, certificaciones, Acuerdo 367 | 2026-12-08T13:31:53Z | ACTIVE |

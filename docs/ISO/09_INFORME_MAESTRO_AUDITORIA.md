@@ -155,7 +155,7 @@ Se realizaron **6 auditorías exhaustivas** de cumplimiento de ley ecuatoriana s
 | `l10n_ec_banana` | Gestión de banano (Fase A) — etapas, ARCSA intervalo, cosecha, plagas | `8fd5091` |
 | `l10n_ec_cacao` | Gestión de cacao (Fase B) — variedades, árbol QR, mazorcas, fitosanidad | `8fd5091` |
 | `l10n_ec_coffee` | Gestión de café (Fase C) — lotes, SCA, merma tostado, trazabilidad | `8fd5091` |
-| `l10n_ec_crop_compliance` | Cumplimiento ARCSA/MAGAP/MAATE | 🔄 |
+| `l10n_ec_crop_compliance` | Cumplimiento ARCSA/MAGAP/MAATE (expedientes, certificaciones, residuos Acuerdo 367, cron vencimientos) | `b948ca0` |
 
 ---
 
@@ -179,10 +179,10 @@ crop_base → banana/cacao/coffee → MAGAP/ARCSA/MAATE → stock → account �
 
 ## PRÓXIMOS PASOS (FASE 3)
 
-1. Completar `l10n_ec_banana`, `l10n_ec_cacao`, `l10n_ec_coffee`, `l10n_ec_crop_compliance`
-2. Integración SFTO (SomaFood) — catálogo de cultivos compartido via A2A
-3. Remediación fiscal F1-F10 (gastos personales, 37% paraíso)
-4. F14/F17/F24/F25 (tipo emisión, prescripción, LOPDP) — menores
+1. ~~Completar `l10n_ec_banana`, `l10n_ec_cacao`, `l10n_ec_coffee`, `l10n_ec_crop_compliance`~~ ✅ Hecho (`8fd5091`, `b948ca0`)
+2. Integración SFTO (SomaFood) — catálogo de cultivos compartido via A2A (pendiente freeze de códigos del peer)
+3. Remediación fiscal F5-F10 (drift catálogos/etiquetas)
+4. F14 (tipo emisión), F24/F25 (LOPDP) — menores
 5. SBU 2027 rollover activación (Decreto 538, $500 desde 2027-01-01)
 
 ---

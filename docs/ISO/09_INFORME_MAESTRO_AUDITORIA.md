@@ -124,7 +124,7 @@ Se realizaron **6 auditorías exhaustivas** de cumplimiento de ley ecuatoriana s
 | F10: validador Art. 25 nunca invocado | RCV Art. 25 | Gate pre-firma NC/ND | `d601e69` |
 | F22: sin mecanismo devolución CF | Res. 17 vs Ley 21 | `action_l10n_ec_cf_refund` | `d601e69` |
 | F14: tipo emisión hard-coded | Ficha Técnica | (pendiente menor) | 🔄 |
-| F17: prescripción 12×30=360 días | Ley 21 Art. 31 | (pendiente menor) | 🔄 |
+| F17: prescripción 12 meses calendario (no 12×30) | Ley 21 Art. 31 | `add_months()` | ✅ `e115aa2` |
 | F24/F25: LOPDP consentimiento/retención | LOPDP | (pendiente) | 🔄 |
 
 ---
@@ -135,7 +135,7 @@ Se realizaron **6 auditorías exhaustivas** de cumplimiento de ley ecuatoriana s
 |------|-------|-----|--------|
 | F1: rebaja gastos personales 100% (es 18%) | LRTI Art. 10.16 | × 0.18 | 🔄 |
 | F2: topes gastos personales erróneos | Boletín 26-006 | Canastas por cargas familiares | 🔄 |
-| F3: preset IR paraíso 35% (es 37%) | LRTI Art. 10 | −37% | 🔄 |
+| F3: preset IR paraíso 35% (es 37%) | LRTI Art. 10 | −37% | ✅ `507a221` |
 | F4: falta categoría turismo nacional | Boletín 26-006 | 6ta categoría | 🔄 |
 | F5-F10: drift catálogos/etiquetas | Varios | (en remediación) | 🔄 |
 
@@ -152,9 +152,9 @@ Se realizaron **6 auditorías exhaustivas** de cumplimiento de ley ecuatoriana s
 | `l10n_ec_bonuses` | Bonificaciones remunerativas vs no remun. | `a18a9d1` |
 | `l10n_ec_bank_loans` | Préstamos bancarios/BIESS externos | `10fd26e` |
 | `l10n_ec_crop_base` | Catálogo cultivos + plot/harvest base | `19fc5cc` |
-| `l10n_ec_banana` | Gestión de banano (Faza A) | 🔄 |
-| `l10n_ec_cacao` | Gestión de cacao (Fase B) | 🔄 |
-| `l10n_ec_coffee` | Gestión de café (Fase C) | 🔄 |
+| `l10n_ec_banana` | Gestión de banano (Fase A) — etapas, ARCSA intervalo, cosecha, plagas | `8fd5091` |
+| `l10n_ec_cacao` | Gestión de cacao (Fase B) — variedades, árbol QR, mazorcas, fitosanidad | `8fd5091` |
+| `l10n_ec_coffee` | Gestión de café (Fase C) — lotes, SCA, merma tostado, trazabilidad | `8fd5091` |
 | `l10n_ec_crop_compliance` | Cumplimiento ARCSA/MAGAP/MAATE | 🔄 |
 
 ---

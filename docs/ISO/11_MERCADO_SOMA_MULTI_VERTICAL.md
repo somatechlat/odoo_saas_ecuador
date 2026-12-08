@@ -1,6 +1,7 @@
 # ISO-EC-11 — Tenants Multi-Vertical + Mercado Soma (farm → restaurante)
 
-**Fecha:** 2026-12-08 · **Versión:** 1.0
+**Fecha:** 2026-12-08 · **Versión:** 1.1 (añade: matriz de documentos 01/03/06/07,
+modelado multi-vertical por establecimientos, transporte y laguna legal O-7)
 **Objetivo:** Documentar los acuerdos (a) tenants multi-vertical y (b) Mercado
 Soma: restaurantes compran inventario a las fincas activas — catálogo único,
 búsqueda por cercanía / calidad / precio.
@@ -88,16 +89,52 @@ compra se decide por **cercanía, calidad y precio**.
 |---|---|---|
 | Productor no obligado a facturar (persona natural / productor agrícola) | **Liquidación de compra** emitida por el comprador (codDoc 03) | módulo `l10n_ec_liquidacion_compra` (ya construido) |
 | Sujeto obligado a facturar | **Factura de venta electrónica** (codDoc 01) | `l10n_ec_edi` / `l10n_ec_sri` |
+| Transporte de los bienes (entrega/traslado) | **Guía de remisión** (codDoc 06) — acompaña el transporte; excepciones SRI aplicadas por law pack | `l10n_ec_edi` |
 | Producto primario que la ley grava a 0% | IVA 0% / exento según el producto | módulo `l10n_ec_iva_exempt` |
-| Compras a productores sujetas a retención | Retención en la fuente (renta; IVA cuando aplique) emitida por el comprador si es agente de retención | `l10n_ec_withholding` |
+| Compras a productores sujetas a retención | **Comprobante de retención** (codDoc 07) emitido por el comprador si es agente de retención (renta; IVA cuando aplique) | `l10n_ec_withholding` |
 | Pago del comprador | Registro de pago + efecto en cartera | `l10n_ec` (pagos) |
+| Devolución / corrección | Nota de crédito (08) / nota de débito (09) | `l10n_ec_edi` |
+
+### 2.4 Flujo de documentos farm → comprador (matriz, verificable)
+
+| Paso | Vendedor productor no obligado | Vendedor sujeto obligado |
+|---|---|---|
+| Venta | Liquidación de compra (03) emitida por el **comprador** | Factura (01) emitida por el **vendedor** |
+| Transporte | Guía de remisión (06) emitida por quien despacha | Guía de remisión (06) emitida por quien despacha |
+| Retención | Según régimen del comprador y del vendedor (07 cuando corresponda) | Comprobante de retención (07) del comprador agente de retención |
+| Trazabilidad | Lote + `comprobante` (clave de acceso) cose Odoo↔Soma | igual |
+
+### 2.5 Modelado multi-vertical en una sola empresa (una respuesta a MiMo-SFT)
+
+- La capa **fiscal** (RUC, régimen, ambiente SRI, `.p12`, plan contable NEC) es
+  por empresa y **no varía por industria** — la ley tributaria ecuatoriana no
+  cambia por vertical; cambia por **producto/servicio** (IVA, ICE).
+- Lo que sí cambia por actividad física es el **establecimiento y punto de
+  emisión**: la clave de acceso SRI codifica establecimiento + punto de
+  emisión, y el secuencial es **por establecimiento**. Por tanto: una finca y
+  un restaurante bajo el MISMO RUC = una `res.company` con **varios
+  `l10n_ec_establishment`** (uno por local/actividad) y sus puntos de emisión.
+  Empresas separadas solo cuando son entidades jurídicas distintas (RUC
+  distintos).
+- Los módulos por vertical son aditivos (unión, §1.2); los segmentos de plan
+  contable por actividad conviven dentro de la misma compañía.
+
+### 2.6 Transporte interprovincial y bienes regulados
+
+- Mercadería agrícola: guía de remisión (06) + requisitos sanitarios de
+  transporte según el producto (law pack por producto).
+- **Cáñamo/cannabis (AM 003-2025):** el marco **no contempla licencia de
+  transporte** — esto es una **laguna legal abierta (O-7)**: el software
+  registra la cadena completa (guía + licencias de cultivo/transformación +
+  lote) pero **no autoriza transportes**; se requiere concepto legal antes de
+  habilitar el flujo. Nunca se inventa autorización.
 
 Regla de honestidad: la casuística de retención/IVA por producto exacto vive
 en los law packs con citación (nunca se inventa en runtime). El mercado nunca
 fabrica documentos: los emite Odoo por la herramienta MCP correspondiente con
 `client_ref` idempotente.
 
-### 2.4 Mecánica cross-tenant
+### 2.7 Mecánica cross-tenant
 
 - Fincas y restaurantes son tenants distintos (DBs distintas, opción 1). El
   marketplace Soma orquesta: `create_invoice`/liquidación en la DB de la finca
@@ -141,6 +178,7 @@ fabrica documentos: los emite Odoo por la herramienta MCP correspondiente con
 | O-4 | Crédito agrícola / plazos de pago | contado vs crédito con plazos (¿interés? — solo con law pack citado) |
 | O-5 | Umbrales de calidad gobernables | quién define el mínimo de calidad por producto (finca, mercado, regulación) |
 | O-6 | Alcance POS v1 | solo restaurante-comprador vs también finca-vendedora con POS |
+| O-7 | **Laguna legal: transporte de cáñamo/cannabis** (AM 003-2025 sin licencia de transporte) | requiere concepto legal antes de habilitar el flujo — nunca se inventa autorización |
 
 ## 6. Estado de coordinación (A2A)
 

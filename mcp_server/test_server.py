@@ -513,6 +513,16 @@ class TestAgroTraceabilityTools(unittest.TestCase):
         self.assertEqual(res["status"], "error")
         self.assertIn("INFERIOR", res["error"])
 
+    def test_lab_analysis_thc_above_limit_rejected(self):
+        """Frontera estricta (DG Tercera): THC > 1% tampoco pasa — regresión
+        del bug que solo rechazaba value == limit (reportado por el conector
+        SomaFood, que exige value < limit)."""
+        res = tools.call_tool(None, "record_lab_analysis",
+                              {"lot_id": 1, "analyte": "thc", "value": 1.2,
+                               "limit": 1.0, "analysis_date": "2026-06-20"})
+        self.assertEqual(res["status"], "error")
+        self.assertIn("INFERIOR", res["error"])
+
     def test_lab_analysis_thc_below_limit_passes_legal_gate(self):
         res = tools.call_tool(None, "record_lab_analysis",
                               {"lot_id": 1, "analyte": "thc", "value": 0.42,

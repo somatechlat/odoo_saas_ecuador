@@ -313,3 +313,32 @@ ALMACÉN / INVENTARIO ─→ MANIFEST / TRANSPORTE ─→ VENTA / EXPORTACIÓN �
 *Documento vivo — actualizar al obtener las licencias reales de CANNACHAIN S.A.S.
 (números, áreas, predios demarcados) y el número de registro en el buscador de
 licenciatarios del MAG.*
+
+---
+
+## Fuentes primarias verificadas — frontera THC (2026-12-08)
+
+Verificación desde fuentes primarias/periodísticas oficiales (coordinación con
+MiMo-SFT, que pedía la cita exacta del instrumento):
+
+1. **Reforma al COIP** — Ley Orgánica Reformatoria al COIP, en vigencia
+   21-jun-2020 (R.O. Suplemento 127 de 29-jun-2020), **Disposición General
+   Tercera**: excluye de las sustancias catalogadas sujetas a fiscalización el
+   **cannabis no psicoactivo / cáñamo** — la planta y cualquier parte de ella
+   cuyo contenido de THC sea **inferior al 1% en peso seco**. (La referencia
+   "art. 127" de la investigación SFT = R.O. Sup. 127.)
+2. **Acuerdo Ministerial 003 (MAG) del 10-ene-2025** — reglamento para la
+   producción y procesamiento primario de cannabis no psicoactivo y cáñamo
+   industrial, publicado en el **Registro Oficial el 14-mar-2025**. Cáñamo
+   industrial = **< 1% THC en peso seco** (fibras, grano y/o biomasa para
+   extracción de cannabinoides).
+3. **ARCSA** — techos de producto para alimentos: **< 0.3% THC** (techo por
+   producto, más estricto que la frontera de planta; se aplica el techo del
+   producto).
+
+**Semántica de la frontera (congelada):** la ley dice "inferior / menor a 1%"
+→ conformidad = `value < 1.0` **estricto**; el valor exacto 1.0 NO conforma
+ni tampoco ningún valor mayor. Regresión corregida 2026-12-08 en
+`mcp_server/tools.py` (el gate solo rechazaba `value == limit`; ahora rechaza
+`>= limit`), testeada (`test_lab_analysis_thc_above_limit_rejected`). El
+conector SomaFood (`value < limit`) tenía razón.

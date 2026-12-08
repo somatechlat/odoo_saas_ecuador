@@ -2085,9 +2085,9 @@ def _lab_analysis_vals(client, args, cache=None):
         # Límite legal documentado del código (thc: 1% en peso seco,
         # frontera estricta) — solo si el llamador no declaró límite.
         limit = float(lab_codes.legal_limit_for(analyte) or 0.0)
-    if lab_codes.is_strict_max(analyte) and limit and value == limit:
+    if lab_codes.is_strict_max(analyte) and limit and value >= limit:
         return None, _err(
-            "thc %s%% = límite %s%%: la ley exige INFERIOR al límite "
+            "thc %s%% >= límite %s%%: la ley exige INFERIOR al límite "
             "(< 1%% en peso seco — Disposición General Tercera). Este lote "
             "es sustancia fiscalizada, no cáñamo." % (value, limit))
     client = _require(client)

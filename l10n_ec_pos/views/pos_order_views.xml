@@ -19,6 +19,9 @@
                         <field name="l10n_ec_transmission_error" readonly="1"/>
                         <field name="l10n_ec_annul_reason"/>
                         <field name="l10n_ec_annul_date" readonly="1"/>
+                        <field name="l10n_ec_nc_type" readonly="1"/>
+                        <field name="l10n_ec_nd_type" readonly="1"/>
+                        <field name="l10n_ec_internal_refund" readonly="1"/>
                     </group>
                 </group>
                 <group string="Acciones SRI" name="l10n_ec_sri_actions">
@@ -37,6 +40,15 @@
                     <button name="action_l10n_ec_cancel" string="Cancelar Ticket (EC)"
                             type="object" class="btn-secondary"
                             invisible="state == 'cancel'"/>
+                    <!-- F22: Res. NAC-DGERCGC25-00000017 — los tickets a
+                         consumidor final NO admiten anulación ni nota de
+                         crédito; la única corrección legal es el reembolso
+                         interno (reverso de pago + devolución de stock,
+                         sin comprobante SRI). -->
+                    <button name="action_l10n_ec_cf_refund"
+                            string="Reembolso Interno (CF)"
+                            type="object" class="btn-secondary"
+                            invisible="l10n_ec_sri_status not in ('sent', 'authorized') or l10n_ec_internal_refund"/>
                 </group>
                 <group string="Reimpresión" name="l10n_ec_reprint">
                     <button name="action_l10n_ec_reprint_receipt" string="Reimprimir Recibo"

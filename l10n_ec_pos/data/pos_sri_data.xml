@@ -29,7 +29,9 @@
                 <infoFactura>
                     <fechaEmision t-out="fecha_emision"/>
                     <dirEstablecimiento t-if="company.street" t-out="company.street[:300]"/>
-                    <obligadoContabilidad t-if="company.l10n_ec_forced_accounting" t-out="'SI'"/>
+                    <contribuyenteEspecial t-if="company.l10n_ec_taxpayer_type == 'special'"
+                                           t-out="company.l10n_ec_special_resolution"/>
+                    <obligadoContabilidad t-out="'SI' if company.l10n_ec_forced_accounting else 'NO'"/>
                     <tipoIdentificacionComprador t-out="partner_id_code"/>
                     <razonSocialComprador t-out="(partner.name or 'CONSUMIDOR FINAL')[:300]"/>
                     <identificacionComprador t-out="partner.vat or '9999999999999'"/>
@@ -48,12 +50,12 @@
                     </totalConImpuestos>
                     <propina>0.00</propina>
                     <importeTotal t-out="format_float(importe_total, 2)"/>
-                    <moneda>USD</moneda>
+                    <moneda>DOLAR</moneda>
                     <pagos>
-                        <t t-foreach="payment_codes" t-as="pcode">
+                        <t t-foreach="payment_codes" t-as="p">
                             <pago>
-                                <formaPago t-out="pcode"/>
-                                <total t-out="format_float(importe_total, 2)"/>
+                                <formaPago t-out="p['code']"/>
+                                <total t-out="format_float(p['amount'], 2)"/>
                             </pago>
                         </t>
                     </pagos>
@@ -132,7 +134,7 @@
                                          t-out="company.street[:300]"/>
                     <tipoIdentificacionComprador t-out="partner_id_code"/>
                     <razonSocialComprador t-out="partner.name[:300]"/>
-                    <identificacionComprador t-out="partner.vat"/>
+                    <identificacionComprador t-out="partner.vat or '9999999999999'"/>
                     <contribuyenteEspecial t-if="company.l10n_ec_taxpayer_type == 'special'"
                                            t-out="company.l10n_ec_special_resolution"/>
                     <obligadoContabilidad t-out="'SI' if company.l10n_ec_forced_accounting else 'NO'"/>
@@ -183,12 +185,17 @@
         </template>
 
         <!-- ============================================================
-             codDoc 05 - Nota de Débito (SRI NotaDebito V1.1.0)
+             codDoc 05 - Nota de Débito (SRI NotaDebito V1.0.0 — the only
+             ND schema published by the SRI; NOT 1.1.0)
 
              For late_interest, cost_recovery, tax_charge (RCV Art. 16).
+             No <detalles>: the ND declares <impuestos> inside
+             <infoNotaDebito> plus the required <motivos> block
+             (<razon/> + <valor/>).  Mirrors the vetted
+             l10n_ec_edi/data/edi_templates.xml l10n_ec_edi_nota_debito.
         ============================================================ -->
         <template id="l10n_ec_pos_nota_debito">
-            <notaDebito id="comprobante" version="1.1.0">
+            <notaDebito id="comprobante" version="1.0.0">
                 <infoTributaria>
                     <ambiente t-out="environment"/>
                     <tipoEmision t-out="tipo_emision"/>
@@ -209,7 +216,7 @@
                                          t-out="company.street[:300]"/>
                     <tipoIdentificacionComprador t-out="partner_id_code"/>
                     <razonSocialComprador t-out="partner.name[:300]"/>
-                    <identificacionComprador t-out="partner.vat"/>
+                    <identificacionComprador t-out="partner.vat or '9999999999999'"/>
                     <contribuyenteEspecial t-if="company.l10n_ec_taxpayer_type == 'special'"
                                            t-out="company.l10n_ec_special_resolution"/>
                     <obligadoContabilidad t-out="'SI' if company.l10n_ec_forced_accounting else 'NO'"/>
@@ -218,44 +225,34 @@
                     <numDocModificado t-out="modificado['num_doc_modificado']"/>
                     <fechaEmisionDocSustento t-out="modificado['fecha_emision_doc_sustento']"/>
                     <totalSinImpuestos t-out="format_monetary(total_sin_impuestos)"/>
-                    <valorModificacion t-out="format_monetary(valor_modificacion)"/>
-                    <moneda>DOLAR</moneda>
                     <impuestos>
                         <t t-foreach="tax_groups" t-as="grp">
                             <impuesto>
                                 <codigo t-out="grp['codigo']"/>
                                 <codigoPorcentaje t-out="grp['codigo_porcentaje']"/>
+                                <tarifa t-out="format_float(grp['tarifa'], 2)"/>
                                 <baseImponible t-out="format_monetary(grp['base'])"/>
                                 <valor t-out="format_monetary(grp['impuesto'])"/>
                             </impuesto>
                         </t>
                     </impuestos>
-                    <!-- RCV Art. 25 #4: mandatory motivo -->
-                    <motivo t-out="modificado['motivo']"/>
+                    <valorTotal t-out="format_monetary(valor_modificacion)"/>
+                    <pagos>
+                        <t t-foreach="payment_codes" t-as="p">
+                            <pago>
+                                <formaPago t-out="p['code']"/>
+                                <total t-out="format_monetary(p['amount'])"/>
+                            </pago>
+                        </t>
+                    </pagos>
                 </infoNotaDebito>
-                <detalles>
-                    <t t-foreach="order.lines" t-as="line">
-                        <detalle>
-                            <codigoInterno t-out="line.product_id.default_code[:25] if line.product_id.default_code else 'GEN'"/>
-                            <descripcion t-out="line.name[:300].replace('\n', ' ')"/>
-                            <cantidad t-out="format_float(abs(line.qty), 6)"/>
-                            <precioUnitario t-out="format_float(line.price_unit, 6)"/>
-                            <descuento t-out="format_float(line.price_unit * abs(line.qty) * (line.discount or 0.0) / 100.0, 2)"/>
-                            <precioTotalSinImpuesto t-out="format_float(abs(line.price_subtotal), 2)"/>
-                            <impuestos>
-                                <t t-foreach="line_tax_map.get(line.id, [])" t-as="ltax">
-                                    <impuesto>
-                                        <codigo t-out="ltax['codigo']"/>
-                                        <codigoPorcentaje t-out="ltax['codigo_porcentaje']"/>
-                                        <tarifa t-out="format_float(ltax['tarifa'], 2)"/>
-                                        <baseImponible t-out="format_float(ltax['base'], 2)"/>
-                                        <valor t-out="format_float(ltax['valor'], 2)"/>
-                                    </impuesto>
-                                </t>
-                            </impuestos>
-                        </detalle>
-                    </t>
-                </detalles>
+                <motivos>
+                    <motivo>
+                        <!-- RCV Art. 25 #4: mandatory motivo -->
+                        <razon t-out="modificado['motivo']"/>
+                        <valor t-out="format_monetary(valor_modificacion)"/>
+                    </motivo>
+                </motivos>
             </notaDebito>
         </template>
     </data>

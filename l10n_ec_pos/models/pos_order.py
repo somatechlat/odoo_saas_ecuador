@@ -149,9 +149,11 @@ class PosOrder(models.Model):
             return True, ""
         if self._l10n_ec_is_consumidor_final():
             return False, _(
-                "Consumidor Final tickets (%s) that were transmitted to the "
-                "SRI CANNOT be cancelled or annulled. Emit a nota de crédito "
-                "is also forbidden for CF; only internal records may adjust."
+                "Consumidor Final tickets (%s) transmitted to the SRI CANNOT "
+                "be cancelled, annulled or corrected with a nota de crédito "
+                "(Res. NAC-DGERCGC25-00000017, effective 01-ene-2026). Use "
+                "the internal CF refund (action_l10n_ec_cf_refund): payment "
+                "reversal + stock return, with no SRI voucher."
             ) % self._l10n_ec_get_cf_ruc()
         deadline = self._l10n_ec_annulment_deadline()
         if fields.Date.context_today(self) > deadline:
@@ -199,6 +201,40 @@ class PosOrder(models.Model):
                 sequential=seq_num,
             )
             order.l10n_ec_sri_access_key = key
+
+    def _l10n_ec_ensure_access_key(self, doc_type="01"):
+        """Lazy access-key generation with the CORRECT codDoc (F12/F13).
+
+        The 49-digit key embeds codDoc at positions 9-10 (SRI Ficha
+        Técnica: Date(8) + DocType(2) + ...).  A nota de crédito/débito
+        whose key carries codDoc 01 is REJECTED by the SRI for key/doc
+        mismatch — and generating every voucher from the factura sequence
+        also corrupts the per-docType SRI sequences.  Therefore:
+
+          * nothing generates a key at ``create()`` time;
+          * each voucher generates its key lazily, right before its own
+            XML is built, with its own codDoc (01 factura, 04 NC, 05 ND).
+
+        If a key already exists with a DIFFERENT codDoc embedded, the
+        voucher is corrupt — raise instead of transmitting a document the
+        SRI will reject.
+        """
+        self.ensure_one()
+        if self.l10n_ec_sri_access_key:
+            embedded = self.l10n_ec_sri_access_key[8:10]
+            if embedded != doc_type:
+                raise UserError(
+                    _(
+                        "Ticket %s has an SRI access key for codDoc %s but a "
+                        "codDoc %s voucher is being generated. The key/doc "
+                        "mismatch would be rejected by the SRI — the voucher "
+                        "data is corrupt; regenerate it from the original "
+                        "order."
+                    )
+                    % (self.pos_reference, embedded, doc_type)
+                )
+            return
+        self._generate_pos_access_key(doc_type=doc_type)
 
     # ==================================================================
     # XML generation (integration hook)
@@ -257,11 +293,14 @@ class PosOrder(models.Model):
         ]
 
     def _l10n_ec_prepare_payment_codes(self):
-        """Distinct SRI formaPago codes used by the ticket's payments.
+        """SRI <pagos>/<pago> entries (code + amount) for the ticket.
 
-        SRI Ficha Técnica de Comprobantes Electrónicos, Tabla 24 (Formas de
-        Pago — catálogo ATS).  Exactly 8 valid codes; anything else is
-        rejected by the SRI:
+        Returns one ``{"code": ..., "amount": ...}`` dict per distinct
+        formaPago code, with the amount actually paid through that code
+        (payments aggregated per code; change lines excluded — el vuelto
+        no es una forma de pago).  SRI Ficha Técnica de Comprobantes
+        Electrónicos, Tabla 24 (Formas de Pago — catálogo ATS).  Exactly
+        8 valid codes; anything else is rejected by the SRI:
           01 = Sin utilización del sistema financiero (efectivo)
           15 = Compensación de deudas
           16 = Tarjeta de débito
@@ -275,8 +314,11 @@ class PosOrder(models.Model):
         _SRI_FORMAS_PAGO = {
             "01", "15", "16", "17", "18", "19", "20", "21",
         }
-        codes = []
+        amounts = {}
         for payment in self.payment_ids:
+            if payment.is_change:
+                # Change returned to the customer is not a formaPago.
+                continue
             code = (
                 payment.payment_method_id.l10n_ec_payment_code
                 or "01"  # default: efectivo (sin sistema financiero)
@@ -287,9 +329,15 @@ class PosOrder(models.Model):
                     "(efectivo)", code,
                 )
                 code = "01"
-            if code not in codes:
-                codes.append(code)
-        return codes or ["01"]
+            amounts[code] = amounts.get(code, 0.0) + payment.amount
+        if not amounts:
+            # No payment records (e.g. ND/NC adjustment vouchers): a
+            # single <pago> covering the full total as efectivo.
+            return [{"code": "01", "amount": round(self.amount_total, 2)}]
+        return [
+            {"code": code, "amount": round(amount, 2)}
+            for code, amount in sorted(amounts.items())
+        ]
 
     def _l10n_ec_prepare_line_taxes(self, line):
         """SRI <impuesto> entries for a POS line (detalle level).
@@ -335,8 +383,7 @@ class PosOrder(models.Model):
         Returns bytes (utf-8). Reuses the l10n_ec_edi signer afterwards.
         """
         self.ensure_one()
-        if not self.l10n_ec_sri_access_key:
-            self._generate_pos_access_key()
+        self._l10n_ec_ensure_access_key(doc_type="01")
         date_order = self.date_order or fields.Datetime.now()
         total_descuento = sum(
             (l.price_unit * l.qty * (l.discount or 0.0) / 100.0) for l in self.lines
@@ -403,9 +450,18 @@ class PosOrder(models.Model):
         return True
 
     def action_l10n_ec_transmit(self):
-        """Sign + transmit this ticket to the SRI reception web service."""
+        """Sign + transmit this ticket to the SRI reception web service.
+
+        The XML and the access key are chosen by voucher kind (F12/F13):
+        codDoc 01 factura, 04 nota de crédito, 05 nota de débito.  Internal
+        CF refunds (F22) carry NO SRI voucher and are never transmitted.
+        """
         for order in self:
             if not order.config_id.l10n_ec_sri_active:
+                continue
+            if order["l10n_ec_internal_refund"]:
+                # F22: Res. NAC-DGERCGC25-00000017 — CF corrections are
+                # internal only; there is no SRI voucher to transmit.
                 continue
             if order.l10n_ec_sri_status == "annulled":
                 raise UserError(
@@ -414,11 +470,20 @@ class PosOrder(models.Model):
                 )
             force = self.env.context.get("l10n_ec_force_transmission")
             order._l10n_ec_check_transmission_window(force=force)
-            if not order.l10n_ec_sri_access_key:
-                order._generate_pos_access_key()
 
-            # 1. Build XML (integration hook)
-            xml_content = order._l10n_ec_build_comprobante_xml()
+            # 1. Build XML for the voucher kind — the access key is
+            #    generated lazily with the matching codDoc inside the
+            #    builder (01 / 04 / 05), never consumed at create().
+            if order.l10n_ec_nd_type:
+                xml_content = order._l10n_ec_build_debit_note_xml(
+                    order._l10n_ec_find_original_order()
+                )
+            elif order.l10n_ec_nc_type:
+                xml_content = order._l10n_ec_build_credit_note_xml(
+                    order._l10n_ec_find_original_order()
+                )
+            else:
+                xml_content = order._l10n_ec_build_comprobante_xml()
 
             # 2. Sign with the company certificate (XAdES-BES)
             certificate = order.company_id.l10n_ec_certificate_id
@@ -565,8 +630,11 @@ class PosOrder(models.Model):
     # The ONLY legal correction is a Nota de Crédito (codDoc 04)
     # referencing the original: codDocModificado=01, numDocModificado=
     # clave de acceso, fechaEmisionDocSustento=original date.
-    # CF tickets can NEVER be annulled (2026) but CAN receive NC for
-    # returns/exchanges — the NC is a separate voucher.
+    # CF tickets can NEVER be annulled AND NEVER receive a NC
+    # (Res. NAC-DGERCGC25-00000017, effective 01-ene-2026) — the only
+    # lawful CF correction is the INTERNAL refund
+    # (action_l10n_ec_cf_refund: payment reversal + stock return, no
+    # SRI voucher).
 
     def _l10n_ec_is_return_order(self):
         """Is this a refund/return order (negative quantities)?"""
@@ -604,20 +672,44 @@ class PosOrder(models.Model):
     )
     l10n_ec_nc_type = fields.Selection(
         [
-            ("return", "Devolución de mercadería"),
-            ("exchange", "Cambio de producto"),
-            ("discount", "Descuento / corrección de precio"),
-            ("annulment", "Anulación de factura"),
-            ("other", "Otro motivo"),
+            ("annulment", "Anulación de operación"),
+            ("return", "Aceptación de devolución"),
+            ("discount", "Descuento o bonificación"),
         ],
         string="Credit Note Type",
         copy=False,
-        help="Tipo de nota de crédito (codDoc 04).  Required for the SRI "
-             "motivo field and the ATS.",
+        help="Causal de la nota de crédito (codDoc 04).  Solo las 3 "
+             "causales legales del RCV Art. 15; no existen otras.  Un "
+             "cambio de producto se acredita como 'Aceptación de "
+             "devolución'.",
     )
     l10n_ec_nc_reason = fields.Text(
         string="Credit Note Reason", copy=False,
-        help="Motivo de la nota de crédito (obligatorio SRI).",
+        help="Motivo de la nota de crédito (obligatorio SRI, RCV Art. 25 #4).",
+    )
+    l10n_ec_nd_type = fields.Selection(
+        [
+            ("late_interest", "Cobro de intereses de mora"),
+            ("cost_recovery", "Recuperación de costos y gastos"),
+            ("tax_charge", "Cobro de tributos o recargos"),
+        ],
+        string="Debit Note Type",
+        copy=False,
+        help="Causal de la nota de débito (codDoc 05).  Solo las 3 "
+             "causales legales del RCV Art. 16; no existen otras.",
+    )
+    l10n_ec_nd_reason = fields.Text(
+        string="Debit Note Reason", copy=False,
+        help="Motivo de la nota de débito (obligatorio SRI, RCV Art. 25 #4).",
+    )
+    l10n_ec_internal_refund = fields.Boolean(
+        string="Internal CF Refund (no SRI voucher)",
+        copy=False,
+        help="Set on refunds of Consumidor Final tickets.  Res. "
+             "NAC-DGERCGC25-00000017 forbids credit notes and annulments "
+             "for CF, so the correction is internal only: payment reversal "
+             "+ stock return, with no electronic voucher.  Such orders are "
+             "never transmitted to the SRI.",
     )
     l10n_ec_nc_id = fields.Many2one(
         "pos.order",
@@ -626,6 +718,105 @@ class PosOrder(models.Model):
         readonly=True,
         help="The nota de crédito generated for this order (if any).",
     )
+
+    # ==================================================================
+    # Shared NC/ND legal gates (RCV Art. 15/16 + Art. 25)
+    # ==================================================================
+    def _l10n_ec_nc_legal_gate(self, nc_type, original=None,
+                               is_negotiated=False,
+                               sustains_tax_refund=False):
+        """
+        SHARED nota de crédito legal gate (F8) — RCV Art. 15 +
+        Res. NAC-DGERCGC25-00000017.
+
+        EVERY path that emits a NC (full/partial return, exchange, price
+        adjustment) must go through here BEFORE creating any voucher:
+          * only the 3 legal causes: annulment | return | discount;
+          * facturas a consumidor final: NO NC ever (since 01-ene-2026);
+          * facturas comerciales negociables negociadas: NO NC;
+          * comprobantes que sustentan devolución de impuestos: NO NC.
+        Raises UserError when the NC is not legally permitted.
+        """
+        self.ensure_one()
+        from . import l10n_ec_pos_rules as _rules
+        original = original or self._l10n_ec_find_original_order() or self
+        partner_vat = (
+            self.partner_id.vat
+            or self.config_id.l10n_ec_default_partner_id.vat
+            or None
+        )
+        legal = _rules.credit_note_ok(
+            doc_type=(
+                "consumidor_final" if self._l10n_ec_is_consumidor_final()
+                else "invoice"
+            ),
+            issued_date=(original.date_order or fields.Datetime.now()).date(),
+            nc_reason=nc_type,
+            partner_vat=partner_vat,
+            is_negotiated=is_negotiated,
+            sustains_tax_refund=sustains_tax_refund,
+        )
+        if not legal["allowed"]:
+            message = _(
+                "SRI 2026: nota de crédito not permitted.\n%s"
+            ) % legal["reason"]
+            if self._l10n_ec_is_consumidor_final():
+                message += _(
+                    "\n\nRes. NAC-DGERCGC25-00000017: there is NO tax "
+                    "correction for Consumidor Final tickets. Use the "
+                    "internal CF refund (action_l10n_ec_cf_refund): payment "
+                    "reversal + stock return, with no SRI voucher."
+                )
+            raise UserError(message)
+        return legal
+
+    def _l10n_ec_nc_nd_art25_values(self, original, reason):
+        """The 9 filling requirements of RCV Art. 25 for a NC/ND.
+
+        Feeds `l10n_ec_pos_rules.validate_nc_nd_fields` right before
+        signing (F10).  Values are taken from the real voucher data — never
+        fabricated.
+        """
+        self.ensure_one()
+        partner = self.partner_id or self.config_id.l10n_ec_default_partner_id
+        tax_groups = self._l10n_ec_prepare_tax_groups()
+        ice_amount = sum(
+            grp["impuesto"] for grp in tax_groups if grp["codigo"] == "3"
+        )
+        vat_amount = sum(
+            grp["impuesto"] for grp in tax_groups if grp["codigo"] == "2"
+        )
+        return {
+            "buyer_name": partner.name,
+            "buyer_identification": partner.vat,
+            "modified_doc": original.l10n_ec_sri_access_key,
+            "reason": reason,
+            "modified_value": abs(self.amount_total),
+            "ice_amount": ice_amount or 0.0,
+            "vat_amount": vat_amount or 0.0,
+            "total_amount": abs(self.amount_total),
+            "emission_date": (
+                self.date_order or fields.Datetime.now()
+            ).date().isoformat(),
+        }
+
+    def _l10n_ec_nc_nd_art25_gate(self, original, reason):
+        """Raise unless the NC/ND satisfies the 9 RCV Art. 25 requirements."""
+        self.ensure_one()
+        from . import l10n_ec_pos_rules as _rules
+        values = self._l10n_ec_nc_nd_art25_values(original, reason)
+        check = _rules.validate_nc_nd_fields(values)
+        if not check["valid"]:
+            raise UserError(
+                _(
+                    "RCV Art. 25: this nota de crédito/débito is missing "
+                    "required filling fields and the SRI would reject it: "
+                    "%s.\nComplete the voucher data (buyer identification, "
+                    "modified document, reason, amounts) before signing."
+                )
+                % ", ".join(check["missing"])
+            )
+        return values
 
     def _l10n_ec_build_credit_note_xml(self, original_order):
         """
@@ -640,8 +831,9 @@ class PosOrder(models.Model):
                 _("Cannot generate nota de crédito: no original order found "
                   "for this refund.")
             )
-        if not self.l10n_ec_sri_access_key:
-            self._generate_pos_access_key(doc_type="04")
+        # F12/F13: the NC access key embeds codDoc 04 and consumes the NC
+        # (04) SRI sequence — never the factura one.
+        self._l10n_ec_ensure_access_key(doc_type="04")
         if not original_order.l10n_ec_sri_access_key:
             raise UserError(
                 _("The original order %s has no SRI access key — it was "
@@ -685,11 +877,78 @@ class PosOrder(models.Model):
                 line.id: self._l10n_ec_prepare_line_taxes(line)
                 for line in self.lines
             },
-            "format_float": lambda x, p: ("%.%df" % p) % x,
+            "format_float": lambda x, p: ("%." + str(int(p)) + "f") % x,
             "format_monetary": lambda x: "%.2f" % abs(x),
         }
         xml_content = self.env["ir.qweb"]._render(
             "l10n_ec_pos.l10n_ec_pos_nota_credito", values
+        )
+        return xml_content if isinstance(xml_content, bytes) else \
+            xml_content.encode("utf-8")
+
+    def _l10n_ec_build_debit_note_xml(self, original_order):
+        """
+        Render the nota de débito XML (codDoc 05) for this order.
+
+        :param original_order: the pos.order the ND charges against
+        :return: bytes (utf-8) of the XML
+        """
+        self.ensure_one()
+        if not original_order:
+            raise UserError(
+                _("Cannot generate nota de débito: no original order found.")
+            )
+        # F12/F13: the ND access key embeds codDoc 05 and consumes the ND
+        # (05) SRI sequence — never the factura one.
+        self._l10n_ec_ensure_access_key(doc_type="05")
+        if not original_order.l10n_ec_sri_access_key:
+            raise UserError(
+                _("The original order %s has no SRI access key — it was "
+                  "never transmitted.") % original_order.pos_reference
+            )
+        date_order = self.date_order or fields.Datetime.now()
+        orig_date = original_order.date_order or fields.Datetime.now()
+        motivo = self.l10n_ec_nd_reason or self.l10n_ec_nc_reason or ""
+        values = {
+            "order": self,
+            "original_order": original_order,
+            "company": self.company_id,
+            "environment": (
+                "1" if self.company_id.l10n_ec_sri_environment == "test"
+                else "2"
+            ),
+            "tipo_emision": "2" if self.l10n_ec_is_contingency else "1",
+            "access_key": self.l10n_ec_sri_access_key,
+            "fecha_emision": date_order.strftime("%d/%m/%Y"),
+            "partner": (
+                self.partner_id or self.config_id.l10n_ec_default_partner_id
+            ),
+            "partner_id_code": self._l10n_ec_identifier_code(
+                self.partner_id or self.config_id.l10n_ec_default_partner_id
+            ),
+            "modificado": {
+                "cod_doc_modificado": "01",
+                "num_doc_modificado":
+                    original_order.l10n_ec_sri_access_key,
+                "fecha_emision_doc_sustento":
+                    orig_date.strftime("%d/%m/%Y"),
+                "motivo": motivo,
+            },
+            "total_sin_impuestos": abs(
+                sum(self.lines.mapped("price_subtotal"))
+            ),
+            "valor_modificacion": abs(self.amount_total),
+            "tax_groups": self._l10n_ec_prepare_tax_groups(),
+            "payment_codes": self._l10n_ec_prepare_payment_codes(),
+            "line_tax_map": {
+                line.id: self._l10n_ec_prepare_line_taxes(line)
+                for line in self.lines
+            },
+            "format_float": lambda x, p: ("%." + str(int(p)) + "f") % x,
+            "format_monetary": lambda x: "%.2f" % abs(x),
+        }
+        xml_content = self.env["ir.qweb"]._render(
+            "l10n_ec_pos.l10n_ec_pos_nota_debito", values
         )
         return xml_content if isinstance(xml_content, bytes) else \
             xml_content.encode("utf-8")
@@ -726,27 +985,9 @@ class PosOrder(models.Model):
             )
         original = self._l10n_ec_find_original_order() or self
 
-        # --- LEGAL GATE: rules.credit_note_ok (RCV Art. 15 + Res. 25-00000017)
-        from . import l10n_ec_pos_rules as _rules
-        partner_vat = (
-            self.partner_id.vat
-            or self.config_id.l10n_ec_default_partner_id.vat
-            or None
-        )
-        legal = _rules.credit_note_ok(
-            doc_type=(
-                "consumidor_final" if self._l10n_ec_is_consumidor_final()
-                else "invoice"
-            ),
-            issued_date=(original.date_order or fields.Datetime.now()).date(),
-            nc_reason=nc_type,
-            partner_vat=partner_vat,
-        )
-        if not legal["allowed"]:
-            raise UserError(
-                _("SRI 2026: nota de crédito not permitted.\n%s")
-                % legal["reason"]
-            )
+        # --- LEGAL GATE (shared with price adjustments, F8):
+        # rules.credit_note_ok (RCV Art. 15 + Res. 25-00000017)
+        self._l10n_ec_nc_legal_gate(nc_type, original=original)
 
         # Validate annulment rules ONLY for full annulments.
         if nc_type == "annulment":
@@ -771,6 +1012,9 @@ class PosOrder(models.Model):
             "l10n_ec_sri_status": "draft",
             "l10n_ec_nc_type": nc_type,
             "l10n_ec_nc_reason": reason,
+            "l10n_ec_nd_type": False,
+            "l10n_ec_nd_reason": False,
+            "l10n_ec_internal_refund": False,
             "l10n_ec_original_access_key":
                 original.l10n_ec_sri_access_key,
         })
@@ -786,6 +1030,10 @@ class PosOrder(models.Model):
                 "tax_ids": [(6, 0, line.tax_ids.ids)],
                 "name": line.name,
             })
+
+        # F10 — RCV Art. 25: the 9 filling requirements must be complete
+        # BEFORE signing/transmission.
+        nc_order._l10n_ec_nc_nd_art25_gate(original, reason)
 
         # Build NC XML
         xml_content = nc_order._l10n_ec_build_credit_note_xml(original)
@@ -842,20 +1090,25 @@ class PosOrder(models.Model):
             "reason": reason,
         }
 
-    def action_l10n_ec_exchange(self, return_lines, new_order_vals=None,
-                                reason="Cambio de producto"):
+    def action_l10n_ec_exchange(self, return_lines=None, new_order_vals=None,
+                                reason="Cambio de producto: devolución de "
+                                       "mercadería"):
         """
         Product exchange: NC for returned items + new POS sale.
 
-        :param return_lines: list of line IDs being returned
+        LEGAL (F7 — RCV Art. 15): there is NO 'exchange' NC cause.  The
+        returned goods are credited with the legal cause 'return'
+        (aceptación de devolución) and the replacement is a NEW sale.
+
+        :param return_lines: list of line IDs being returned (None = all)
         :param new_order_vals: dict for the replacement order (products)
         :param reason: SRI motivo
         :return: dict with NC + new sale info
         """
         self.ensure_one()
-        # 1. Generate NC for returned items
+        # 1. Generate NC for returned items — legal cause 'return'
         nc_result = self.action_l10n_ec_create_credit_note(
-            nc_type="exchange", reason=reason, lines=return_lines
+            nc_type="return", reason=reason, lines=return_lines
         )
         # 2. Create replacement sale (if items provided)
         new_order = None
@@ -879,22 +1132,51 @@ class PosOrder(models.Model):
             "new_order_id": new_order.id if new_order else None,
         }
 
-    def action_l10n_ec_partial_return(self, lines, reason):
-        """Partial return: NC for specific lines only."""
+    def action_l10n_ec_partial_return(self, lines=None, reason=None):
+        """Partial return: NC for specific lines only (None = all lines)."""
+        if not reason:
+            raise UserError(
+                _("A nota de crédito requires a legal reason (motivo) — "
+                  "RCV Art. 25 #4.")
+            )
         return self.action_l10n_ec_create_credit_note(
             nc_type="return", reason=reason, lines=lines
         )
 
-    def action_l10n_ec_price_adjustment(self, line_ids, new_prices,
+    def action_l10n_ec_price_adjustment(self, line_ids=None, new_prices=None,
                                         reason="Corrección de precio"):
         """
         Price change: NC for the price difference.
+
+        LEGAL (F8): a price adjustment IS a nota de crédito with the legal
+        cause 'discount' (RCV Art. 15) and must pass the SAME legal gate as
+        any other NC — a CF factura can NEVER receive one
+        (Res. NAC-DGERCGC25-00000017).
 
         :param line_ids: list of line IDs to adjust
         :param new_prices: dict {line_id: new_unit_price}
         :param reason: SRI motivo
         """
         self.ensure_one()
+        if not line_ids or not new_prices:
+            raise UserError(_(
+                "Price adjustment requires the line IDs to adjust and their "
+                "new unit prices (new_prices = {line_id: new_price})."))
+        if not self.l10n_ec_sri_access_key:
+            raise UserError(
+                _("Order %s was never transmitted to the SRI.  A price "
+                  "adjustment nota de crédito requires an authorized "
+                  "original factura.") % self.pos_reference
+            )
+        if not reason:
+            raise UserError(
+                _("A nota de crédito requires a legal reason (motivo) — "
+                  "RCV Art. 25 #4.")
+            )
+        # --- LEGAL GATE (F8, shared helper): NC 'discount' cause only.
+        original = self._l10n_ec_find_original_order() or self
+        self._l10n_ec_nc_legal_gate("discount", original=original)
+
         diffs = []
         for line in self.lines.filtered(lambda l: l.id in line_ids):
             new_price = new_prices.get(line.id)
@@ -912,6 +1194,9 @@ class PosOrder(models.Model):
             "l10n_ec_sri_status": "draft",
             "l10n_ec_nc_type": "discount",
             "l10n_ec_nc_reason": reason,
+            "l10n_ec_nd_type": False,
+            "l10n_ec_nd_reason": False,
+            "l10n_ec_internal_refund": False,
             "l10n_ec_original_access_key": self.l10n_ec_sri_access_key,
         })
         nc_order.lines.unlink()
@@ -924,7 +1209,8 @@ class PosOrder(models.Model):
                 "tax_ids": [(6, 0, line.tax_ids.ids)],
                 "name": "Ajuste de precio: %s" % line.name,
             })
-        original = self._l10n_ec_find_original_order() or self
+        # F10 — RCV Art. 25 filling requirements validated before signing.
+        nc_order._l10n_ec_nc_nd_art25_gate(original, reason)
         xml_content = nc_order._l10n_ec_build_credit_note_xml(original)
         certificate = nc_order.company_id.l10n_ec_certificate_id
         if not certificate or certificate.state != "active":
@@ -968,6 +1254,138 @@ class PosOrder(models.Model):
         }
 
     # ==================================================================
+    # Consumidor Final internal refund (F22 — Res. NAC-DGERCGC25-00000017)
+    # ==================================================================
+    def action_l10n_ec_cf_refund(self, lines=None,
+                                 reason="Devolución de venta a consumidor "
+                                        "final"):
+        """
+        Internal refund for a Consumidor Final ticket (NO SRI voucher).
+
+        Res. NAC-DGERCGC25-00000017 (effective 01-ene-2026): facturas a
+        consumidor final can NEVER be annulled and NEVER receive a nota de
+        crédito.  When a CF customer returns goods there is therefore NO
+        tax correction possible — the only lawful mechanism is an INTERNAL
+        refund:
+
+          * a refund pos.order with the returned quantities (negative),
+          * a payment reversal through the original payment methods,
+          * the stock return through the standard POS picking flow.
+
+        The refund order is flagged `l10n_ec_internal_refund` and is never
+        transmitted to the SRI (there is no electronic voucher for it).
+
+        :param lines: optional subset of original line IDs (partial refund)
+        :param reason: internal justification (kept on the refund order)
+        :return: dict with the refund order info
+        """
+        self.ensure_one()
+        if not self._l10n_ec_is_consumidor_final():
+            raise UserError(_(
+                "Ticket %s is not a Consumidor Final sale.  For identified "
+                "customers the legal correction is a nota de crédito "
+                "(RCV Art. 15), not an internal refund.") % self.pos_reference)
+        if self.state not in ("paid", "done", "invoiced"):
+            raise UserError(_(
+                "Only paid Consumidor Final tickets can be refunded."))
+        if not self.l10n_ec_sri_access_key:
+            raise UserError(_(
+                "Ticket %s has no SRI access key — it was never transmitted "
+                "and can be cancelled directly.") % self.pos_reference)
+        already = self.l10n_ec_nc_id or self.l10n_ec_internal_refund or \
+            self.search([
+                ("l10n_ec_original_access_key", "=",
+                 self.l10n_ec_sri_access_key),
+                ("l10n_ec_internal_refund", "=", True),
+            ], limit=1)
+        if already:
+            raise UserError(_(
+                "Ticket %s already has a correction (nota de crédito or "
+                "internal refund).") % self.pos_reference)
+        if not reason:
+            raise UserError(_("An internal refund requires a reason."))
+
+        target_lines = self.lines
+        if lines:
+            target_lines = self.lines.filtered(lambda l: l.id in lines)
+            if not target_lines:
+                raise UserError(_("None of the specified lines found."))
+
+        payments = self.payment_ids
+        total_paid = sum(payments.mapped("amount"))
+        if not total_paid:
+            raise UserError(_(
+                "Ticket %s has no recorded payments to reverse — record the "
+                "refund against the accounting entry of the original sale.")
+                % self.pos_reference)
+
+        refund = self.copy({
+            "l10n_ec_sri_access_key": False,
+            "l10n_ec_sri_status": "draft",
+            "l10n_ec_internal_refund": True,
+            "l10n_ec_nc_id": False,
+            "l10n_ec_nc_type": False,
+            "l10n_ec_nc_reason": reason,
+            "l10n_ec_original_access_key": self.l10n_ec_sri_access_key,
+            "lines": [],
+        })
+        for line in target_lines:
+            self.env["pos.order.line"].create({
+                "order_id": refund.id,
+                "product_id": line.product_id.id,
+                "qty": -abs(line.qty),
+                "price_unit": line.price_unit,
+                "discount": line.discount,
+                "tax_ids": [(6, 0, line.tax_ids.ids)],
+                "name": line.name,
+            })
+        if "refunded_order_ids" in self._fields:
+            refund.write({"refunded_order_ids": [(6, 0, self.ids)]})
+
+        # --- Payment reversal: give the money back through the SAME
+        #     methods, proportionally to the refunded amount (last method
+        #     absorbs the rounding so the reversal sums exactly).
+        refund_total = refund.amount_total
+        remaining = refund_total
+        reversal = []
+        for idx, payment in enumerate(payments):
+            if idx < len(payments) - 1:
+                amount = round(refund_total * payment.amount / total_paid, 2)
+                remaining = round(remaining - amount, 2)
+            else:
+                amount = remaining
+            if not amount:
+                continue
+            self.env["pos.payment"].create({
+                "pos_order_id": refund.id,
+                "payment_method_id": payment.payment_method_id.id,
+                "amount": amount,
+            })
+            reversal.append({
+                "payment_method_id": payment.payment_method_id.id,
+                "amount": amount,
+            })
+
+        # --- Validate the refund and return the stock through the standard
+        #     POS picking flow (negative quantities = return to inventory).
+        refund.action_pos_order_paid()
+        if hasattr(refund, "_create_order_picking"):
+            refund._create_order_picking()
+
+        return {
+            "refund_order_id": refund.id,
+            "refund_reference": refund.pos_reference,
+            "refund_total": refund_total,
+            "reversed_payments": reversal,
+            "internal_refund": True,
+            "note": _(
+                "Res. NAC-DGERCGC25-00000017: Consumidor Final tickets admit "
+                "NO nota de crédito and NO annulment; this is an INTERNAL "
+                "refund (payment reversal + stock return) with no SRI "
+                "voucher."),
+        }
+
+    # ==================================================================
     # Reprint receipt (legal reimpresión)
     # ==================================================================
     def action_l10n_ec_reprint_receipt(self):
@@ -997,12 +1415,12 @@ class PosOrder(models.Model):
         """
         Generate + transmit a nota de débito (codDoc 05).
 
-        LEGAL: only for late_interest, cost_recovery, tax_charge
-        (RCV Art. 16).  CF facturas: NO ND.
+        LEGAL (F7): only late_interest, cost_recovery, tax_charge
+        (RCV Art. 16) — no other causes exist.  CF facturas: NO ND.
 
         :param nd_reason: 'late_interest' | 'cost_recovery' | 'tax_charge'
         :param reason: mandatory SRI motivo
-        :param amount: total amount of the debit note
+        :param amount: total amount of the debit note (mandatory)
         """
         self.ensure_one()
         if not self.l10n_ec_sri_access_key:
@@ -1015,9 +1433,14 @@ class PosOrder(models.Model):
                 _("A nota de débito requires a legal reason (motivo) — "
                   "RCV Art. 25 #4.")
             )
+        if not amount:
+            raise UserError(
+                _("A nota de débito requires the amount to debit "
+                  "(RCV Art. 25 #5: valor por el que se modifica).")
+            )
         original = self._l10n_ec_find_original_order() or self
 
-        # Legal gate
+        # Legal gate (RCV Art. 16): only the 3 legal ND causes, never CF.
         from . import l10n_ec_pos_rules as _rules
         legal = _rules.debit_note_ok(
             doc_type=(
@@ -1036,75 +1459,29 @@ class PosOrder(models.Model):
         nd_order = self.copy({
             "l10n_ec_sri_access_key": False,
             "l10n_ec_sri_status": "draft",
-            "l10n_ec_nc_type": "other",
-            "l10n_ec_nc_reason": reason,
+            "l10n_ec_nc_type": False,
+            "l10n_ec_nc_reason": False,
+            "l10n_ec_nd_type": nd_reason,
+            "l10n_ec_nd_reason": reason,
+            "l10n_ec_internal_refund": False,
             "l10n_ec_original_access_key":
                 original.l10n_ec_sri_access_key,
         })
         nd_order.lines.unlink()
-        if amount:
-            self.env["pos.order.line"].create({
-                "order_id": nd_order.id,
-                "product_id": self.lines[0].product_id.id if self.lines
-                              else False,
-                "qty": 1,
-                "price_unit": abs(float(amount)),
-                "name": reason,
-            })
+        self.env["pos.order.line"].create({
+            "order_id": nd_order.id,
+            "product_id": self.lines[0].product_id.id if self.lines
+                          else False,
+            "qty": 1,
+            "price_unit": abs(float(amount)),
+            "name": reason,
+        })
+
+        # F10 — RCV Art. 25 filling requirements validated before signing.
+        nd_order._l10n_ec_nc_nd_art25_gate(original, reason)
 
         # Build ND XML
-        date_order = nd_order.date_order or fields.Datetime.now()
-        orig_date = original.date_order or fields.Datetime.now()
-        if not nd_order.l10n_ec_sri_access_key:
-            nd_order._generate_pos_access_key(doc_type="05")
-        values = {
-            "order": nd_order,
-            "original_order": original,
-            "company": nd_order.company_id,
-            "environment": (
-                "1" if nd_order.company_id.l10n_ec_sri_environment == "test"
-                else "2"
-            ),
-            "tipo_emision": (
-                "2" if nd_order.l10n_ec_is_contingency else "1"
-            ),
-            "access_key": nd_order.l10n_ec_sri_access_key,
-            "fecha_emision": date_order.strftime("%d/%m/%Y"),
-            "partner": (
-                nd_order.partner_id
-                or nd_order.config_id.l10n_ec_default_partner_id
-            ),
-            "partner_id_code": nd_order._l10n_ec_identifier_code(
-                nd_order.partner_id
-                or nd_order.config_id.l10n_ec_default_partner_id
-            ),
-            "modificado": {
-                "cod_doc_modificado": "01",
-                "num_doc_modificado":
-                    original.l10n_ec_sri_access_key,
-                "fecha_emision_doc_sustento":
-                    orig_date.strftime("%d/%m/%Y"),
-                "motivo": reason,
-            },
-            "total_sin_impuestos": abs(
-                sum(nd_order.lines.mapped("price_subtotal"))
-            ),
-            "valor_modificacion": abs(nd_order.amount_total),
-            "tax_groups": nd_order._l10n_ec_prepare_tax_groups(),
-            "line_tax_map": {
-                line.id: nd_order._l10n_ec_prepare_line_taxes(line)
-                for line in nd_order.lines
-            },
-            "format_float": lambda x, p: ("%.%df" % p) % x,
-            "format_monetary": lambda x: "%.2f" % abs(x),
-        }
-        xml_content = self.env["ir.qweb"]._render(
-            "l10n_ec_pos.l10n_ec_pos_nota_debito", values
-        )
-        xml_bytes = (
-            xml_content if isinstance(xml_content, bytes)
-            else xml_content.encode("utf-8")
-        )
+        xml_bytes = nd_order._l10n_ec_build_debit_note_xml(original)
         certificate = nd_order.company_id.l10n_ec_certificate_id
         if not certificate or certificate.state != "active":
             raise UserError(_("No active SRI signing certificate."))
@@ -1167,6 +1544,9 @@ class PosOrder(models.Model):
             config = order.config_id
             if not config.l10n_ec_sri_active:
                 continue
+            if order.l10n_ec_internal_refund:
+                # F22: internal CF refunds have no SRI voucher.
+                continue
             if config.l10n_ec_transmission_mode == "online":
                 try:
                     order.action_l10n_ec_transmit()
@@ -1199,6 +1579,7 @@ class PosOrder(models.Model):
             [
                 ("l10n_ec_sri_status", "in", ("draft", "signed", "rejected")),
                 ("config_id.l10n_ec_sri_active", "=", True),
+                ("l10n_ec_internal_refund", "=", False),
                 ("state", "in", ("paid", "done", "invoiced")),
             ]
         )
@@ -1233,10 +1614,11 @@ class PosOrder(models.Model):
             _logger.warning("POS SRI cron: authorization check failed: %s", err)
         return True
 
-    @api.model_create_multi
-    def create(self, vals_list):
-        orders = super().create(vals_list)
-        for order in orders:
-            if order.config_id.l10n_ec_sri_active and not order.l10n_ec_sri_access_key:
-                order._generate_pos_access_key()
-        return orders
+    # NOTE (F12/F13): there is deliberately NO create() override generating
+    # the SRI access key.  The key embeds codDoc (01/04/05) and consumes the
+    # per-docType SRI sequence, so it must be generated lazily by each
+    # voucher builder with its own codDoc via
+    # `_l10n_ec_ensure_access_key(doc_type)` — see action_l10n_ec_transmit,
+    # _l10n_ec_build_credit_note_xml (04) and _l10n_ec_build_debit_note_xml
+    # (05).  Generating it at create() burned the factura sequence (01) on
+    # every voucher and made NC/ND carry a key/doc mismatch the SRI rejects.

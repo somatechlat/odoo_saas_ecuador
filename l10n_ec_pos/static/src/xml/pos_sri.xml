@@ -19,6 +19,9 @@
          ============================================================ -->
     <t t-name="l10n_ec_pos.SriReceiptHeader">
         <div class="sri-receipt-header" style="text-align: center; font-size: 11px; margin-bottom: 4px;">
+            <!-- Data feed: OrderReceipt.sriReceipt (patched in pos_sri.js),
+                 built from the POS order's SRI fields. -->
+            <t t-set="receipt" t-value="sriReceipt"/>
             <!-- Company identity -->
             <div style="font-size: 13px; font-weight: bold;">
                 <t t-esc="receipt.company_name or receipt.company?.name or ''"/>
@@ -38,6 +41,12 @@
             <div style="margin-top: 4px;">
                 <t t-esc="receipt.doc_type_label or 'FACTURA'"/>
                 No: <t t-esc="receipt.doc_number or ''"/>
+            </div>
+            <div t-if="receipt.emission_date">
+                Fecha: <t t-esc="receipt.emission_date"/>
+            </div>
+            <div t-if="receipt.obligado_contabilidad">
+                Obligado a llevar contabilidad: <t t-esc="receipt.obligado_contabilidad"/>
             </div>
 
             <!-- Customer identification -->
@@ -65,7 +74,7 @@
                     Fecha Autorización:
                     <t t-esc="receipt.authorization_date"/>
                 </div>
-                <div style="margin-top: 2px;">
+                <div t-if="receipt.environment" style="margin-top: 2px;">
                     Ambiente:
                     <t t-esc="receipt.environment == '1' and 'PRUEBAS' or 'PRODUCCIÓN'"/>
                 </div>
@@ -87,6 +96,8 @@
          ============================================================ -->
     <t t-name="l10n_ec_pos.SriReceiptFooter">
         <div class="sri-receipt-footer" style="text-align: center; font-size: 9px; margin-top: 6px; border-top: 1px dashed #000; padding-top: 4px;">
+            <!-- Data feed: OrderReceipt.sriReceipt (patched in pos_sri.js). -->
+            <t t-set="receipt" t-value="sriReceipt"/>
             <div>
                 REPRESENTACIÓN IMPRESA DEL COMPROBANTE ELECTRÓNICO
             </div>
@@ -94,6 +105,29 @@
                 Consulte su comprobante en: www.sri.gob.ec
             </div>
         </div>
+    </t>
+
+    <!-- ============================================================
+         F1: render the SRI receipt blocks INSIDE the POS receipt.
+
+         Patches point_of_sale.OrderReceipt via OWL template extension
+         (same pattern as Odoo's l10n_co_pos).  The data feed is
+         OrderReceipt.sriReceipt (patched in pos_sri.js) — access_key,
+         sri_auth_number, authorization_date, environment, tipo_emision,
+         doc_number (estab-ptoEmi-secuencial) — sourced from
+         PosOrder.export_for_printing().
+         ============================================================ -->
+    <t t-name="l10n_ec_pos.OrderReceiptSri" t-inherit="point_of_sale.OrderReceipt" t-inherit-mode="extension">
+        <xpath expr="//ReceiptHeader" position="after">
+            <t t-if="sriReceipt">
+                <t t-call="l10n_ec_pos.SriReceiptHeader"/>
+            </t>
+        </xpath>
+        <xpath expr="//div[hasclass('after-footer')]" position="after">
+            <t t-if="sriReceipt">
+                <t t-call="l10n_ec_pos.SriReceiptFooter"/>
+            </t>
+        </xpath>
     </t>
 
 </templates>

@@ -55,3 +55,18 @@ class L10nEcBankFormat(models.Model):
         for rec in self:
             if rec.bank_code and not rec.bank_code.strip():
                 raise ValidationError(_("El código del banco es obligatorio."))
+
+    @api.constrains("delimiter")
+    def _check_delimiter(self):
+        """El delimitador debe ser exactamente un carácter.
+
+        Un delimitador vacío o multicharacter corrompe las columnas del
+        archivo delimitado (valores que contienen el delimitador ya se
+        sanean al emitir, pero el separador en sí no puede variar).
+        """
+        for rec in self:
+            if len(rec.delimiter or "") != 1:
+                raise ValidationError(
+                    _("El delimitador debe ser exactamente un carácter.  "
+                      "Ingresado: %r.") % (rec.delimiter,)
+                )

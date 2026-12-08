@@ -36,7 +36,8 @@
                         <group>
                             <field name="date_start"/>
                             <field name="date_end"/>
-                            <field name="max_quota_percent"/>
+                            <field name="max_quota_percent"
+                                     readonly="loan_type in ('quirografario_biess', 'hipotecario_biess')"/>
                         </group>
                     </group>
                     <group string="Condiciones">

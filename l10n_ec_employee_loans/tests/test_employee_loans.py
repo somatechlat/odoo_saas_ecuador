@@ -233,3 +233,99 @@ class TestEmployeeLoans(TransactionCase):
         loan._l10n_ec_activate()
         with self.assertRaises(ValidationError):
             loan._l10n_ec_settle()
+
+    # ==================================================================
+    # Tests: tope BIESS 30% — auditoría (refuerzo del control de cuota)
+    # ==================================================================
+    def _make_contract(self, wage):
+        return self.env["hr.contract"].create({
+            "name": "Contrato %s" % self.employee.name,
+            "employee_id": self.employee.id,
+            "date_start": "2025-01-01",
+            "wage": wage,
+            "state": "open",
+        })
+
+    def test_20_biess_quota_percent_hard_cap(self):
+        """BIESS: el tope de cuota no puede exceder el 30% (ni por API)."""
+        with self.assertRaises(ValidationError):
+            self._make_loan(
+                loan_type="quirografario_biess",
+                annual_interest_rate=8.0,
+                max_quota_percent=31.0,
+            )
+        loan = self._make_loan(
+            loan_type="quirografario_biess",
+            annual_interest_rate=8.0,
+            max_quota_percent=30.0,
+        )
+        with self.assertRaises(ValidationError):
+            loan.write({"max_quota_percent": 90.0})
+
+    def test_21_activate_enforces_quota_against_net_salary(self):
+        """La activación verifica la cuota contra los haberes líquidos."""
+        self._make_contract(2000.0)
+        loan = self._make_loan(
+            loan_type="quirografario_biess",
+            principal_amount=50000.0,
+            annual_interest_rate=12.99,
+            term_months=60,
+        )
+        # Cuota ≈ $1,120 → tope 30% de $2,000 = $600 → RECHAZADO
+        with self.assertRaises(ValidationError):
+            loan._l10n_ec_activate()
+        self.assertNotEqual(loan.state, "active")
+
+    def test_22_activate_counts_other_active_loans(self):
+        """Las cuotas de los demás préstamos activos consumen el tope."""
+        self._make_contract(2000.0)
+        first = self._make_loan(
+            principal_amount=5000.0,
+            annual_interest_rate=10.0,
+            term_months=12,
+        )
+        first._l10n_ec_activate()  # cuota ≈ $440 ≤ tope $600
+        second = self._make_loan(
+            principal_amount=5000.0,
+            annual_interest_rate=10.0,
+            term_months=12,
+        )
+        # Cuota ≈ $440 + $440 activos = $880 > tope $600 → RECHAZADO
+        with self.assertRaises(ValidationError):
+            second._l10n_ec_activate()
+
+    def test_23_biess_activation_requires_net_salary(self):
+        """BIESS: sin haberes líquidos verificables no se activa."""
+        loan = self._make_loan(
+            loan_type="quirografario_biess",
+            principal_amount=1000.0,
+            annual_interest_rate=8.0,
+            term_months=12,
+        )
+        with self.assertRaises(ValidationError):
+            loan._l10n_ec_activate()
+
+    def test_24_amortization_residual_absorbed_by_last_installment(self):
+        """La última cuota absorbe el residuo: saldo final 0 y capital
+        igual al saldo insoluto previo."""
+        loan = self._make_loan(
+            principal_amount=10000.0,
+            annual_interest_rate=12.99,
+            term_months=60,
+        )
+        loan._l10n_ec_activate()
+        installments = loan.installment_ids.sorted("sequence")
+        total_capital = round(sum(i.capital_amount for i in installments), 2)
+        self.assertEqual(total_capital, 10000.0)
+        self.assertEqual(installments[-1].remaining_balance, 0.0)
+        self.assertAlmostEqual(
+            installments[-1].capital_amount,
+            installments[-2].remaining_balance,
+            places=2,
+        )
+        for installment in installments:
+            self.assertAlmostEqual(
+                installment.total_payment,
+                installment.capital_amount + installment.interest_amount,
+                places=2,
+            )

@@ -108,7 +108,8 @@ class TestCacao(TransactionCase):
             self.Health.create({
                 "plot_id": self.plot.id,
                 "date": "2026-06-01",
-                "disease": "moniliasis",
+                "cause_type": "disease",
+                "cause_code": "moniliasis",
                 "affected_trees": -5,
             })
 
@@ -116,11 +117,13 @@ class TestCacao(TransactionCase):
         h = self.Health.create({
             "plot_id": self.plot.id,
             "date": "2026-06-01",
-            "disease": "witches_broom",
+            "cause_type": "disease",
+            "cause_code": "witches_broom",
             "severity": "medium",
             "affected_trees": 12,
         })
-        self.assertEqual(h.disease, "witches_broom")
+        self.assertEqual(h.cause_code, "witches_broom")
+        self.assertEqual(h.cause_type, "disease")
 
     def test_11_variety_code_unique(self):
         self.Variety.create({"name": "V1", "code": "v1"})
@@ -134,3 +137,125 @@ class TestCacao(TransactionCase):
                 "date": "2026-06-01",
                 "dry_weight_kg": -1.0,
             })
+
+    def test_13_cause_code_type_coherence(self):
+        # A pest code under the disease type breaks the catalog groups.
+        with self.assertRaises(ValidationError):
+            self.Health.create({
+                "plot_id": self.plot.id,
+                "date": "2026-06-01",
+                "cause_type": "disease",
+                "cause_code": "monalonion",
+            })
+        # A nutrient-deficiency code under the pest type is equally invalid.
+        with self.assertRaises(ValidationError):
+            self.Health.create({
+                "plot_id": self.plot.id,
+                "date": "2026-06-01",
+                "cause_type": "pest",
+                "cause_code": "def_n",
+            })
+        # Coherent pairs (one per group) are accepted.
+        for cause_type, cause_code in (
+            ("disease", "black_pod"),
+            ("pest", "carmenta"),
+            ("nutrient_deficiency", "def_b"),
+            ("other", "other"),
+        ):
+            h = self.Health.create({
+                "plot_id": self.plot.id,
+                "date": "2026-06-01",
+                "cause_type": cause_type,
+                "cause_code": cause_code,
+            })
+            self.assertEqual(h.cause_type, cause_type)
+            self.assertEqual(h.cause_code, cause_code)
+
+    def test_14_ai_confidence_bounds(self):
+        base = {
+            "plot_id": self.plot.id,
+            "date": "2026-06-01",
+            "cause_type": "disease",
+            "cause_code": "moniliasis",
+        }
+        with self.assertRaises(ValidationError):
+            self.Health.create(dict(base, ai_confidence=1.5))
+        with self.assertRaises(ValidationError):
+            self.Health.create(dict(base, ai_confidence=-0.1))
+        h = self.Health.create(dict(base, ai_confidence=0.87))
+        self.assertAlmostEqual(h.ai_confidence, 0.87)
+
+    def test_15_record_ai_result_known_code(self):
+        h = self.Health.create({
+            "plot_id": self.plot.id,
+            "date": "2026-06-01",
+            "cause_type": "other",
+            "cause_code": "other",
+        })
+        h.action_record_ai_result({
+            "cause_code": "moniliasis",
+            "cause_label": "Moniliasis / Mazorca Helada (Moniliophthora roreri)",
+            "confidence": 0.91,
+            "recommendation": "Eliminar mazorcas enfermas y aplicar fungicida cuproso.",
+            "agent_ref": "sft-plant-diag-0001",
+            "raw": '{"cause_code": "moniliasis", "confidence": 0.91}',
+        })
+        self.assertEqual(h.cause_code, "moniliasis")
+        self.assertEqual(h.cause_type, "disease")
+        self.assertEqual(h.diagnosis_source, "mixed")
+        self.assertEqual(
+            h.ai_diagnosis,
+            "Moniliasis / Mazorca Helada (Moniliophthora roreri)",
+        )
+        self.assertAlmostEqual(h.ai_confidence, 0.91)
+        self.assertTrue(h.ai_recommendation)
+        self.assertEqual(h.ai_agent_ref, "sft-plant-diag-0001")
+        self.assertIn("moniliasis", h.ai_raw)
+
+    def test_16_record_ai_result_unknown_code(self):
+        h = self.Health.create({
+            "plot_id": self.plot.id,
+            "date": "2026-06-01",
+            "cause_type": "pest",
+            "cause_code": "monalonion",
+        })
+        h.action_record_ai_result({
+            "cause_code": "not_a_catalog_code",
+            "cause_label": "Plaga desconocida",
+            "confidence": 0.4,
+            "recommendation": "Observación manual recomendada.",
+            "agent_ref": "sft-plant-diag-0002",
+            "raw": '{"cause_code": "not_a_catalog_code"}',
+        })
+        # Unknown code: the manual catalog fields are never guessed.
+        self.assertEqual(h.cause_code, "monalonion")
+        self.assertEqual(h.cause_type, "pest")
+        self.assertEqual(h.diagnosis_source, "mixed")
+        self.assertEqual(h.ai_diagnosis, "Plaga desconocida")
+        self.assertIn("not_a_catalog_code", h.ai_raw)
+
+    def test_17_ai_payload(self):
+        partner = self.env["res.partner"].create({
+            "name": "Finca Test",
+            "city": "Guayaquil",
+        })
+        self.plot.partner_id = partner
+        self.plot.altitude_m = 620.0
+        h = self.Health.create({
+            "plot_id": self.plot.id,
+            "date": "2026-06-01",
+            "cause_type": "disease",
+            "cause_code": "moniliasis",
+            "symptoms_text": "Manchas grasientas en mazorcas.",
+        })
+        payload = h.action_ai_payload()[0]
+        self.assertFalse(payload["image"])
+        self.assertEqual(payload["symptoms_text"], "Manchas grasientas en mazorcas.")
+        self.assertEqual(payload["crop_type"], "cacao_test")
+        self.assertEqual(payload["plot_ref"], self.plot.id)
+        self.assertIsNone(payload["tree_id"])
+        self.assertEqual(payload["region"], "Guayaquil")
+        self.assertAlmostEqual(payload["altitude"], 620.0)
+        # Optional tree scope comes from the context.
+        scoped = h.with_context(tree_id=42).action_ai_payload()[0]
+        self.assertEqual(scoped["tree_id"], 42)

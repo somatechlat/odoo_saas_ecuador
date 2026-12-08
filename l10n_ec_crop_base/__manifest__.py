@@ -12,6 +12,7 @@
     "data": [
         "security/ir.model.access.csv",
         "data/crop_catalog_data.xml",
+        "data/crop_stage_data.xml",
     ],
     "demo": [
         "demo/crop_demo_data.xml",

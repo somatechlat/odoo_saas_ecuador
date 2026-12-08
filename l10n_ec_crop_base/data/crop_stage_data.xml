@@ -1,0 +1,554 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ============================================================
+         FROZEN crop stage registry — shared contract with SomaFood
+         (docs/29_CROP_PROCESS_PACKS.md §3–§5, freeze 2026-12-08).
+         54 stages: ban_* (16) · cof_* (21) · cac_* (17).
+         plantain shares the ban_* family (no separate pack).
+         Source: SomaFoodTracking docs/29 — do not edit by hand;
+         stage_key and sequence mirror the frozen peer lists 1:1.
+         ============================================================ -->
+    <data noupdate="1">
+
+        <record id="stage_ban_nursery_propagation" model="l10n_ec.crop.stage">
+            <field name="name">Nursery &amp; planting material production</field>
+            <field name="stage_key">ban_nursery_propagation</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">1</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Nursery stage; material used as soon as hardened &amp; pest-free; extract→plant interval kept minimal (protect from sun) [S1]</field>
+            <field name="control_note">Variety/clonal identity (Cavendish AAA), freedom from TR4/BBTV and nematodes/weevil damage; corm integrity; sanitation of tools [S1]</field>
+        </record>
+
+        <record id="stage_ban_planting_establishment" model="l10n_ec.crop.stage">
+            <field name="name">Planting &amp; stand establishment</field>
+            <field name="stage_key">ban_planting_establishment</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">2</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Planting → first flowering: 9–12 months [S18][S20]</field>
+            <field name="control_note">Planting density (1,500–3,000 production units/ha) [S17]; soil moisture at planting; gap rate ≤3% [S1]</field>
+        </record>
+
+        <record id="stage_ban_desuckering" model="l10n_ec.crop.stage">
+            <field name="name">Desuckering &amp; follower selection</field>
+            <field name="stage_key">ban_desuckering</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">3</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Continuous; every 8–10 weeks [S1]</field>
+            <field name="control_note">Exactly one follower per production unit; sucker height &lt;300 mm [S17]; tool sanitation [S1]</field>
+        </record>
+
+        <record id="stage_ban_deleafing" model="l10n_ec.crop.stage">
+            <field name="name">Deleafing / leaf sanitation</field>
+            <field name="stage_key">ban_deleafing</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">4</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">At least monthly rounds; continue within 12 weeks after bunch protection [S1]</field>
+            <field name="control_note">Maintain 8–15 functional leaves [S2] (10–12 at flowering [S17]); ≥6 clean leaves at harvest [S1]</field>
+        </record>
+
+        <record id="stage_ban_flowering_bunch_development" model="l10n_ec.crop.stage">
+            <field name="name">Flowering, bunch development &amp; fruit care</field>
+            <field name="stage_key">ban_flowering_bunch_development</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">5</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Bunch emergence ("shooting") → harvest: 90–120 days [S4]; cultivar maturity indices e.g. Grand Naine ≈4 mo 13 d from shooting [S3]</field>
+            <field name="control_note">Days-from-shooting counter; hand count; bunch-spray schedule [S3]; fruit-fill 3–4.5 months (up to 6 in cool climates) [S17]</field>
+        </record>
+
+        <record id="stage_ban_bunch_bagging_tagging" model="l10n_ec.crop.stage">
+            <field name="name">Bunch bagging &amp; ribbon tagging</field>
+            <field name="stage_key">ban_bunch_bagging_tagging</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">6</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Bagging → harvest: ≈10–14 weeks by calendar [S20]</field>
+            <field name="control_note">Ribbon colour = week code; bag ventilation; no pressure on first hands [S1]</field>
+        </record>
+
+        <record id="stage_ban_propping" model="l10n_ec.crop.stage">
+            <field name="name">Propping (bunch support)</field>
+            <field name="stage_key">ban_propping</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">7</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">From bunching until harvest</field>
+            <field name="control_note">Prop position vs peduncle; bunch weight; wind exposure [S15][S16]</field>
+        </record>
+
+        <record id="stage_ban_harvest_bunch_cutting" model="l10n_ec.crop.stage">
+            <field name="name">Harvest (bunch cutting)</field>
+            <field name="stage_key">ban_harvest_bunch_cutting</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">8</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">One event per bunch; weekly harvest rounds by ribbon code</field>
+            <field name="control_note">Maturity index, caliper mm, ripening-test result, bunch weight, latex flow ceased before handling (~15 min) [S4]</field>
+        </record>
+
+        <record id="stage_ban_dehandling" model="l10n_ec.crop.stage">
+            <field name="name">Dehandling (packhouse)</field>
+            <field name="stage_key">ban_dehandling</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">9</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Same day as harvest; minutes per bunch</field>
+            <field name="control_note">Knife sharpness/stainless; water cleanliness; no hand-to-hand impact [S1][S3]</field>
+        </record>
+
+        <record id="stage_ban_washing_delatexing" model="l10n_ec.crop.stage">
+            <field name="name">Washing, brushing &amp; delatexing</field>
+            <field name="stage_key">ban_washing_delatexing</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">10</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">15–30 min immersion</field>
+            <field name="control_note">Active chlorine 75–125 ppm [S3] / 1–2 mg/L active chlorine in bath water [S10]; alum ≈1% [S13]; water change frequency; potable water [S14]</field>
+        </record>
+
+        <record id="stage_ban_crown_treatment" model="l10n_ec.crop.stage">
+            <field name="name">Crown treatment (crown-rot control)</field>
+            <field name="stage_key">ban_crown_treatment</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">11</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Immediately after wash; delay after crown trimming increases rot [S11]</field>
+            <field name="control_note">Active ingredient &amp; dose; dip concentration/time; crown-cut quality; station sanitation; bath-water spore load [S10][S11]</field>
+        </record>
+
+        <record id="stage_ban_grading_cluster_packing" model="l10n_ec.crop.stage">
+            <field name="name">Grading, cluster formation &amp; box packing</field>
+            <field name="stage_key">ban_grading_cluster_packing</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">12</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Continuous line throughput; same-day</field>
+            <field name="control_note">Size grade (caliper), box weight &amp; count, defect limits (no bruising, clean cut crown, no malformation) [S12][S3]; brand/market spec [S1]</field>
+        </record>
+
+        <record id="stage_ban_palletizing_cooling" model="l10n_ec.crop.stage">
+            <field name="name">Palletizing &amp; cooling</field>
+            <field name="stage_key">ban_palletizing_cooling</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">13</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Cooling within hours of packing; hold 13–15 °C [S1]</field>
+            <field name="control_note">Pulp/room temperature 13–14 °C (transport/storage optimum 13–14 °C [S5]); stacking pattern for airflow; no sun exposure [S12]</field>
+        </record>
+
+        <record id="stage_ban_export_transport" model="l10n_ec.crop.stage">
+            <field name="name">Refrigerated export transport</field>
+            <field name="stage_key">ban_export_transport</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">14</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Sea transit ≈10–21 days depending on market</field>
+            <field name="control_note">Container temperature logged continuously; ethylene exclusion; arrival maturity (green, hard) [S1][S5]</field>
+        </record>
+
+        <record id="stage_ban_ripening" model="l10n_ec.crop.stage">
+            <field name="name">Controlled ripening</field>
+            <field name="stage_key">ban_ripening</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">15</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">4–10 days total [S7]</field>
+            <field name="control_note">Ethylene ppm &amp; exposure hours; pulp temperature ≤20 °C; CO₂ &lt;1 %; RH 90–95 %; colour stage scale 1–7 (deliver at 3–4) [S6][S7][S9]</field>
+        </record>
+
+        <record id="stage_ban_dispatch_distribution" model="l10n_ec.crop.stage">
+            <field name="name">Dispatch to retail / repacking</field>
+            <field name="stage_key">ban_dispatch_distribution</field>
+            <field name="crop_code">banana</field>
+            <field name="sequence">16</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">~1–3 days post-program</field>
+            <field name="control_note">Colour stage, delivery temperature, remaining shelf life [S9]</field>
+        </record>
+
+        <record id="stage_cof_nursery_propagation" model="l10n_ec.crop.stage">
+            <field name="name">Nursery &amp; seedling production</field>
+            <field name="stage_key">cof_nursery_propagation</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">1</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Seedlings to planting: up to ~1 year; transplant-ready at 30–40 cm with 1–2 pairs primary branches [S31]</field>
+            <field name="control_note">Substrate pH 5.4–6.8 (5.6–6.2 germination), EC 0.5–3 mS/cm [S28]; light 20–40 % at germination [S28]; 50 % shade net for hardening [S31]; 3–4 (clonal cuttings) / 4–6 (seed) pairs of true leaves [S30]</field>
+        </record>
+
+        <record id="stage_cof_shade_establishment" model="l10n_ec.crop.stage">
+            <field name="name">Shade-tree establishment</field>
+            <field name="stage_key">cof_shade_establishment</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">2</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">≥1 year before planting; permanent</field>
+            <field name="control_note">Shade-tree species/spacing; canopy height kept ≤4–5 m [S30]</field>
+        </record>
+
+        <record id="stage_cof_field_planting" model="l10n_ec.crop.stage">
+            <field name="name">Field planting</field>
+            <field name="stage_key">cof_field_planting</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">3</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Planting → first commercial crop: production profitable from ~5th year (first flowers in 3rd year) [S35]</field>
+            <field name="control_note">Planting depth; fertilizer placement; mulch; survival/gap % [S30][S31]</field>
+        </record>
+
+        <record id="stage_cof_field_establishment" model="l10n_ec.crop.stage">
+            <field name="name">Young-block establishment care</field>
+            <field name="stage_key">cof_field_establishment</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">4</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">First 1–2 years</field>
+            <field name="control_note">Mulch not touching stem; irrigation frequency [S31]</field>
+        </record>
+
+        <record id="stage_cof_fertilization" model="l10n_ec.crop.stage">
+            <field name="name">Fertilization &amp; nutrition</field>
+            <field name="stage_key">cof_fertilization</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">5</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">2–4 rounds/year by program</field>
+            <field name="control_note">Dose per tree/ha; soil pH; split timing vs rainy season [S27][S31]</field>
+        </record>
+
+        <record id="stage_cof_pruning_desuckering" model="l10n_ec.crop.stage">
+            <field name="name">Pruning &amp; desuckering</field>
+            <field name="stage_key">cof_pruning_desuckering</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">6</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Annually + regular sucker rounds</field>
+            <field name="control_note">Stem count; bearing height; cut hygiene (pruning saw) [S31][S32]</field>
+        </record>
+
+        <record id="stage_cof_shade_management" model="l10n_ec.crop.stage">
+            <field name="name">Shade management</field>
+            <field name="stage_key">cof_shade_management</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">7</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">1–2×/year</field>
+            <field name="control_note">Canopy density; tree height [S30]</field>
+        </record>
+
+        <record id="stage_cof_flowering_fruit_development" model="l10n_ec.crop.stage">
+            <field name="name">Flowering &amp; cherry development</field>
+            <field name="stage_key">cof_flowering_fruit_development</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">8</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Flowering → ripe cherry: 6–11 months by species</field>
+            <field name="control_note">Flowering dates (harvest forecasting); cherry-development duration [S34]</field>
+        </record>
+
+        <record id="stage_cof_pest_disease_management" model="l10n_ec.crop.stage">
+            <field name="name">Pest &amp; disease management (IPM)</field>
+            <field name="stage_key">cof_pest_disease_management</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">9</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Continuous; peak around harvest</field>
+            <field name="control_note">PPP records (see FV-GFS 32.02.01 fields [S56]); PHI compliance; scouting thresholds</field>
+        </record>
+
+        <record id="stage_cof_harvest_picking" model="l10n_ec.crop.stage">
+            <field name="name">Harvest (selective picking / stripping)</field>
+            <field name="stage_key">cof_harvest_picking</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">10</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Harvest window ≈10–12 weeks; ripe cherry at peak weight [S37][S36]</field>
+            <field name="control_note">Ripe = deep red/glossy; unripe left on tree (does not ripen post-harvest); overripe/raisin picked separately; picker technique (twist, no peduncle damage) [S36][S38]</field>
+        </record>
+
+        <record id="stage_cof_cherry_reception_sorting" model="l10n_ec.crop.stage">
+            <field name="name">Reception, floatation &amp; pre-cleaning</field>
+            <field name="stage_key">cof_cherry_reception_sorting</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">11</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Same day</field>
+            <field name="control_note">Delivery time cherry→mill; floaters %; clean water [S21][S23]</field>
+        </record>
+
+        <record id="stage_cof_pulping" model="l10n_ec.crop.stage">
+            <field name="name">Pulping (depulping)</field>
+            <field name="stage_key">cof_pulping</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">12</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Same day as reception</field>
+            <field name="control_note">Pulper calibration; pulper-cut %; water use 2–10 L/kg cherry (full-wash) [S21]</field>
+        </record>
+
+        <record id="stage_cof_fermentation" model="l10n_ec.crop.stage">
+            <field name="name">Fermentation (mucilage breakdown)</field>
+            <field name="stage_key">cof_fermentation</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">13</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">10–48 h (full-wash); 0 h (semi-wash)</field>
+            <field name="control_note">Duration; ambient/water temperature; over-fermentation → sour/off flavours [S23]; clean tank paint/water [S22]</field>
+        </record>
+
+        <record id="stage_cof_washing_grading" model="l10n_ec.crop.stage">
+            <field name="name">Washing &amp; water grading</field>
+            <field name="stage_key">cof_washing_grading</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">14</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">1–2 h</field>
+            <field name="control_note">Water cleanliness; grade separation by density [S22]</field>
+        </record>
+
+        <record id="stage_cof_drying" model="l10n_ec.crop.stage">
+            <field name="name">Drying (patio / raised bed / mechanical)</field>
+            <field name="stage_key">cof_drying</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">15</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">8–15 days parchment; 14–21 days cherry</field>
+            <field name="control_note">Target moisture 11–12 % (10–12 % per CQI [S25]; parchment "jade green" bean, bite test [S21]); drying rate (too fast → cracked parchment; too slow → fermented/mouldy); bean temp ≤40 °C mechanical [S23]</field>
+        </record>
+
+        <record id="stage_cof_resting_conditioning" model="l10n_ec.crop.stage">
+            <field name="name">Resting / curing</field>
+            <field name="stage_key">cof_resting_conditioning</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">16</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">15–60 days</field>
+            <field name="control_note">Moisture uniformity; ventilation; mould risk if MC uncontrolled [S23]</field>
+        </record>
+
+        <record id="stage_cof_hulling" model="l10n_ec.crop.stage">
+            <field name="name">Hulling / milling</field>
+            <field name="stage_key">cof_hulling</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">17</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Hours (batch)</field>
+            <field name="control_note">Moisture at hulling 11–12 % (rattle test) [S23]; machine calibration; breakage % [S21]</field>
+        </record>
+
+        <record id="stage_cof_cleaning_grading_sorting" model="l10n_ec.crop.stage">
+            <field name="name">Cleaning, grading &amp; sorting</field>
+            <field name="stage_key">cof_cleaning_grading_sorting</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">18</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Hours–days per lot</field>
+            <field name="control_note">Screen size distribution; defect counts (black, sour, broken, insect); density bands [S23]</field>
+        </record>
+
+        <record id="stage_cof_quality_classification" model="l10n_ec.crop.stage">
+            <field name="name">Quality evaluation &amp; classification</field>
+            <field name="stage_key">cof_quality_classification</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">19</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Per lot/contract</field>
+            <field name="control_note">Cup score; defect tolerance per grade (e.g. commercial grades); blend spec [S23]</field>
+        </record>
+
+        <record id="stage_cof_storage" model="l10n_ec.crop.stage">
+            <field name="name">Storage of green coffee</field>
+            <field name="stage_key">cof_storage</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">20</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Weeks–months</field>
+            <field name="control_note">Moisture 10–12 % at shipment [S25][S21]; RH/temperature; odour isolation; fumigation records if any [S23]</field>
+        </record>
+
+        <record id="stage_cof_export_shipping" model="l10n_ec.crop.stage">
+            <field name="name">Export shipping</field>
+            <field name="stage_key">cof_export_shipping</field>
+            <field name="crop_code">coffee</field>
+            <field name="sequence">21</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Transit per destination</field>
+            <field name="control_note">Container hygiene; moisture; lot identity maintained [S23]</field>
+        </record>
+
+        <record id="stage_cac_nursery_seedling" model="l10n_ec.crop.stage">
+            <field name="name">Nursery &amp; seedling production</field>
+            <field name="stage_key">cac_nursery_seedling</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">1</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">3–4 months in bags; 4–6 months to planting [S42][S44]</field>
+            <field name="control_note">Shade 50 % (→70 % light before lifting); 10–15 % weak seedlings culled [S42]; pod/seed source identity</field>
+        </record>
+
+        <record id="stage_cac_grafting_clone_production" model="l10n_ec.crop.stage">
+            <field name="name">Grafting / clonal propagation</field>
+            <field name="stage_key">cac_grafting_clone_production</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">2</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Grafted plants ready months later</field>
+            <field name="control_note">Clone identity (e.g. NSIC-approved clones [S3b]); graft take %; budwood sanitation [S42]</field>
+        </record>
+
+        <record id="stage_cac_hardening_off" model="l10n_ec.crop.stage">
+            <field name="name">Hardening off</field>
+            <field name="stage_key">cac_hardening_off</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">3</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">2–4 weeks</field>
+            <field name="control_note">Light level; no wilt [S42]</field>
+        </record>
+
+        <record id="stage_cac_field_planting" model="l10n_ec.crop.stage">
+            <field name="name">Field planting</field>
+            <field name="stage_key">cac_field_planting</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">4</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Planting → first flowering: 2 yrs (clones) / 4 yrs (seedlings) [S44]</field>
+            <field name="control_note">Survival %; temporary shade; rainfall timing [S42]</field>
+        </record>
+
+        <record id="stage_cac_shade_management" model="l10n_ec.crop.stage">
+            <field name="name">Shade management</field>
+            <field name="stage_key">cac_shade_management</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">5</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Continuous → thinning at 6–9 months and 9–12 months</field>
+            <field name="control_note">Shade %, tree ratio, light penetration [S42]</field>
+        </record>
+
+        <record id="stage_cac_weeding_slashing" model="l10n_ec.crop.stage">
+            <field name="name">Weeding &amp; slashing</field>
+            <field name="stage_key">cac_weeding_slashing</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">6</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Every 6–12 weeks</field>
+            <field name="control_note">Ring size; mulch practice [S42]</field>
+        </record>
+
+        <record id="stage_cac_formative_pruning" model="l10n_ec.crop.stage">
+            <field name="name">Formative pruning / training</field>
+            <field name="stage_key">cac_formative_pruning</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">7</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">From 6–12 months after planting (jorquetting 6–12 months [S44])</field>
+            <field name="control_note">Jorquette height 1–1.5 m; fan count 4–5; single stem [S44]</field>
+        </record>
+
+        <record id="stage_cac_sanitary_pruning" model="l10n_ec.crop.stage">
+            <field name="name">Sanitary &amp; structural pruning (mature)</field>
+            <field name="stage_key">cac_sanitary_pruning</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">8</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">1–3×/year (annual main + light rounds in humid zones [S44])</field>
+            <field name="control_note">Tree height 3.5–4 m [S42]; leaf:pod ratio 20–30; wound treatment [S44]</field>
+        </record>
+
+        <record id="stage_cac_phytosanitary_management" model="l10n_ec.crop.stage">
+            <field name="name">Phytosanitary management</field>
+            <field name="stage_key">cac_phytosanitary_management</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">9</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Continuous; peak with pod load</field>
+            <field name="control_note">PPP record fields (FV-GFS 32.02.01 [S56]); infected-pod removal rate; vector control</field>
+        </record>
+
+        <record id="stage_cac_flowering_pollination" model="l10n_ec.crop.stage">
+            <field name="name">Flowering &amp; pollination</field>
+            <field name="stage_key">cac_flowering_pollination</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">10</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">135–170 days</field>
+            <field name="control_note">Flower/cherelle counts; pod-set; weather</field>
+        </record>
+
+        <record id="stage_cac_harvest_pod_picking" model="l10n_ec.crop.stage">
+            <field name="name">Harvest (pod picking)</field>
+            <field name="stage_key">cac_harvest_pod_picking</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">11</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Rounds every 10–15 days; pods can stay on tree ~1 month after maturity [S44]</field>
+            <field name="control_note">Pod maturity index = colour (+ days after pollination); pod condition; separation of rejects [S44][S46]</field>
+        </record>
+
+        <record id="stage_cac_pod_breaking" model="l10n_ec.crop.stage">
+            <field name="name">Pod storage &amp; pod breaking</field>
+            <field name="stage_key">cac_pod_breaking</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">12</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Breaking within 2–4 days of harvest</field>
+            <field name="control_note">Pod storage days; bean separation quality; discard of flat/germinated/mouldy beans [S39]</field>
+        </record>
+
+        <record id="stage_cac_fermentation" model="l10n_ec.crop.stage">
+            <field name="name">Fermentation</field>
+            <field name="stage_key">cac_fermentation</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">13</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">5–7 days typical (Forastero/Trinitario 5–7 d; Criollo 2–3 d) [S41][S40][S39]; &gt;120 h risks over-fermentation [S39]</field>
+            <field name="control_note">Temperature peak 45–50 °C [S40][S39]; pH trajectory; turning count/times (e.g. Forastero turns at 48 &amp; 96 h [S47]); min bean mass; no water contact [S39]</field>
+        </record>
+
+        <record id="stage_cac_drying" model="l10n_ec.crop.stage">
+            <field name="name">Drying (sun / solar / artificial)</field>
+            <field name="stage_key">cac_drying</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">14</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Sun: 5–10 days (6–10 d ICCO; 5–7 d fine flavour)</field>
+            <field name="control_note">Moisture endpoint 6–8 % (UWI) / ≤7.5 % (ISO 2451) [S40][S39]; drying rate (fast drying traps acid → acidic beans; &lt;6 % → breakage; &gt;8 % → mould/OTA risk) [S45][S39]; layer thickness; turning count</field>
+        </record>
+
+        <record id="stage_cac_grading_cut_test" model="l10n_ec.crop.stage">
+            <field name="name">Grading &amp; cut test</field>
+            <field name="stage_key">cac_grading_cut_test</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">15</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Per lot, pre-shipment</field>
+            <field name="control_note">Cut-test %; moisture; bean count/100 g; foreign matter, odour [S39]</field>
+        </record>
+
+        <record id="stage_cac_bagging_storage" model="l10n_ec.crop.stage">
+            <field name="name">Bagging &amp; storage</field>
+            <field name="stage_key">cac_bagging_storage</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">16</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Weeks–months</field>
+            <field name="control_note">Moisture &lt;7.5–8 %; storage hygiene; lot segregation (no mixing of drying stages/lots) [S39]</field>
+        </record>
+
+        <record id="stage_cac_export_shipping" model="l10n_ec.crop.stage">
+            <field name="name">Export shipping</field>
+            <field name="stage_key">cac_export_shipping</field>
+            <field name="crop_code">cacao</field>
+            <field name="sequence">17</field>
+            <field name="cte_class">other</field>
+            <field name="timing_note">Transit per destination</field>
+            <field name="control_note">Lot identity; container conditions [S41]</field>
+        </record>
+
+    </data>
+</odoo>

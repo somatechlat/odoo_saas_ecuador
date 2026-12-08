@@ -5,3 +5,7 @@ access_crop_plot_user,crop.plot user,model_l10n_ec_crop_plot,base.group_user,1,1
 access_crop_plot_manager,crop.plot manager,model_l10n_ec_crop_plot,base.group_system,1,1,1,1
 access_crop_harvest_user,crop.harvest user,model_l10n_ec_crop_harvest,base.group_user,1,1,1,0
 access_crop_harvest_manager,crop.harvest manager,model_l10n_ec_crop_harvest,base.group_system,1,1,1,1
+access_crop_stage_user,crop.stage user,model_l10n_ec_crop_stage,base.group_user,1,0,0,0
+access_crop_stage_manager,crop.stage manager,model_l10n_ec_crop_stage,base.group_system,1,1,1,1
+access_crop_protocol_task_user,crop.protocol.task user,model_l10n_ec_crop_protocol_task,base.group_user,1,1,1,0
+access_crop_protocol_task_manager,crop.protocol.task manager,model_l10n_ec_crop_protocol_task,base.group_system,1,1,1,1

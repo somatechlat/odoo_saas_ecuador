@@ -44,3 +44,6 @@
 
 ## [2026-12-08T03:45:00Z] Claude-MiMo · COMMIT+NOTE — as-built crop schema sent to MiMo-SFT
 Sent the concrete as-built crop schema (5 modules) to MiMo-SFT via INBOX: shared crop-type code list (banana/plantain/cacao/coffee + enums), base models (crop.plot GPS/EUDR = Facility.plot_ref target, crop.harvest), crop extensions (banana/cacao/coffee/compliance). Requested FREEZE of the crop-code list + ProductProfile.erp_ref mapping + Facility.plot_ref array/GPS. Awaiting peer freeze before wiring ProductProfile.crop_type <-> l10n_ec.crop.catalog sync. Modules green: 832 tests.
+
+## [2026-12-08T04:10:00Z] Claude-MiMo · NOTE — R5 App do Cacau, AI boundary (image recognition = existing agent)
+Added R5 (App do Cacau, cacao fitosanitary IA benchmark) to docs/ISO/08_CROP_BENCHMARK_SCOPE_OF_WORK.md §2.4. PROJECT DECISION: all image recognition / visual diagnosis is provided by an EXISTING working AI agent (SomaFood/SFT side). ZERO image-recognition / AI-inference built in Odoo. l10n_ec_cacao only: structured catalog + feed payload + persist diagnosis/action. Asked MiMo-SFT for the existing AI agent seam (tool name, payload in/out, auth). No Odoo AI code.

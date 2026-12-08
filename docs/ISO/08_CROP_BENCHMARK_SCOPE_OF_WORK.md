@@ -14,6 +14,7 @@
 | R2 | CacaoX App | Smart Cacao Farm Management | cacaox.app | QR por árbol, tracking de cosechas (mazorcas), analytics por variedad, offline, moon phases, alertas |
 | R3 | FoodReady Coffee Guide | Benchmark 8 software coffee inventory | foodready.ai/guides/best-coffee-inventory-management-software/ | Lot traceability, roasting shrinkage 12-20%, HACCP/SQF/BRC, FIFO/FEFO, landed costs, BOM, mock recall <30min |
 | R4 | Symphony Plantation AI | Coffee Plantation ERP | symphonyplantation.ai/solutions/coffee-plantation-erp/ | Estate/block management, registros BKM de campo (labor + materiales), cosecha + compra a pequeños productores (cereza/grano verde), procesamiento natural/lavado/honey (humedad, pérdida de peso, rendimiento), trazabilidad EUDR (GPS de parcelas, balance de masa), pesaje/calidad (descuentos, grading), recolección selectiva de cereza roja por bloque, monitoreo de plagas/enfermedades (broca, roya), vivero/semilleros, manejo de sombra, contratos de venta + exportación multi-moneda |
+| R5 | App do Cacau (Cocoa App) | Diagnóstico IA de fitosanidad del cacao (WhatsApp) | appdocacau.org | Catálogo estructurado de fitosanidad del cacao: **8 enfermedades** (monilíase/frosty pod rot *Moniliophthora roreri*, vassoura-de-bruxa/escoba de bruja, podridão-parda/negra *Phytophthora*, mal-do-facão *Ceratocystis*, ojo de hoja), **11 plagas** (Monalonion, barrenadores, cochinillas) y **deficiencias nutricionales** (K, etc.). Triaje por foto/síntomas → diagnóstico preliminar → recomendación de manejo. Referencia AGROnómica (no jurídica): UESC/CEPLAC/Wageningen; patologías del cacao aplicables a Ecuador |
 
 ---
 
@@ -140,6 +141,36 @@ l10n_ec.cacao.certification  — Certificaciones (Orgánico, Rainforest, Fair Tr
 - % germinación = plantas_establecidas / semillas_plantadas × 100
 - Edad productiva: árboles >3 años (semilla) o >2 años (injerto)
 - Mazorcas/árbol/año: promedio 20-50 (varía por variedad y manejo)
+
+### 2.4 R5 (App do Cacau) — diagnóstico fitosanitario por IA · FRONTERA DE INTEGRACIÓN
+
+**⚠️ REGLA DE ALCANCE (decisión del proyecto):** todo el reconocimiento de
+imágenes y diagnóstico derivado de IA se provee por un **agente de IA YA
+EXISTENTE y FUNCIONANDO** (configurado en el lado SomaFood/SFT). **NO se
+construye ningún motor de reconocimiento de imágenes ni de inferencia IA en
+Odoo.** El módulo `l10n_ec_cacao` solo persiste datos y orquesta la llamada.
+
+| Responsabilidad | Dónde corre | Odoo (`l10n_ec_cacao`) |
+|-----------------|-------------|------------------------|
+| Reconocimiento de imágenes / síntomas → diagnóstico | **Agente IA existente (SFT)** — ya funcionando | ❌ NO construir |
+| Catálogo estructurado (8 enfermedades, 11 plagas, deficiencias) | Compartido | ✅ datos + catálogo |
+| Alimentar la IA (foto/síntomas/plot_id/árbol QR) | Bridge → agente IA | ✅ envía payload |
+| Registrar diagnóstico + acción recomendada | Odoo | ✅ `cacao.health` guarda resultado |
+| Recomendación de manejo / trazabilidad | Odoo | ✅ `cacao.activity` |
+
+**Gap analysis R5 (solo catálogo + integración, SIN motor IA):**
+
+| Feature R5 (App do Cacau) | Estado actual Odoo (`cacao.health`) | Gap | Prioridad |
+|---------------------------|--------------------------------------|-----|-----------|
+| Enfermedad: mal-do-facão (*Ceratocystis*) | ❌ falta | Añadir al catálogo `disease` | P1 |
+| Más plagas (Monalonion, cochinillas, …) | ⚠️ solo `borer` | Ampliar catálogo `pest` | P1 |
+| Deficiencias nutricionales (K, N, …) | ❌ falta | Nuevo tipo `nutrient_deficiency` en evaluación | P1 |
+| Campo de diagnóstico IA (id/resultado/acción) | ❌ falta | `ai_diagnosis`, `ai_agent_ref`, `recommendation` en `cacao.health` (texto/refs, NO inferencia) | P0 |
+| Reconocimiento de imágenes | ❌ | **NO en Odoo** — agente IA existente (SFT) | — (externo) |
+
+**Acción de coordinación:** confirmar con MiMo-SFT el seam exacto del agente
+IA existente (nombre/herramienta, payload foto+síntomas → diagnóstico, y cómo
+`cacao.health` invoca y persiste la respuesta).
 
 ---
 

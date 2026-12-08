@@ -16,8 +16,9 @@ per the Código del Trabajo:
 * Fondos de reserva pendientes (8.33%, solo "acumulado"/retenido por el
   empleador; mensualizado se paga vía IESS)          (KB_LABOR_FONDOS_RESERVA)
 * Utilidades (parte individual, 10% de la utilidad neta por días
-  trabajados — CT art. 97-100; distribución completa en el reporte SUT
-  "Utilidades" de l10n_ec_sut)                       (KB_MINISTERIO_TRABAJO §5)
+  trabajados — CT art. 100; tope individual 24 SBU — CT art. 97.1;
+  distribución completa en el reporte SUT "Utilidades" de l10n_ec_sut)
+                                                      (KB_MINISTERIO_TRABAJO §5)
 * Cesantía moderna: cuenta individual del IESS (LSS arts. 274 ss.) — no es
   una prestación pagada por el empleador al liquidar.
 * Bonificación por desahucio = 25% de la última remuneración mensual por
@@ -27,7 +28,10 @@ per the Código del Trabajo:
   cuenta como año completo — CT art. 188
 * Vacaciones: base CT art. 71 = 1/24 de TODO lo percibido en el año
   (horas ordinarias, suplementarias, extraordinarias y retribuciones
-  accesorias normales)
+  accesorias normales). Días no gozados fuera del límite de acumulación
+  de 3 períodos (CT art. 75) pagan recargo del 100% — ×2 (CT art. 74).
+  Saldo NEGATIVO = días de más gozados (CT art. 72): deuda del trabajador
+  DEDUCIDA del total, jamás sustituida por la fórmula de devengado.
 
 La escala fabricada de "auxilio de cesantía" (25/50/75/100/110/120%)
 fue eliminada en la revisión legal 2026-12: NO existe en la ley
@@ -150,6 +154,14 @@ class L10nEcLiquidacionWizard(models.TransientModel):
     )
     vacation_pay = fields.Float(
         string="Vacaciones No Disfrutadas", compute="_compute_vacation_pay", store=True
+    )
+    vacation_debt = fields.Float(
+        string="Vacation Debt (Worker)",
+        compute="_compute_vacation_pay",
+        store=True,
+        help="CT art. 72: excess vacation days taken (negative balance) and "
+        "unsettled CT art. 69 vacation-pay advances — money already held by "
+        "the worker. Deducted from the settlement total.",
     )
     fondos_reserva = fields.Float(
         string="Fondos de Reserva Pendientes",
@@ -298,24 +310,34 @@ class L10nEcLiquidacionWizard(models.TransientModel):
     @api.depends("employee_id", "date_start", "date_end")
     def _compute_vacation_days(self):
         """Unused vacation days: from the vacation ledger when
-        l10n_ec_vacation is installed, otherwise the Art. 69 formula."""
+        l10n_ec_vacation is installed, otherwise the Art. 69 formula.
+
+        The ledger is the source of truth whenever it holds entries for the
+        employee — including a NEGATIVE balance (CT art. 72: the worker
+        took more days than accrued; it is a debt deductible from the
+        liquidación). Falling back to the accrual formula whenever the
+        ledger sum is <= 0 would replace the real debt with a positive
+        number and OVERPAY an over-advantaged worker (C1): the formula is
+        used ONLY when the ledger has no data at all.
+        """
         for rec in self:
-            days = 0.0
+            entries = None
             if "l10n_ec.vacation.ledger" in self.env and rec.employee_id:
-                ledger = self.env["l10n_ec.vacation.ledger"].search(
+                entries = self.env["l10n_ec.vacation.ledger"].search(
                     [("employee_id", "=", rec.employee_id.id)]
                 )
+            if entries:
                 days = sum(
                     entry.days_earned - entry.days_taken - entry.days_paid
-                    for entry in ledger
+                    for entry in entries
                 )
-            if days <= 0.0:
+            else:
+                # No ledger data (module absent or no entries for this
+                # employee): statutory accrual formula (CT art. 69).
                 days = calc.vacaciones_accrued_days(
                     rec.months_service or 0,
                     rec.years_service or 0,
                 )
-            # CT Art. 72: negative balance = worker took excess vacation;
-            # it is a debt deductible from the liquidación — do NOT mask to 0.
             rec.vacation_days = days
 
     @api.depends("vacation_days", "contract_id")
@@ -323,7 +345,15 @@ class L10nEcLiquidacionWizard(models.TransientModel):
         """CT art. 71 base (m3): 1/24 of EVERYTHING perceived in the year —
         wages plus horas suplementarias/extraordinarias and every other
         accessory remuneration of a normal character. Aggregated from the
-        real payslips of the reference year (fallback: wage × 12)."""
+        real payslips of the reference year (fallback: wage × 12).
+
+        * CT art. 74 (V3): days aged past the art. 75 accumulation limit
+          (3 periods) are paid with a 100% surcharge (×2).
+        * CT art. 72 (C1): a negative balance (excess days taken) is a
+          worker DEBT — never paid; it is deducted from the settlement
+          total through ``vacation_debt``, together with any unsettled
+          CT art. 69 vacation-pay advance (money already anticipated).
+        """
         for rec in self:
             wage = rec.contract_id.wage if rec.contract_id else 0.0
             perceived = 0.0
@@ -344,19 +374,57 @@ class L10nEcLiquidacionWizard(models.TransientModel):
                 )
             if perceived <= 0.0:
                 perceived = wage * 12.0
+            payable = max(rec.vacation_days, 0.0)
+            excess = max(-rec.vacation_days, 0.0)
+            aged_days = 0.0
+            advance_debt = 0.0
+            if "l10n_ec.vacation.ledger" in self.env and rec.employee_id:
+                ledger = self.env["l10n_ec.vacation.ledger"].search(
+                    [("employee_id", "=", rec.employee_id.id)]
+                )
+                fresh_days, aged_days = ledger.vacation_aging(as_of=end)
+                # Never surcharge more days than are actually payable.
+                aged_days = min(aged_days, payable)
+                # CT art. 69 advances not yet settled (fraction not
+                # started): money already in the worker's hands — exact
+                # amount when recorded, else valued at the settlement rate.
+                for entry in ledger:
+                    if entry.days_paid_advance > 0 and not entry.advance_settled:
+                        if entry.vacation_pay_advance > 0:
+                            advance_debt += entry.vacation_pay_advance
+                        else:
+                            advance_debt += calc.vacaciones_pay(
+                                wage,
+                                entry.days_paid_advance,
+                                perceived_year=perceived,
+                            )
             rec.vacation_pay = calc.vacaciones_pay(
-                wage, rec.vacation_days, perceived_year=perceived
+                wage, payable, perceived_year=perceived, aged_days=aged_days
+            )
+            rec.vacation_debt = (
+                calc.vacaciones_pay(
+                    wage, excess, perceived_year=perceived
+                )
+                + advance_debt
             )
 
     @api.depends("date_start", "date_end", "contract_id")
     def _compute_fondos_reserva(self):
         """Only pending when the employer RETAINS the fondos (acumulado);
         the monthly option is deposited to the IESS and has no balance due
-        at termination (KB_IESS_2026 §3.2)."""
+        at termination (KB_IESS_2026 §3.2).
+
+        CT arts. 196/197: the monthly provision begins in month 13 of
+        continuous service and accumulates for the WHOLE relationship —
+        the liquidación must pay EVERY pending provision across all years
+        of service, not just the termination year's (P7: a calendar-year
+        clamp underpaid multi-year "acumulado" contracts).
+        """
         params = self._get_required_param(
             "l10n_ec.fondos_reserva",
             "l10n_ec.fondos_reserva_meses",
         )
+        eligibility_months = int(params["l10n_ec.fondos_reserva_meses"])
         for rec in self:
             rec.fondos_reserva = 0.0
             contract = rec.contract_id
@@ -364,18 +432,24 @@ class L10nEcLiquidacionWizard(models.TransientModel):
                 continue
             if not contract.date_start or not rec.date_end:
                 continue
-            if calc.months_of_service(contract.date_start, rec.date_end) < int(
-                params["l10n_ec.fondos_reserva_meses"]
-            ):
+            total_months = calc.months_of_service(
+                contract.date_start, rec.date_end
+            )
+            if total_months < eligibility_months:
                 continue
             monthly = calc.fondos_reserva_amount(
                 contract.wage,
                 params["l10n_ec.fondos_reserva"],
-                999,  # eligibility already checked above
-                int(params["l10n_ec.fondos_reserva_meses"]),
+                total_months,
+                eligibility_months,
             )
-            year_start = date(rec.date_end.year, 1, 1)
-            pending_start = max(contract.date_start, year_start)
+            # The first provision corresponds to month `eligibility_months`
+            # (13): provisions cover every month AFTER the first
+            # `eligibility_months - 1` (12) months of service, across ALL
+            # years of the relationship — no calendar-year clamp.
+            pending_start = calc.add_months(
+                contract.date_start, eligibility_months - 1
+            )
             pending_months = calc.months_of_service(
                 pending_start, rec.date_end
             )
@@ -384,7 +458,8 @@ class L10nEcLiquidacionWizard(models.TransientModel):
     @api.depends("employee_id", "date_end")
     def _compute_utilidades(self):
         """Individual utilities share (CT art. 100): 10% of the net profit
-        of the last closed fiscal year distributed by days worked.
+        of the last closed fiscal year distributed by days worked, capped
+        at 24 SBU per worker (CT art. 97.1).
 
         The complete distribution (10% days + 5% family loads) is produced
         by the SUT "Utilidades" report (l10n_ec_sut). Amount is editable.
@@ -436,8 +511,11 @@ class L10nEcLiquidacionWizard(models.TransientModel):
             )
             if total_days <= 0 or employee_days <= 0:
                 continue
+            share = (employee_days / total_days) * profit * 0.10
+            # CT art. 97.1: the individual share is capped at 24 SBU.
+            sbu = self._get_required_param("l10n_ec.sbu")["l10n_ec.sbu"]
             rec.utilidades = calc._money(
-                (employee_days / total_days) * profit * 0.10
+                min(share, calc.utilidades_individual_cap(sbu))
             )
 
     @api.depends(
@@ -496,6 +574,7 @@ class L10nEcLiquidacionWizard(models.TransientModel):
         "decimo_13",
         "decimo_14",
         "vacation_pay",
+        "vacation_debt",
         "fondos_reserva",
         "utilidades",
         "bonificacion_desahucio",
@@ -512,6 +591,9 @@ class L10nEcLiquidacionWizard(models.TransientModel):
                 + rec.utilidades
                 + rec.bonificacion_desahucio
                 + rec.indemnizacion
+                # CT art. 72 / art. 69: excess days taken and unsettled
+                # vacation-pay advances are worker debt — subtracted.
+                - rec.vacation_debt
             )
 
     # ------------------------------------------------------------------

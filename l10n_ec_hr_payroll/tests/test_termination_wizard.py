@@ -92,5 +92,35 @@ class TestTerminationWizard(TransactionCase):
             + wiz.utilidades
             + wiz.bonificacion_desahucio
             + wiz.indemnizacion
+            # CT art. 72 / art. 69: worker debt (excess days taken and
+            # unsettled vacation-pay advances) is subtracted.
+            - wiz.vacation_debt
         )
         self.assertAlmostEqual(wiz.total_a_pagar, expected, places=2)
+
+    def test_fondos_reserva_multi_year_acumulado(self):
+        """P7 / CT arts. 196/197: pending provisions cover EVERY year of
+        service from month 13 — not only the termination year."""
+        self.contract.l10n_ec_accumulate_reserve = True
+        wiz = self._wizard("renuncia")  # 2020-01-01 → 2026-06-30
+        # 77 months of service → 65 pending provisions × 8.33% × 800.
+        self.assertAlmostEqual(wiz.fondos_reserva, 65 * 66.64, places=2)
+
+    def test_fondos_reserva_monthly_option_not_paid(self):
+        self.contract.l10n_ec_accumulate_reserve = False
+        wiz = self._wizard("renuncia")
+        self.assertAlmostEqual(wiz.fondos_reserva, 0.0, places=2)
+
+    def test_fondos_reserva_not_before_month_13(self):
+        self.contract.l10n_ec_accumulate_reserve = True
+        self.contract.date_start = "2025-07-01"
+        wiz = self.env["l10n_ec.termination.wizard"].create(
+            {
+                "employee_id": self.employee.id,
+                "contract_id": self.contract.id,
+                "date_start": "2025-07-01",
+                "date_end": "2026-06-30",
+                "termination_type": "renuncia",
+            }
+        )
+        self.assertAlmostEqual(wiz.fondos_reserva, 0.0, places=2)

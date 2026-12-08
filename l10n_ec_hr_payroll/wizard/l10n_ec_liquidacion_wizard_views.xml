@@ -45,6 +45,7 @@
                             <group>
                                 <field name="vacation_days"/>
                                 <field name="vacation_pay"/>
+                                <field name="vacation_debt"/>
                                 <field name="fondos_reserva"/>
                             </group>
                         </page>

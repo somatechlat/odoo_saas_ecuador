@@ -256,7 +256,7 @@ class L10nEcVacationLedger(models.Model):
                     ("id", "!=", rec.id),
                 ]
             )
-            _, aged = others.vacation_aging(
+            fresh, aged = others.vacation_aging(
                 as_of=rec.accrual_month or rec.date
             )
             if aged > 0:
@@ -434,7 +434,7 @@ class L10nEcVacationLedger(models.Model):
             existing = self.search(
                 [("employee_id", "=", contract.employee_id.id)]
             )
-            _, aged = existing.vacation_aging(as_of=reference_date)
+            fresh, aged = existing.vacation_aging(as_of=reference_date)
             if aged > 0:
                 _logger.warning(
                     "l10n_ec_vacation: CT art. 75 — monthly accrual BLOCKED "

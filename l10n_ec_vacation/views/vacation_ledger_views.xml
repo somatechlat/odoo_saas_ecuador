@@ -6,11 +6,14 @@
         <field name="arch" type="xml">
             <list string="Vacation Ledger" create="false" edit="false">
                 <field name="date"/>
+                <field name="accrual_year"/>
                 <field name="employee_id"/>
                 <field name="description"/>
                 <field name="days_earned" sum="Total Earned"/>
                 <field name="days_taken" sum="Total Taken"/>
                 <field name="days_paid" sum="Total Paid"/>
+                <field name="days_paid_advance" sum="Total Advanced"/>
+                <field name="advance_settled"/>
                 <field name="balance"/>
             </list>
         </field>

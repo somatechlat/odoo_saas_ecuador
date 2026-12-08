@@ -68,6 +68,65 @@ class TestMaternityLeave(TransactionCase):
         self.assertEqual(leave.date_end, expected_end)
 
     # ==================================================================
+    # Tests: ampliaciones de maternidad (Art. 152 CT)
+    # ==================================================================
+    def test_05a_maternity_cesarean_or_multiple_extension(self):
+        """Art. 152 CT: parto cesáreo/múltiple = +5 días (84 → 89)."""
+        leave = self._make_leave(
+            self.female, "maternity", "2026-01-01",
+            is_cesarean_or_multiple=True,
+        )
+        self.assertEqual(leave.legal_days, 89)
+        expected_end = datetime.date(2026, 1, 1) + datetime.timedelta(days=88)
+        self.assertEqual(leave.date_end, expected_end)
+
+    def test_05b_maternity_premature_extension(self):
+        """Art. 152 CT: parto prematuro = +8 días (84 → 92)."""
+        leave = self._make_leave(
+            self.female, "maternity", "2026-01-01",
+            is_premature=True,
+        )
+        self.assertEqual(leave.legal_days, 92)
+        expected_end = datetime.date(2026, 1, 1) + datetime.timedelta(days=91)
+        self.assertEqual(leave.date_end, expected_end)
+
+    def test_05c_maternity_both_extensions(self):
+        """Art. 152 CT: ambas ampliaciones = 84 + 5 + 8 = 97 días."""
+        leave = self._make_leave(
+            self.female, "maternity", "2026-01-01",
+            is_cesarean_or_multiple=True,
+            is_premature=True,
+        )
+        self.assertEqual(leave.legal_days, 97)
+        expected_end = datetime.date(2026, 1, 1) + datetime.timedelta(days=96)
+        self.assertEqual(leave.date_end, expected_end)
+
+    # ==================================================================
+    # Tests: paternidad 15 días hábiles (Art. 152 CT)
+    # ==================================================================
+    def test_05d_paternity_date_end_business_days(self):
+        """Art. 152 CT: 15 días hábiles — domingos y festivos no cuentan.
+
+        Lunes 2026-01-05 + 15 días hábiles (sin festivos en la ventana
+        del calendario sembrado) = miércoles 2026-01-21.
+        """
+        leave = self._make_leave(
+            self.male, "paternity", "2026-01-05"
+        )
+        self.assertEqual(leave.date_end, datetime.date(2026, 1, 21))
+
+    def test_05e_paternity_skips_holidays(self):
+        """Art. 152 CT: los festivos nacionales no se computan."""
+        self.env["l10n_ec.holiday"].create({
+            "name": "Festivo de prueba",
+            "date": datetime.date(2026, 1, 13),
+        })
+        leave = self._make_leave(
+            self.male, "paternity", "2026-01-05"
+        )
+        self.assertEqual(leave.date_end, datetime.date(2026, 1, 22))
+
+    # ==================================================================
     # Tests: protección contra despido (Art. 155 CT)
     # ==================================================================
     def test_06_protection_12_months(self):
@@ -106,7 +165,7 @@ class TestMaternityLeave(TransactionCase):
     # Tests: validaciones
     # ==================================================================
     def test_09_paternity_only_male(self):
-        """Art. 153 CT: paternidad solo para varones."""
+        """Art. 152 CT: paternidad solo para varones."""
         with self.assertRaises(ValidationError):
             self._make_leave(
                 self.female, "paternity", "2026-01-01"

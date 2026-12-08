@@ -4,14 +4,18 @@ Licencias de Maternidad y Paternidad — Ecuador (Código del Trabajo Arts. 152-
 
 Validaciones:
 - Art. 152: licencia materna 12 semanas (84 días) — 2 pre-parto + 10 post-parto
+  · +5 días por parto cesáreo o múltiple (Art. 152)
+  · +8 días por parto prematuro (Art. 152)
 - Art. 152.3: adopción 8 semanas
-- Art. 153: licencia paterna 10 días hábiles consecutivos
+- Art. 152: licencia paterna 15 días hábiles consecutivos
 - Art. 154: ampliación por enfermedad hasta 5 meses
 - Art. 155: protección contra despido desde inicio embarazo hasta 12 meses post-nacimiento
 """
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 from datetime import timedelta
+
+from . import maternity_calc
 
 
 class L10nEcMaternityLeave(models.Model):
@@ -43,7 +47,7 @@ class L10nEcMaternityLeave(models.Model):
     leave_type = fields.Selection(
         [
             ("maternity", "Maternidad (Art. 152)"),
-            ("paternity", "Paternidad (Art. 153)"),
+            ("paternity", "Paternidad (Art. 152)"),
             ("adoption", "Adopción (Art. 152.3)"),
             ("extension", "Ampliación por enfermedad (Art. 154)"),
         ],
@@ -62,12 +66,25 @@ class L10nEcMaternityLeave(models.Model):
     actual_birth_date = fields.Date("Fecha Real de Parto")
     child_name = fields.Char("Nombre del Hijo/a")
 
+    # --- Ampliaciones de la licencia de maternidad (Art. 152 CT) ---
+    is_cesarean_or_multiple = fields.Boolean(
+        "Parto por Cesárea o Múltiple",
+        help="Art. 152 CT: parto por cesárea o múltiple amplía la licencia "
+             "de maternidad en 5 días.",
+    )
+    is_premature = fields.Boolean(
+        "Parto Prematuro",
+        help="Art. 152 CT: parto prematuro amplía la licencia de maternidad "
+             "en 8 días.",
+    )
+
     # --- Duración legal ---
     legal_days = fields.Integer(
         "Días Legales",
         compute="_compute_legal_days",
         store=True,
-        help="Art. 152 CT: 84 días (12 semanas).  "
+        help="Art. 152 CT: 84 días (12 semanas) + 5 (cesárea/múltiple) "
+             "+ 8 (prematuro) maternidad.  "
              "Art. 152 CT: 15 días hábiles paternidad.  "
              "Art. 152.3 CT: 56 días (8 semanas) adopción.  "
              "Art. 154 CT: hasta 150 días (5 meses) ampliación.",
@@ -114,17 +131,15 @@ class L10nEcMaternityLeave(models.Model):
                 type_labels.get(rec.leave_type, rec.leave_type),
             )
 
-    @api.depends("leave_type")
+    @api.depends("leave_type", "is_cesarean_or_multiple", "is_premature")
     def _compute_legal_days(self):
-        """Art. 152-154 CT: duración legal según tipo."""
-        days_map = {
-            "maternity": 84,    # Art. 152: 12 semanas
-            "paternity": 15,    # Art. 152: 15 días hábiles
-            "adoption": 56,     # Art. 152.3: 8 semanas
-            "extension": 150,   # Art. 154: hasta 5 meses
-        }
+        """Art. 152-154 CT: duración legal según tipo y ampliaciones."""
         for rec in self:
-            rec.legal_days = days_map.get(rec.leave_type, 0)
+            rec.legal_days = maternity_calc.legal_days(
+                rec.leave_type,
+                is_cesarean_or_multiple=rec.is_cesarean_or_multiple,
+                is_premature=rec.is_premature,
+            )
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -132,17 +147,32 @@ class L10nEcMaternityLeave(models.Model):
         for vals in vals_list:
             if not vals.get("date_end") and vals.get("date_start"):
                 leave_type = vals.get("leave_type", "maternity")
-                days_map = {
-                    "maternity": 84,
-                    "paternity": 15,
-                    "adoption": 56,
-                    "extension": 150,
-                }
-                days = days_map.get(leave_type, 0)
+                days = maternity_calc.legal_days(
+                    leave_type,
+                    is_cesarean_or_multiple=vals.get("is_cesarean_or_multiple", False),
+                    is_premature=vals.get("is_premature", False),
+                )
                 if days:
-                    vals["date_end"] = fields.Date.to_date(
-                        vals["date_start"]
-                    ) + timedelta(days=days - 1)
+                    start = fields.Date.to_date(vals["date_start"])
+                    holidays = ()
+                    if leave_type == "paternity":
+                        # Art. 152 CT: 15 días hábiles — los domingos y los
+                        # festivos nacionales (l10n_ec.holiday) no se
+                        # computan.  N días hábiles nunca superan 7×N días
+                        # naturales: ventana superior garantizada.
+                        holidays = set(self.env["l10n_ec.holiday"].search([
+                            ("date", ">=", start),
+                            ("date", "<=", start + timedelta(days=days * 7)),
+                        ]).mapped("date"))
+                    vals["date_end"] = maternity_calc.leave_end_date(
+                        leave_type,
+                        start,
+                        holidays,
+                        is_cesarean_or_multiple=vals.get(
+                            "is_cesarean_or_multiple", False
+                        ),
+                        is_premature=vals.get("is_premature", False),
+                    )
         return super().create(vals_list)
 
     @api.depends("date_start", "actual_birth_date", "expected_birth_date")
@@ -167,7 +197,7 @@ class L10nEcMaternityLeave(models.Model):
                 # Art. 152: solo para padres
                 if rec.employee_id.gender == "female":
                     raise ValidationError(
-                        _("Art. 153 CT: la licencia de paternidad solo "
+                        _("Art. 152 CT: la licencia de paternidad solo "
                           "aplica a trabajadores varones.")
                     )
             if rec.leave_type == "maternity":

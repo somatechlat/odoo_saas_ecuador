@@ -11,7 +11,7 @@ Licencias de Maternidad y Paternidad — Ecuador (Código del Trabajo)
 Implementa las licencias y protecciones laborales:
 
 - Licencia materna: 12 semanas (84 días) — 2 semanas pre-parto + 10 post-parto (Art. 152)
-- Licencia paterna: 10 días hábiles consecutivos (Art. 153)
+- Licencia paterna: 15 días hábiles consecutivos (Art. 152)
 - Ampliación por enfermedad: hasta 5 meses adicionales (Art. 154)
 - Protección contra despido: desde inicio embarazo hasta 12 meses post-nacimiento
   (Art. 155) — sin justa causa = despido intempestivo con indemnización triple

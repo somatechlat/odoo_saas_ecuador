@@ -17,6 +17,8 @@ import datetime
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError, UserError
 
+from . import contract_rules
+
 
 class HrContract(models.Model):
     _inherit = "hr.contract"
@@ -90,6 +92,10 @@ class HrContract(models.Model):
         "Naturaleza del Servicio",
         help="Art. 21 CT: cláusula obligatoria — naturaleza del servicio.",
     )
+    l10n_ec_clause_execution_form = fields.Char(
+        "Forma de Ejecución del Trabajo",
+        help="Art. 21 CT: cláusula obligatoria — forma de ejecución del trabajo.",
+    )
     l10n_ec_clause_workplace = fields.Char(
         "Lugar de Prestación del Servicio",
         help="Art. 21 CT: cláusula obligatoria — lugar de trabajo.",
@@ -98,9 +104,17 @@ class HrContract(models.Model):
         "Forma y Lugar de Pago",
         help="Art. 21 CT: cláusula obligatoria — forma y lugar de pago del salario.",
     )
+    l10n_ec_clause_duration = fields.Char(
+        "Duración del Contrato",
+        help="Art. 21 CT: cláusula obligatoria — duración del contrato.",
+    )
     l10n_ec_clause_schedule = fields.Char(
         "Jornada de Trabajo",
         help="Art. 21 CT: cláusula obligatoria — jornada de trabajo.",
+    )
+    l10n_ec_clause_sanctions = fields.Char(
+        "Faltas y Sanciones",
+        help="Art. 21 CT: cláusula obligatoria — faltas y sanciones.",
     )
     l10n_ec_clause_other = fields.Text(
         "Otras Estipulaciones",
@@ -136,6 +150,29 @@ class HrContract(models.Model):
     # ==================================================================
     # Validaciones legales
     # ==================================================================
+    def _l10n_ec_prior_contract_days(self, contract, ctype):
+        """Art. 17 CT: durations of the prior contracts of the same type
+        and employee started inside the 365-day reference window.
+
+        Returns the list of durations (days, inclusive) so the caller can
+        apply the accumulated-limit rule (contract_rules).
+        """
+        window_start = contract.date_start - datetime.timedelta(
+            days=contract_rules.ART_17_WINDOW_DAYS
+        )
+        prev_contracts = self.search([
+            ("l10n_ec_contract_type_id", "=", ctype.id),
+            ("employee_id", "=", contract.employee_id.id),
+            ("date_start", ">=", window_start),
+            ("date_start", "<", contract.date_start),
+            ("id", "!=", contract.id),
+        ])
+        prior_days = []
+        for prev in prev_contracts:
+            prev_end = prev.date_end or fields.Date.today()
+            prior_days.append((prev_end - prev.date_start).days + 1)
+        return prior_days
+
     @api.constrains("l10n_ec_contract_type_id", "date_start", "date_end")
     def _check_contract_type_duration(self):
         """Art. 17 CT: topes de duración por tipo de contrato."""
@@ -150,37 +187,35 @@ class HrContract(models.Model):
 
             # Eventual: máx 180 días en 365
             if ctype.code == "eventual" and ctype.max_duration_days > 0:
-                # Buscar contratos eventuales previos en la ventana de 365 días
-                window_start = contract.date_start - datetime.timedelta(days=365)
-                prev_contracts = self.search([
-                    ("l10n_ec_contract_type_id", "=", ctype.id),
-                    ("employee_id", "=", contract.employee_id.id),
-                    ("date_start", ">=", window_start),
-                    ("date_start", "<", contract.date_start),
-                    ("id", "!=", contract.id),
-                ])
-                total_days = duration
-                for prev in prev_contracts:
-                    prev_end = prev.date_end or fields.Date.today()
-                    total_days += (prev_end - prev.date_start).days + 1
-
-                if total_days > ctype.max_duration_days:
+                prior_days = self._l10n_ec_prior_contract_days(contract, ctype)
+                if contract_rules.exceeds_accumulated_limit(
+                    duration, prior_days, ctype.max_duration_days
+                ):
                     raise ValidationError(
                         _("Art. 17 CT: el contrato eventual no puede exceder "
                           "%d días en un período de 365 días.\n"
                           "Duración total acumulada: %d días.\n"
                           "El contrato se convertirá automáticamente en "
                           "temporada si excede 2 períodos anuales.")
-                        % (ctype.max_duration_days, total_days)
+                        % (ctype.max_duration_days,
+                           contract_rules.accumulated_duration_days(
+                               duration, prior_days))
                     )
 
-            # Ocasional: máx 30 días en un año
+            # Ocasional: máx 30 días en un año (acumulados por trabajador,
+            # no por contrato — Art. 17 CT)
             if ctype.code == "ocasional" and ctype.max_duration_days > 0:
-                if duration > ctype.max_duration_days:
+                prior_days = self._l10n_ec_prior_contract_days(contract, ctype)
+                if contract_rules.exceeds_accumulated_limit(
+                    duration, prior_days, ctype.max_duration_days
+                ):
                     raise ValidationError(
                         _("Art. 17 CT: el contrato ocasional no puede exceder "
-                          "%d días en un año.  Duración ingresada: %d días.")
-                        % (ctype.max_duration_days, duration)
+                          "%d días en un año.  Duración total acumulada: "
+                          "%d días.")
+                        % (ctype.max_duration_days,
+                           contract_rules.accumulated_duration_days(
+                               duration, prior_days))
                     )
 
             # Aprendizaje: máx 2 años (730 días)
@@ -229,6 +264,36 @@ class HrContract(models.Model):
                        existing.date_end or "actual")
                 )
 
+    @api.constrains("l10n_ec_contract_type_id", "state")
+    def _check_trial_headcount(self):
+        """Art. 15 CT: máx 15% de la plantilla simultáneamente a prueba.
+
+        Counts the open trial contracts (state draft/open) and raises when
+        they exceed ``trial_max_percent`` of the active workforce — the
+        cap is a headcount rule, not just a configuration value.
+        """
+        for contract in self:
+            ctype = contract.l10n_ec_contract_type_id
+            if not ctype or not ctype.is_trial:
+                continue
+            trial_domain = [
+                ("l10n_ec_contract_type_id.is_trial", "=", True),
+                ("state", "in", ("draft", "open")),
+            ]
+            employee_domain = [("active", "=", True)]
+            if contract.company_id:
+                trial_domain.append(
+                    ("company_id", "=", contract.company_id.id)
+                )
+                employee_domain.append(
+                    ("company_id", "=", contract.company_id.id)
+                )
+            trial_count = self.search_count(trial_domain)
+            active_employees = self.env["hr.employee"].search_count(
+                employee_domain
+            )
+            ctype._l10n_ec_check_trial_headcount(trial_count, active_employees)
+
     @api.constrains("l10n_ec_contract_type_id", "l10n_ec_weekly_hours")
     def _check_part_time_hours(self):
         """Art. 47 CT: jornada parcial ≤20 horas/semana."""
@@ -271,6 +336,9 @@ class HrContract(models.Model):
         "l10n_ec_clause_workplace",
         "l10n_ec_clause_salary_payment",
         "l10n_ec_clause_schedule",
+        "l10n_ec_clause_execution_form",
+        "l10n_ec_clause_duration",
+        "l10n_ec_clause_sanctions",
     )
     def _check_mandatory_clauses(self):
         """Art. 21 CT: cláusulas obligatorias."""
@@ -279,15 +347,17 @@ class HrContract(models.Model):
             if not ctype:
                 continue
             # Solo validar si el tipo requiere cláusulas (todos los tipos)
-            missing = []
-            if not contract.l10n_ec_clause_nature:
-                missing.append(_("Naturaleza del servicio"))
-            if not contract.l10n_ec_clause_workplace:
-                missing.append(_("Lugar de prestación del servicio"))
-            if not contract.l10n_ec_clause_salary_payment:
-                missing.append(_("Forma y lugar de pago"))
-            if not contract.l10n_ec_clause_schedule:
-                missing.append(_("Jornada de trabajo"))
+            missing = contract_rules.missing_mandatory_clauses({
+                "l10n_ec_clause_nature": contract.l10n_ec_clause_nature,
+                "l10n_ec_clause_execution_form":
+                    contract.l10n_ec_clause_execution_form,
+                "l10n_ec_clause_salary_payment":
+                    contract.l10n_ec_clause_salary_payment,
+                "l10n_ec_clause_duration": contract.l10n_ec_clause_duration,
+                "l10n_ec_clause_workplace": contract.l10n_ec_clause_workplace,
+                "l10n_ec_clause_schedule": contract.l10n_ec_clause_schedule,
+                "l10n_ec_clause_sanctions": contract.l10n_ec_clause_sanctions,
+            })
             if missing:
                 raise ValidationError(
                     _("Art. 21 CT: faltan cláusulas obligatorias:\n• %s\n\n"

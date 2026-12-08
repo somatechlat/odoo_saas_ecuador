@@ -23,6 +23,14 @@ class TestContractTypes(TransactionCase):
             "name": "Juan Pérez",
         })
 
+        # Plantilla (Art. 15 CT): 20 trabajadores activos para que el tope
+        # del 15% en prueba = 3 períodos simultáneos permita validar el
+        # headcount con precisión.
+        self.extra_employees = [
+            self.Employee.create({"name": "Empleado %d" % i})
+            for i in range(19)
+        ]
+
         # Buscar tipos creados por data
         self.indefinido = self.Type.search([("code", "=", "indefinido")], limit=1)
         self.eventual = self.Type.search([("code", "=", "eventual")], limit=1)
@@ -98,9 +106,12 @@ class TestContractTypes(TransactionCase):
             "date_start": date_start,
             "wage": 500.0,
             "l10n_ec_clause_nature": "Servicios generales",
+            "l10n_ec_clause_execution_form": "Presencial",
             "l10n_ec_clause_workplace": "Quito",
             "l10n_ec_clause_salary_payment": "Mensual, transferencia",
+            "l10n_ec_clause_duration": "Según tipo de contrato",
             "l10n_ec_clause_schedule": "L-V 8h",
+            "l10n_ec_clause_sanctions": "Régimen disciplinario interno",
             "l10n_ec_has_written_contract": True,
         }
         if date_end:
@@ -194,9 +205,12 @@ class TestContractTypes(TransactionCase):
                 "date_end": end,
                 "wage": 500.0,
                 "l10n_ec_clause_nature": "Servicios",
+                "l10n_ec_clause_execution_form": "Presencial",
                 "l10n_ec_clause_workplace": "Quito",
                 "l10n_ec_clause_salary_payment": "Mensual",
+                "l10n_ec_clause_duration": "3 meses",
                 "l10n_ec_clause_schedule": "L-V",
+                "l10n_ec_clause_sanctions": "Ley",
                 "l10n_ec_has_written_contract": False,
             })
 
@@ -213,6 +227,48 @@ class TestContractTypes(TransactionCase):
                 "l10n_ec_has_written_contract": True,
                 # Missing all clauses
             })
+
+    def test_31_art21_new_clauses_required(self):
+        """Art. 21 CT: ejecución, duración y sanciones también obligatorias."""
+        start = datetime.date(2026, 1, 1)
+        with self.assertRaises(ValidationError):
+            self.Contract.create({
+                "name": "Cláusulas Viejas",
+                "employee_id": self.employee.id,
+                "l10n_ec_contract_type_id": self.indefinido.id,
+                "date_start": start,
+                "wage": 500.0,
+                "l10n_ec_clause_nature": "Servicios",
+                "l10n_ec_clause_workplace": "Quito",
+                "l10n_ec_clause_salary_payment": "Mensual",
+                "l10n_ec_clause_schedule": "L-V",
+                "l10n_ec_has_written_contract": True,
+                # Missing: execution form, duration, sanctions
+            })
+
+    def test_32_ocasional_accumulated_limit(self):
+        """Art. 17 CT: 30 días/año acumulados, no por contrato."""
+        self._make_contract(
+            self.ocasional,
+            datetime.date(2026, 1, 1), datetime.date(2026, 1, 25),
+        )
+        with self.assertRaises(ValidationError):
+            self._make_contract(
+                self.ocasional,
+                datetime.date(2026, 6, 1), datetime.date(2026, 6, 25),
+            )
+
+    def test_33_ocasional_accumulated_within_limit(self):
+        """Art. 17 CT: 25 + 5 días acumulados = 30, permitido."""
+        self._make_contract(
+            self.ocasional,
+            datetime.date(2026, 1, 1), datetime.date(2026, 1, 25),
+        )
+        contract = self._make_contract(
+            self.ocasional,
+            datetime.date(2026, 6, 1), datetime.date(2026, 6, 5),
+        )
+        self.assertTrue(contract.id)
 
     # ==================================================================
     # Tests: métodos de negocio
@@ -279,3 +335,22 @@ class TestContractTypes(TransactionCase):
                 "is_trial": True,
                 "trial_max_percent": 20.0,
             })
+
+    def test_48_trial_headcount_cap(self):
+        """Art. 15 CT: máx 15% de la plantilla simultáneamente a prueba.
+
+        20 trabajadores activos → tope 3 períodos de prueba simultáneos.
+        """
+        start = datetime.date(2026, 1, 1)
+        end = datetime.date(2026, 2, 1)
+        for employee in self.extra_employees[:3]:
+            contract = self._make_contract(
+                self.prueba, start, end,
+                employee_id=employee.id,
+            )
+            self.assertTrue(contract.id)
+        with self.assertRaises(ValidationError):
+            self._make_contract(
+                self.prueba, start, end,
+                employee_id=self.extra_employees[3].id,
+            )

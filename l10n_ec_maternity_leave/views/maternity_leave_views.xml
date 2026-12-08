@@ -41,6 +41,8 @@
                         <field name="expected_birth_date"/>
                         <field name="actual_birth_date"/>
                         <field name="child_name"/>
+                        <field name="is_cesarean_or_multiple"/>
+                        <field name="is_premature"/>
                     </group>
                     <group string="Protección contra Despido (Art. 155 CT)">
                         <field name="protection_start"/>

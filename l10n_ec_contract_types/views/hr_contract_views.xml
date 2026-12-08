@@ -38,9 +38,12 @@
                         </group>
                         <group string="Cláusulas Obligatorias (Art. 21 CT)">
                             <field name="l10n_ec_clause_nature"/>
+                            <field name="l10n_ec_clause_execution_form"/>
                             <field name="l10n_ec_clause_workplace"/>
                             <field name="l10n_ec_clause_salary_payment"/>
+                            <field name="l10n_ec_clause_duration"/>
                             <field name="l10n_ec_clause_schedule"/>
+                            <field name="l10n_ec_clause_sanctions"/>
                             <field name="l10n_ec_clause_other"/>
                         </group>
                     </page>

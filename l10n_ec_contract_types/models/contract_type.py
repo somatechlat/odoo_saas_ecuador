@@ -8,6 +8,8 @@ contra el artículo correspondiente del Código del Trabajo (CT).
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 
+from . import contract_rules
+
 
 class L10nEcContractType(models.Model):
     """Catálogo de tipos de contrato del Código del Trabajo ecuatoriano."""
@@ -122,7 +124,8 @@ class L10nEcContractType(models.Model):
     trial_max_percent = fields.Float(
         "Tope Plantilla en Prueba (%)",
         default=15.0,
-        help="Art. 15 CT: máximo 15% de la plantilla simultáneamente a prueba.",
+        help="Art. 15 CT: máximo 15% de la plantilla simultáneamente a prueba. "
+             "El tope se valida como headcount al crear contratos de prueba.",
     )
 
     # --- Jornada parcial ---
@@ -204,3 +207,23 @@ class L10nEcContractType(models.Model):
                       "simultáneamente a prueba.  Valor ingresado: %s%%.")
                     % rec.trial_max_percent
                 )
+
+    # ==================================================================
+    # Métodos de negocio
+    # ==================================================================
+    def _l10n_ec_check_trial_headcount(self, trial_count, active_employees):
+        """Art. 15 CT: enforce the plantilla cap for simultaneous trials.
+
+        Raises ``ValidationError`` when ``trial_count`` open trial
+        contracts exceed ``trial_max_percent`` of ``active_employees``.
+        Called from the hr.contract constraint when a trial contract is
+        created or activated.
+        """
+        self.ensure_one()
+        error = contract_rules.trial_headcount_violation(
+            trial_count,
+            active_employees,
+            self.trial_max_percent or contract_rules.TRIAL_CAP_PERCENT,
+        )
+        if error:
+            raise ValidationError(error)

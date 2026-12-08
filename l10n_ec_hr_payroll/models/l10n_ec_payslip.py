@@ -11,6 +11,135 @@ from . import l10n_ec_payroll_calc as calc
 _logger = logging.getLogger(__name__)
 
 
+# ===========================================================================
+# CT art. 107 — ORDER OF PAYMENT of the worker's obligations (deduction
+# waterfall).  When the pay of the period cannot cover every deduction, the
+# deductions are satisfied in strict priority and the ones that do not fit
+# are DEFERRED (never deducted) — the net pay never goes below zero:
+#
+#   1. IESS personal + impuesto a la renta (statutory withholdings at
+#      source — legal obligations, deducted first).
+#   2. Pensiones alimenticias (derecho preferente: deducted before any
+#      voluntary discount and EXEMPT from the quota cap).
+#   3. Préstamo installments (IESS/company loans) up to the BIESS quota
+#      cap (configurable ``l10n_ec.tope_descuento_decreto``, default 30%
+#      of the liquid salary — the same credit quota enforced by
+#      ``l10n_ec_payroll_calc.check_deduction_caps``).
+#   4. Other discounts (salary advances and similar), within the quota
+#      room left after the loan installments.
+#
+# The math is a PURE function (:func:`deduction_waterfall`) so it can be
+# unit-tested standalone; the model wires it into the net wage, the
+# applied/deferred split and the confirmation gate.
+# ===========================================================================
+
+def deduction_waterfall(
+    gross_pay,
+    iess_personal=0.0,
+    income_tax=0.0,
+    pension_alimenticia=0.0,
+    loan_installments=0.0,
+    other_deductions=0.0,
+    quota_pct=30.0,
+):
+    """Apply the CT art. 107 deduction waterfall to one period (pure).
+
+    ``gross_pay`` is the full pay of the period (income + cash décimos).
+    Every deduction is applied in the documented priority order and is
+    capped by what is actually left of the pay and, for the credit-type
+    deductions (préstamos + otros), by ``quota_pct``% of the liquid
+    salary (salario líquido = gross − IESS personal − income tax).
+    Pensiones alimenticias do NOT consume the quota.
+
+    Amounts that do not fit are returned as ``*_deferred`` — the caller
+    must not withhold them this period (block or reschedule them to a
+    later period).  All money is rounded to cents.  Raises ``ValueError``
+    for negative inputs.
+
+    Returns a dict with the per-bucket ``*_applied`` / ``*_deferred``
+    amounts, ``liquid_salary``, ``quota_limit``, ``total_applied`` and
+    ``net_pay`` (= gross − everything applied, never negative).
+    """
+    if float(gross_pay) < 0:
+        raise ValueError("gross_pay cannot be negative")
+    requested = {
+        "iess_personal": float(iess_personal),
+        "income_tax": float(income_tax),
+        "pension_alimenticia": float(pension_alimenticia),
+        "loan_installments": float(loan_installments),
+        "other_deductions": float(other_deductions),
+    }
+    for name, value in requested.items():
+        if value < 0:
+            raise ValueError("%s cannot be negative" % name)
+    if float(quota_pct) < 0:
+        raise ValueError("quota_pct cannot be negative")
+    for name, value in list(requested.items()):
+        requested[name] = calc._money(value)
+
+    gross = calc._money(float(gross_pay))
+    liquid = calc._money(
+        max(
+            0.0,
+            gross - requested["iess_personal"] - requested["income_tax"],
+        )
+    )
+    quota_limit = calc._money(liquid * float(quota_pct) / 100.0)
+
+    remaining = gross
+
+    def _apply(name, budget):
+        """Applied part of ``name``: min(requested, budget, remaining)."""
+        nonlocal remaining
+        applied = calc._money(
+            max(0.0, min(requested[name], max(0.0, float(budget)), remaining))
+        )
+        remaining = calc._money(remaining - applied)
+        return applied
+
+    # 1. Statutory withholdings at source (priority).
+    iess_applied = _apply("iess_personal", remaining)
+    tax_applied = _apply("income_tax", remaining)
+    # 2. Pensiones alimenticias — derecho preferente, exempt from the quota.
+    pension_applied = _apply("pension_alimenticia", remaining)
+    # 3. Préstamo installments, within the quota cap.
+    loan_applied = _apply("loan_installments", quota_limit)
+    # 4. Other discounts, within the quota room left after the loans.
+    other_applied = _apply("other_deductions", quota_limit - loan_applied)
+
+    return {
+        "gross_pay": gross,
+        "liquid_salary": liquid,
+        "quota_limit": quota_limit,
+        "iess_personal_applied": iess_applied,
+        "iess_personal_deferred": calc._money(
+            requested["iess_personal"] - iess_applied
+        ),
+        "income_tax_applied": tax_applied,
+        "income_tax_deferred": calc._money(
+            requested["income_tax"] - tax_applied
+        ),
+        "statutory_applied": calc._money(iess_applied + tax_applied),
+        "pension_applied": pension_applied,
+        "pension_deferred": calc._money(
+            requested["pension_alimenticia"] - pension_applied
+        ),
+        "loan_applied": loan_applied,
+        "loan_deferred": calc._money(
+            requested["loan_installments"] - loan_applied
+        ),
+        "other_applied": other_applied,
+        "other_deferred": calc._money(
+            requested["other_deductions"] - other_applied
+        ),
+        "total_applied": calc._money(
+            iess_applied + tax_applied + pension_applied
+            + loan_applied + other_applied
+        ),
+        "net_pay": remaining,
+    }
+
+
 class L10nEcPayslip(models.Model):
     _name = "l10n_ec.payslip"
     _description = "Ecuadorian Payslip"
@@ -75,6 +204,54 @@ class L10nEcPayslip(models.Model):
         default=0.0,
         help="Court-ordered alimony. Legally priority deduction: deducted "
         "first and EXEMPT from the 40% monthly deduction cap.",
+    )
+
+    # CT art. 107 deduction waterfall — what was actually withheld of each
+    # bucket (``*_applied``) and what could not fit in the pay of the period
+    # (``*_deferred``: blocked from deduction now, to be rescheduled to a
+    # later period — never silently dropped, never driving the net below
+    # zero).
+    deduction_statutory_applied = fields.Float(
+        "IESS + Renta Withheld",
+        compute="_compute_deduction_split",
+        store=True,
+        help="IESS personal + income tax actually withheld (CT art. 107 "
+        "priority 1: statutory withholdings at source).",
+    )
+    pension_deduction_applied = fields.Float(
+        "Pensión Alimenticia Withheld",
+        compute="_compute_deduction_split",
+        store=True,
+    )
+    pension_deduction_deferred = fields.Float(
+        "Pensión Alimenticia Deferred",
+        compute="_compute_deduction_split",
+        store=True,
+    )
+    loan_deduction_applied = fields.Float(
+        "Loan Installments Withheld",
+        compute="_compute_deduction_split",
+        store=True,
+        help="Préstamo installments actually withheld: up to the BIESS "
+        "quota cap and the remaining net (CT art. 107 priority 3).",
+    )
+    loan_deduction_deferred = fields.Float(
+        "Loan Installments Deferred",
+        compute="_compute_deduction_split",
+        store=True,
+        help="Préstamo installments that did not fit in this period's net "
+        "pay. They are NOT withheld and must be rescheduled to a later "
+        "period before the payslip can be confirmed.",
+    )
+    other_deduction_applied = fields.Float(
+        "Other Discounts Withheld",
+        compute="_compute_deduction_split",
+        store=True,
+    )
+    other_deduction_deferred = fields.Float(
+        "Other Discounts Deferred",
+        compute="_compute_deduction_split",
+        store=True,
     )
 
     # Employer Costs / IESS breakdown
@@ -173,6 +350,7 @@ class L10nEcPayslip(models.Model):
         "night_hours",
         "commission",
         "bonus",
+        "contract_id.l10n_ec_contract_surcharge_pct",
     )
     def _compute_totals(self):
         for rec in self:
@@ -183,21 +361,32 @@ class L10nEcPayslip(models.Model):
                 "l10n_ec.horas_extraordinarias_recargo",
                 "l10n_ec.trabajo_nocturno_recargo",
             )
+            # Art. 17 CT: eventual/ocasional contracts pay the hour value
+            # with the legal surcharge (e.g. +35%) — the whole hour base
+            # (ordinary wage included: wage = hours × valor hora) is
+            # multiplied by (1 + surcharge_pct/100).
+            surcharge_pct = float(
+                getattr(rec.contract_id, "l10n_ec_contract_surcharge_pct", 0.0)
+                or 0.0
+            )
+            hour_base_wage = rec.wage * calc.art_17_surcharge_factor(
+                surcharge_pct
+            )
             ot_pay = calc.overtime_amount(
-                rec.overtime_hours, rec.wage,
+                rec.overtime_hours, hour_base_wage,
                 recargos["l10n_ec.horas_suplementarias_recargo"],
             )
             supp_pay = calc.overtime_amount(
-                rec.supplementary_hours, rec.wage,
+                rec.supplementary_hours, hour_base_wage,
                 recargos["l10n_ec.horas_extraordinarias_recargo"],
             )
             night_pay = calc.overtime_amount(
-                rec.night_hours, rec.wage,
+                rec.night_hours, hour_base_wage,
                 recargos["l10n_ec.trabajo_nocturno_recargo"],
             )
 
             rec.total_income = (
-                rec.wage
+                hour_base_wage
                 + ot_pay
                 + supp_pay
                 + night_pay
@@ -215,17 +404,51 @@ class L10nEcPayslip(models.Model):
     )
     def _compute_net_wage(self):
         for rec in self:
-            # Mandatory deductions contributed by other modules
-            # (l10n_ec_loans adds loan_deduction through getattr).
-            optional_deductions = float(getattr(rec, "loan_deduction", 0.0) or 0.0)
-            rec.net_wage = (
-                (rec.total_income + rec.total_benefits_cash)
-                - rec.iess_personal
-                - rec.income_tax
-                - rec.pension_alimenticia
-                - rec.advances
-                - optional_deductions
-            )
+            # CT art. 107 deduction waterfall: IESS/renta → pensiones
+            # alimenticias → préstamos (up to the quota) → otros.  Anything
+            # that does not fit in the pay of the period is DEFERRED, never
+            # deducted — the net never goes below zero.
+            rec.net_wage = rec._deduction_waterfall()["net_pay"]
+
+    @api.depends(
+        "total_income",
+        "total_benefits_cash",
+        "iess_personal",
+        "income_tax",
+        "pension_alimenticia",
+        "advances",
+    )
+    def _compute_deduction_split(self):
+        """Applied/deferred split of every CT art. 107 waterfall bucket."""
+        for rec in self:
+            wf = rec._deduction_waterfall()
+            rec.deduction_statutory_applied = wf["statutory_applied"]
+            rec.pension_deduction_applied = wf["pension_applied"]
+            rec.pension_deduction_deferred = wf["pension_deferred"]
+            rec.loan_deduction_applied = wf["loan_applied"]
+            rec.loan_deduction_deferred = wf["loan_deferred"]
+            rec.other_deduction_applied = wf["other_applied"]
+            rec.other_deduction_deferred = wf["other_deferred"]
+
+    def _deduction_waterfall(self):
+        """CT art. 107 waterfall of this payslip (pure math + live quota).
+
+        The loan installments come from ``l10n_ec_loans`` via ``getattr``
+        (the field only exists when that module is installed) and the
+        quota cap from ``ir.config_parameter``
+        (``l10n_ec.tope_descuento_decreto``) — no hardcoded percentages.
+        """
+        self.ensure_one()
+        params = self._get_required_param("l10n_ec.tope_descuento_decreto")
+        return deduction_waterfall(
+            gross_pay=self.total_income + self.total_benefits_cash,
+            iess_personal=self.iess_personal,
+            income_tax=self.income_tax,
+            pension_alimenticia=self.pension_alimenticia,
+            loan_installments=float(getattr(self, "loan_deduction", 0.0) or 0.0),
+            other_deductions=self.advances,
+            quota_pct=params["l10n_ec.tope_descuento_decreto"],
+        )
 
     @api.depends(
         "total_income",
@@ -719,6 +942,38 @@ class L10nEcPayslip(models.Model):
             "anticipos o programe su descuento en otro periodo."
         )
 
+    def _check_deduction_waterfall(self):
+        """Block confirmation while CT art. 107 installments are deferred.
+
+        The waterfall withholds the préstamo installments / other discounts
+        only up to the quota cap and the remaining net; the excess is
+        DEFERRED.  Confirming with a deferral would mark loan installments
+        as paid without having withheld them, so the payslip is blocked
+        until the deferred amounts are rescheduled to a later period (or
+        the discounts are reduced).
+        """
+        self.ensure_one()
+        wf = self._deduction_waterfall()
+        loan_deferred = wf["loan_deferred"]
+        other_deferred = wf["other_deferred"]
+        if loan_deferred <= 0.0 and other_deferred <= 0.0:
+            return
+        raise UserError(
+            _(
+                "DESCUENTOS DIFERIDOS — NETO INSUFICIENTE (CT art. 107: "
+                "los descuentos se pagan por orden de prelación IESS/"
+                "impuesto a la renta → pensiones alimenticias → préstamos "
+                "(hasta la cuota) → otros).\n\n"
+                "Prestamos diferidos: $%(loans)s\n"
+                "Otros descuentos diferidos: $%(others)s\n\n"
+                "Estos montos NO se descuentan en este periodo y las cuotas "
+                "afectadas NO se marcarán como pagadas. Reprograme las cuotas "
+                "a periodos posteriores o reduzca los descuentos y confirme "
+                "de nuevo."
+            )
+            % {"loans": "%.2f" % loan_deferred, "others": "%.2f" % other_deferred}
+        )
+
     # ------------------------------------------------------------------
     # FORM 107 / RDEP — annual casilleros aggregated from ACTUAL payslips
     # (M2b). No ×12 projections: every figure is summed over the real payslips
@@ -910,6 +1165,22 @@ class L10nEcPayslip(models.Model):
             # Fallback: whole loan deduction treated as credit/asset case.
             loans_company = float(self.loan_deduction or 0.0)
 
+        # CT art. 107 waterfall: only the APPLIED part of each deduction is
+        # withheld from the pay, so the liabilities are credited with the
+        # applied amounts (deferred installments are neither withheld nor
+        # marked paid — confirmation is blocked while a deferral exists).
+        wf = self._deduction_waterfall()
+        total_loans = loans_iess + loans_company
+        if total_loans > 0.0:
+            loans_iess_applied = calc._money(
+                wf["loan_applied"] * loans_iess / total_loans
+            )
+        else:
+            loans_iess_applied = 0.0
+        loans_company_applied = calc._money(
+            wf["loan_applied"] - loans_iess_applied
+        )
+
         # (account key, debit, credit) — amounts must balance exactly:
         #   gross + accrued décimos + employer IESS + reserve    (debits)
         #   = IESS withholdings + tax + loans + advances + net payable
@@ -920,15 +1191,15 @@ class L10nEcPayslip(models.Model):
             ("gasto_decimo_14", self.fourteenth, 0.0),
             ("gasto_aporte_patronal", self.iess_employer_total, 0.0),
             ("gasto_fondos_reserva", self.reserve_funds, 0.0),
-            ("iess_aporte_personal", 0.0, self.iess_personal),
+            ("iess_aporte_personal", 0.0, wf["iess_personal_applied"]),
             ("iess_aporte_patronal", 0.0, self.iess_employer_total),
             ("iess_fondos_reserva", 0.0, self.reserve_funds),
-            ("impuesto_renta", 0.0, self.income_tax),
-            ("iess_prestamos", 0.0, loans_iess),
+            ("impuesto_renta", 0.0, wf["income_tax_applied"]),
+            ("iess_prestamos", 0.0, loans_iess_applied),
             (
                 "otras_cuentas_por_cobrar",
                 0.0,
-                loans_company + self.advances,
+                loans_company_applied + wf["other_applied"],
             ),
             # Provision of the décimos NOT paid in cash this period
             # (acumulado mode); the cash part flows through net_wage.
@@ -937,7 +1208,7 @@ class L10nEcPayslip(models.Model):
             (
                 "sueldos_por_pagar",
                 0.0,
-                self.net_wage + self.pension_alimenticia,
+                self.net_wage + wf["pension_applied"],
             ),
         ]
 
@@ -1057,9 +1328,11 @@ class L10nEcPayslip(models.Model):
     # ------------------------------------------------------------------
     def action_confirm(self):
         for rec in self:
-            # Hard validations (art. 55 caps + deduction caps incl. loans)
+            # Hard validations (art. 55 caps + deduction caps incl. loans
+            # + CT art. 107: no deferred installment may be marked paid)
             rec._check_overtime_limits()
             rec._check_deduction_limits()
+            rec._check_deduction_waterfall()
             rec._create_account_move()
         self.write({"state": "done"})
 

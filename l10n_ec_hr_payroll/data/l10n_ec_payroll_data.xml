@@ -14,7 +14,7 @@
       horas art. 55, fondo de reserva arts. 196/197,
       desahucio art. 185 (el art. 186 fue derogado),
       indemnización art. 188, inembargabilidad art. 91,
-      maternidad/paternidad art. 152-153
+      maternidad/paternidad art. 152
 
     Legal review 2026-12: every parameter below was checked against the
     primary norm; see the block comments and docs/legal_audit_2026.md.
@@ -316,7 +316,7 @@
             <field name="value">84</field>
         </record>
 
-        <!-- Paternidad: 10 días -->
+        <!-- Paternidad: 15 días (Art. 152) -->
         <record id="l10n_ec_licencia_paternidad" model="ir.config_parameter">
             <field name="key">l10n_ec.licencia_paternidad_dias</field>
             <field name="value">15</field>

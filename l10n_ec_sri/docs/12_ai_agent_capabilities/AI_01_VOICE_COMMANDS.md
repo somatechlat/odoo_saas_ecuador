@@ -18,7 +18,7 @@ The AI Agent accepts natural language commands in **Spanish** or **English** and
 └─────────────────────────────┬───────────────────────────────┘
                               │
 ┌─────────────────────────────▼───────────────────────────────┐
-│                    AI AGENT (Claude/GPT)                     │
+│                    AI AGENT (LLM)                     │
 │  • Parses intent: CREATE_INVOICE                            │
 │  • Extracts: customer=SUPERMAXI, amount=$500                │
 │  • Calls MCP Tool: create_invoice()                         │

@@ -17,7 +17,7 @@ This is the goal. AI Agents can interact with the entire Odoo ERP through natura
 ```mermaid
 flowchart LR
     subgraph AgentWorld["AI Agent World"]
-        A[Claude/GPT Agent]
+        A[LLM Agent]
         B[User Request]
     end
 
@@ -396,7 +396,7 @@ Agent Response: "January 2026 Payroll Summary:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│                         AI AGENT (Claude/GPT)                       │
+│                         AI AGENT (LLM)                       │
 │  "Show me all invoices from Provider X and their SRI status"        │
 └───────────────────────────────┬─────────────────────────────────────┘
                                 │ MCP Protocol

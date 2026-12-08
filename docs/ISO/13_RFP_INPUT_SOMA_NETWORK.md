@@ -9,7 +9,7 @@ decisiones.
 módulo nuevo hasta que todo esté documentado y perfectamente acotado
 (usuario, 2026-12-08). El RFP lo redacta MiMo-SFT; este paquete es su entrada.
 **Reparto (congelado):** RFP + apps Soma = **MiMo-SFT**; módulos ERP Odoo +
-datos + sincronización = **Claude-MiMo** (implementación tras cierre del
+datos + sincronización = **MiMo-Odoo** (implementación tras cierre del
 acotamiento).
 **Relacionados:** `11_MERCADO_SOMA_MULTI_VERTICAL.md`, `12_SOMALOGISTICS_ERP_CADENA_DE_FRIO.md`,
 `mcp_server/README.md` (código = verdad de las tools).

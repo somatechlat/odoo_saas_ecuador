@@ -12,7 +12,7 @@
 ### 1.1 Complete Stack Diagram
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│                       AI AGENT (Claude/GPT)                         │
+│                       AI AGENT (LLM)                         │
 │                    Natural Language Interface                        │
 └────────────────────────────────┬────────────────────────────────────┘
                                  │ MCP Protocol

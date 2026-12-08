@@ -21,7 +21,7 @@ and Ecuadorian legislation, as well as cold chain").
 | Capa | Dueño | Contenido |
 |---|---|---|
 | **Apps Soma** (Flutter, POS, marketplace UI, agentes IA) | **MiMo-SFT** (agente SomaFood) | SomaLogistics app (conductores/transportistas), POS restaurante, UI del mercado, recomendador IA de precios (`apps/ai`) |
-| **ERP Odoo + datos + sincronización** | **Claude-MiMo** (este agente) | Módulos `l10n_ec_*` de logística/frío/legalidad EC, datos maestros, tools MCP, contratos de sincronización, documentos fiscales |
+| **ERP Odoo + datos + sincronización** | **MiMo-Odoo** (este agente) | Módulos `l10n_ec_*` de logística/frío/legalidad EC, datos maestros, tools MCP, contratos de sincronización, documentos fiscales |
 
 Reglas del seam:
 - **Un solo camino de escritura:** las apps escriben a Odoo **solo** por las
@@ -131,7 +131,7 @@ de paridad la cierra el RFP de MiMo-SFT):**
 | Online/offline del conductor, estadísticas de ganancias | Idem | SomaNetworkCore |
 | Seguridad: compartir viaje, monitoreo de ruta | Idem para carga | SomaNetworkCore |
 
-**Partición (propuesta de Claude-MiMo — decisión JUNTA con MiMo-SFT):**
+**Partición (propuesta de MiMo-Odoo — decisión JUNTA con MiMo-SFT):**
 regla: *Odoo = verdad legal/financiera y maestros; SomaNetworkCore =
 orquestación en tiempo real, matching/bidding y UX.* Cada oferta aceptada
 genera escritura idempotente en Odoo (nunca al revés: el bidding nunca vive

@@ -113,3 +113,90 @@ class TestCropBase(TransactionCase):
         })
         self.assertTrue(rec.id)
         self.assertEqual(rec.code, "sugarcane")
+
+    # --- Shared sync seam (SomaFood ProductProfile) --------------------
+    def test_11_product_crop_type_shared_code(self):
+        """l10n_ec_crop_type accepts catalogued shared codes (sync seam)."""
+        product = self.env["product.product"].create({
+            "name": "Cacao en grano",
+            "l10n_ec_crop_type": "cacao",
+            "l10n_ec_variety": "Nacional / Arriba",
+        })
+        self.assertEqual(product.l10n_ec_crop_type, "cacao")
+        self.assertEqual(product.l10n_ec_variety, "Nacional / Arriba")
+
+    def test_12_product_crop_type_unknown_code_rejected(self):
+        """Unknown crop codes are never accepted (shared-code freeze)."""
+        with self.assertRaises(ValidationError):
+            self.env["product.product"].create({
+                "name": "Producto X",
+                "l10n_ec_crop_type": "maiz_transgenico",
+            })
+
+    # --- Frozen stage registry + protocol tasks ------------------------
+    def test_13_stage_registry_seeded_frozen(self):
+        """54 frozen stages seeded (ban_* 16, cof_* 21, cac_* 17)."""
+        stage = self.env["l10n_ec.crop.stage"]
+        for crop, count in (("banana", 16), ("cacao", 17), ("coffee", 21)):
+            n = stage.search_count([("crop_code", "=", crop)])
+            self.assertEqual(n, count, "frozen stage count for %s" % crop)
+
+    def test_14_stage_key_frozen_enforced(self):
+        """A stage outside the frozen family is rejected."""
+        with self.assertRaises(ValidationError):
+            self.env["l10n_ec.crop.stage"].create({
+                "name": "Etapa inventada",
+                "stage_key": "ban_invented_stage",
+                "crop_code": "banana",
+            })
+
+    def test_15_protocol_task_carries_stage_key(self):
+        """A day-after-sowing task carries the frozen stage_key."""
+        plot = self.plot_model.create({
+            "name": "LOTE-CACAO-T",
+            "crop_id": self.catalog.search([("code", "=", "cacao")], limit=1).id,
+            "area_ha": 1.0,
+        })
+        stage = self.env["l10n_ec.crop.stage"].search(
+            [("stage_key", "=", "cac_fermentation")], limit=1)
+        task = self.env["l10n_ec.crop.protocol.task"].create({
+            "name": "Fermentación lote 1",
+            "plot_id": plot.id,
+            "stage_id": stage.id,
+            "das": 0,
+            "state": "planned",
+        })
+        self.assertEqual(task.stage_key, "cac_fermentation")
+        self.assertEqual(task.cte_class, "processing")
+
+    def test_16_protocol_task_family_mismatch_rejected(self):
+        """A banana stage cannot be scheduled on a cacao plot."""
+        plot = self.plot_model.create({
+            "name": "LOTE-CACAO-U",
+            "crop_id": self.catalog.search([("code", "=", "cacao")], limit=1).id,
+            "area_ha": 1.0,
+        })
+        stage = self.env["l10n_ec.crop.stage"].search(
+            [("stage_key", "=", "ban_propping")], limit=1)
+        with self.assertRaises(ValidationError):
+            self.env["l10n_ec.crop.protocol.task"].create({
+                "name": "Mal emparejada",
+                "plot_id": plot.id,
+                "stage_id": stage.id,
+            })
+
+    def test_17_protocol_task_das_non_negative(self):
+        plot = self.plot_model.create({
+            "name": "LOTE-BAN-T",
+            "crop_id": self.catalog.search([("code", "=", "banana")], limit=1).id,
+            "area_ha": 1.0,
+        })
+        stage = self.env["l10n_ec.crop.stage"].search(
+            [("stage_key", "=", "ban_desuckering")], limit=1)
+        with self.assertRaises(ValidationError):
+            self.env["l10n_ec.crop.protocol.task"].create({
+                "name": "DAS negativo",
+                "plot_id": plot.id,
+                "stage_id": stage.id,
+                "das": -5,
+            })

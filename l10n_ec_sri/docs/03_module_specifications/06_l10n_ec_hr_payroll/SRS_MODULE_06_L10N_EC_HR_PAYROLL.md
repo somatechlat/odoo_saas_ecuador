@@ -279,7 +279,7 @@ The module SHALL:
 |:---|:---|:---|
 | **Registro Contratos** | Per event | 15 days after hire |
 | **Aviso de Entrada IESS** | Per event | 15 days after hire |
-| **Aviso de Salida IESS** | Per event | 3 days after termination |
+| **Aviso de Salida IESS** | Per event | 15 days after termination |
 | **Acta de Finiquito** | Per termination | 15 days after termination |
 | **Pago Utilidades** | Annual | April 15 |
 | **Pago Décimo 13** | Annual | December 24 |

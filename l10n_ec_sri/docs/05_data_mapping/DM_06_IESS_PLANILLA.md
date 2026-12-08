@@ -78,7 +78,7 @@ base_aportacion = (
     + bonuses  # Bonos gravables
 )
 # Minimum: SBU * (days_worked / 30)
-# Maximum: 25 * SBU (contribution ceiling 2026: $12,050)
+# No contribution ceiling (LSS Art. 11: base = full remuneration)
 ```
 
 ### 5.2 Contribution Rates 2026

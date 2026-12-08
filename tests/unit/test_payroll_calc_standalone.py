@@ -17,7 +17,7 @@ Covers every legal schedule encoded in the calc library:
   remuneration (LSS art. 11 — NO contribution ceiling; the 25xSBU cap was
   fabricated and removed in the 2026-12 legal convergence review)
 * Overtime hour rate and recargos (50/100/25) + art. 55 caps (4h/day, 12h/week)
-* Deduction caps (40% general / 33.33% credit, pensiones alimenticias exempt)
+* Deduction caps (30% BIESS quota, pensiones alimenticias exempt)
 * Termination figures CT arts. 185/188 (bonificación desahucio 25%/year;
   indemnización 3≤3yr, 1/year >3yr, cap 25, fraction = full year). The
   fabricated "auxilio de cesantía" schedule was deleted (2026-12 sweep);
@@ -139,35 +139,35 @@ class TestOvertime(unittest.TestCase):
 
 
 class TestDeductionCaps(unittest.TestCase):
-    """40% / 33.33% of the liquid salary (DEVELOPMENT_PLAN Min. Trabajo)."""
+    """30% / 30% of the liquid salary (BIESS Manual de Crédito)."""
 
     def test_within_caps(self):
         self.assertEqual(
             calc.check_deduction_caps(
                 liquid_salary=1000.0,
-                total_deductions=400.0,
-                credit_deductions=333.30,  # exactly at the 33.33% cap
+                total_deductions=300.0,
+                credit_deductions=300.00,  # exactly at the 30% cap
             ),
             [],
         )
 
-    def test_over_40_percent(self):
+    def test_over_30_percent(self):
         violations = calc.check_deduction_caps(
             liquid_salary=1000.0,
-            total_deductions=450.0,
+            total_deductions=350.0,
             credit_deductions=0.0,
         )
         self.assertEqual(len(violations), 1)
-        self.assertIn("40.00%", violations[0])
+        self.assertIn("30.00%", violations[0])
 
-    def test_over_3333_credit(self):
+    def test_over_30_credit(self):
         violations = calc.check_deduction_caps(
             liquid_salary=1000.0,
-            total_deductions=400.0,
-            credit_deductions=400.0,
+            total_deductions=350.0,
+            credit_deductions=350.0,
         )
-        self.assertEqual(len(violations), 1)
-        self.assertIn("33.33%", violations[0])
+        self.assertGreaterEqual(len(violations), 1)
+        self.assertIn("30.00%", violations[0])
 
     def test_pension_exempt_from_cap(self):
         # 500 total deductions but 200 is pension alimenticia → countable 300

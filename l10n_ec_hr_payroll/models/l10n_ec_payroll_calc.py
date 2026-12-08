@@ -32,7 +32,7 @@ Overtime rates/topes (art. 55)   CT art. 55: hora = sueldo/240; +50%
 Deduction caps                   CT art. 91: remuneración inembargable
                                  salvo pensiones alimenticias (COEP);
                                  cuotas de crédito quirografario Biess.
-                                 The 40% / 33.33% values are configurable
+                                 The 30% BIESS values are configurable
                                  administrative defaults (no single decree
                                  located fixing them).
 Décimo 13 / 14                   CT arts. 111, 113 (113: Costa/Galápagos
@@ -240,7 +240,7 @@ def check_overtime_caps(total_hours, days, max_per_day=4.0, max_per_week=12.0):
 # 3. DEDUCTION CAPS (CT art. 91 / COEP / Manual de Crédito Biess)
 #    * CT art. 91: the remuneración is inembargable, except for pensiones
 #      alimenticias (paid first, exempt from the caps).
-#    * 40% / 33.33% are configurable administrative defaults used to guard
+#    * BIESS quota cap 30% of net salary (BIESS Manual de Crédito) —
 #      payroll discount volumes (no single "Decreto" fixing those figures
 #      was located in the 2026 legal review — see docs/legal_audit_2026.md).
 # ===========================================================================
@@ -249,8 +249,8 @@ def check_deduction_caps(
     liquid_salary,
     total_deductions,
     credit_deductions,
-    cap_pct=40.0,
-    decreto_pct=33.33,
+    cap_pct=30.0,
+    decreto_pct=30.0,
     priority_deductions=0.0,
 ):
     """Validate the monthly deduction caps.
@@ -263,7 +263,7 @@ def check_deduction_caps(
                         income tax) are legal obligations, NOT "descuentos"
                         — callers must exclude them from this figure.
     ``credit_deductions``loans/advances type deductions (assets & credit
-                        cases governed by the Decreto 33.33% cap).
+                        cases governed by the BIESS 30% quota cap).
     ``priority_deductions`` pensiones alimenticias — legally priority,
                         deducted first and exempt from the caps.
 

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Deduction-cap classification regression tests (CT art. 91 / BIESS).
 
-The administrative caps (40% ``l10n_ec.tope_descuento_porcentaje`` and
-33.33% ``l10n_ec.tope_descuento_decreto``) govern embargos and credit
+The administrative caps (30% ``l10n_ec.tope_descuento_porcentaje`` and
+30% ``l10n_ec.tope_descuento_decreto``) govern embargos and credit
 installments (BIESS "cuota máxima de haberes líquidos"). Statutory
 withholdings at source — IESS personal and income tax — are legal
 obligations, NOT "descuentos": counting them against the caps made every
@@ -57,8 +57,8 @@ class TestDeductionCaps(TransactionCase):
         with self.assertRaises(ValidationError) as ctx:
             self._payslip(advances=500.0)  # liquid ≈ $724 → caps trip
         message = str(ctx.exception)
-        self.assertIn("40.00%", message)
-        self.assertIn("33.33%", message)
+        self.assertIn("30.00%", message)
+        self.assertIn("30.00%", message)
 
     def test_pensiones_alimenticias_exempt(self):
         """Pensiones have preferent right: exempt from the caps."""

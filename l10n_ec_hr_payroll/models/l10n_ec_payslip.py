@@ -656,7 +656,7 @@ class L10nEcPayslip(models.Model):
 
     # ------------------------------------------------------------------
     # DEDUCTION CAPS — 40% of the liquid salary (IESS + other obligations)
-    # and 33.33% for general assets/credit cases (Decreto);
+    # and 30% BIESS quota for general assets/credit cases (BIESS Manual);
     # pensiones alimenticias are legally priority and EXEMPT.
     # ------------------------------------------------------------------
     @api.constrains(

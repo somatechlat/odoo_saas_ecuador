@@ -26,7 +26,8 @@
 | Seguro de Cesantía | 2.00% |
 | IECE (Educación) | 0.50% |
 | SECAP (Capacitación) | 0.50% |
-| **Gastos Administración** | Variable |
+| **Gastos Administración** | 0.79% (inside 11.15%) |
+| **Cesantía/FSD** | 1.00% (inside 11.15%) |
 | **Total Patronal** | **~12.15%** |
 
 ### 1.3 Combined Total
@@ -39,6 +40,9 @@
 ---
 
 ## 2. CONTRIBUTION CEILING
+
+**No ceiling exists** — LSS Art. 11: contribution base = full remuneration.
+(Previously documented as 25×SBU; removed per 2026-12 legal audit.)
 
 | Year | Maximum Contributable Income |
 |:-----|:----------------------------|
@@ -65,8 +69,8 @@ Contributions are calculated on salary up to this ceiling.
 | Action | Deadline | Penalty |
 |:-------|:---------|:--------|
 | Employee Entry (Aviso de Entrada) | 15 days from start | Fine + back payment |
-| Employee Exit (Aviso de Salida) | 3 days from termination | Fine |
-| Monthly Contribution (Planilla) | Last day of month | Interest + penalties |
+| Employee Exit (Aviso de Salida) | 15 days from termination (IESS) | Fine |
+| Monthly Contribution (Planilla) | 15th of following month (LSS Art. 73) | Interest + penalties |
 
 ### 4.2 Planilla Components
 The monthly IESS planilla includes:

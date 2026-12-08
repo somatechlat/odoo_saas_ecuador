@@ -21,13 +21,13 @@ Legal basis (verified 2026-12-04 — see docs/legal_audit_2026.md, row
   payroll-discount policy (BIESS/IESS credit practice: "cuota máxima de
   haberes líquidos" / capacidad de endeudamiento), NOT an article of the
   Código del Trabajo. Do not cite a statute for it.
-* **33.33% bienes/créditos** — administrative parameter
+* **30% BIESS quota cap** — BIESS Manual de Crédito
   ``l10n_ec.tope_descuento_decreto`` (default 33.33). The decree that
   fixes this figure was NOT located in the 2026 legal review. It is kept
   as a configurable limit and must not be attributed to any article.
 * **"art. 119 CT" is a WRONG citation** that older notes used for these
   caps: art. 119 CT regulates advances on wages, not deduction caps.
-  Never cite it for the 40% / 33.33% limits.
+  Never cite it for the 30% BIESS quota limit.
 """
 try:  # Odoo runtime
     from odoo.addons.l10n_ec_hr_payroll.models import (

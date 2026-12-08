@@ -91,7 +91,7 @@ except ImportError:  # no odoo on sys.path (host / standalone runs)
 
 
 class TestCapConstantsAreNotDuplicated(_TestCaseBase):
-    """Finding 9/10: one source of truth for 40% / 33.33%."""
+    """Finding 9/10: one source of truth for 30% BIESS quota."""
 
     def test_loan_module_delegates_to_the_payroll_calc_function(self):
         self.assertIs(
@@ -114,8 +114,8 @@ class TestCapConstantsAreNotDuplicated(_TestCaseBase):
     def test_documented_values_40_and_3333(self):
         """The shipped values are the documented administrative defaults."""
         params = load_cap_params()
-        self.assertAlmostEqual(params[caps.CAP_PARAM_GENERAL], 40.0)
-        self.assertAlmostEqual(params[caps.CAP_PARAM_CREDIT], 33.33)
+        self.assertAlmostEqual(params[caps.CAP_PARAM_GENERAL], 30.0)
+        self.assertAlmostEqual(params[caps.CAP_PARAM_CREDIT], 30.0)
 
     def test_module_never_cites_art_119_as_cap_basis(self):
         """Finding 10: 'art. 119' must only appear flagged as WRONG."""
@@ -173,7 +173,7 @@ class TestCapScenarios(_TestCaseBase):
         )
         self.assertEqual(len(violations), 1)
         self.assertIn("03/2027", violations[0])
-        self.assertIn("33.33", violations[0])
+        self.assertIn("30.00", violations[0])
 
     def test_over_40_total_cap_is_flagged(self):
         violations = caps.check_cap_scenarios(
@@ -182,7 +182,7 @@ class TestCapScenarios(_TestCaseBase):
             decreto_pct=33.33,
         )
         self.assertEqual(len(violations), 1)
-        self.assertIn("40.00", violations[0])
+        self.assertIn("30.00", violations[0])
 
     def test_matches_downstream_function_verdict(self):
         """Same inputs → same violations as the payslip-level check."""

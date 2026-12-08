@@ -233,8 +233,9 @@
 
         <!-- ================================================================
              TOPES DE DESCUENTO (parámetros administrativos configurables)
-             40% del salario líquido para IESS + otras obligaciones;
-             33.33% en casos generales de bienes y créditos.
+             BIESS Manual de Crédito: cuota máxima = 30% de los haberes
+             líquidos (ingresos netos). CT art. 91: inembargabilidad salvo
+             pensiones alimenticias (preferentes, exentas del tope).
              Las pensiones alimenticias son derecho preferente: se descuentan
              primero y quedan EXENTAS del tope.
 
@@ -244,21 +245,20 @@
                embargo de remuneraciones).
              - Cuotas de crédito quirografario IESS/Biess: el Manual de
                Crédito del Biess limita la cuota mensual descontada por
-               planilla (históricamente 40%; tasa vigente verificable en el
-               manual publicado).
-             Los valores 40% / 33.33% NO responden a un decreto único
-             localizado: son topes administrativos por defecto, ajustables
-             según el criterio del empleador. Ver docs/legal_audit_2026.md.
+               planilla al 30% de los haberes líquidos (ingresos netos).
+             El valor 30% es el tope BIESS verificado (Manual de Crédito,
+             normativa 2026). Pensiones alimenticias son preferentes y
+             están exentas del tope (CT art. 91 / COEP).
         ================================================================= -->
 
         <record id="l10n_ec_tope_descuento" model="ir.config_parameter">
             <field name="key">l10n_ec.tope_descuento_porcentaje</field>
-            <field name="value">40</field>
+            <field name="value">30</field>
         </record>
 
         <record id="l10n_ec_tope_descuento_decreto" model="ir.config_parameter">
             <field name="key">l10n_ec.tope_descuento_decreto</field>
-            <field name="value">33.33</field>
+            <field name="value">30</field>
         </record>
 
         <!-- ================================================================

@@ -161,7 +161,7 @@ class TestPayroll(TransactionCase):
         )
         self.assertTrue(
             hasattr(Payslip, "_check_deduction_limits"),
-            "payslip must implement the 40%/33.33% deduction cap check",
+            "payslip must implement the 30% BIESS deduction cap check",
         )
 
     def test_liquidacion_wizard_exists(self):

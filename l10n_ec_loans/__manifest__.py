@@ -24,7 +24,7 @@ Ecuador Loans
 4. **Deduction Caps (audit findings 9-10)**: enforced at the
    loan/installment level before a loan becomes active, using the SAME
    function and ``ir.config_parameter`` values as the payslip engine
-   (``check_deduction_caps`` — 40% general / 33.33% bienes y créditos;
+   (``check_deduction_caps`` — 30% BIESS quota cap;
    CT art. 91). A per-month ``deduction_cap_preview`` shows the
    resulting deduction against the caps. NOTE: these percentages are
    administrative parameters, NOT articles of the Código del Trabajo —

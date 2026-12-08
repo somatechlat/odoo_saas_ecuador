@@ -138,7 +138,7 @@ class TestLoanRatesAndCaps(TransactionCase):
     # Finding 9: cap enforcement at loan/installment level
     # ------------------------------------------------------------------
     def test_cap_hard_stop_on_create_active(self):
-        # Wage 1000 → liquid ≈ 905.5 → 33.33% ≈ 301.8: a 500 quota exceeds.
+        # Wage 1000 → liquid ≈ 905.5 → 30% ≈ 271.6: a 500 quota exceeds.
         with self.assertRaises(ValidationError) as ctx:
             self.Loan.create(
                 self._loan_vals(
@@ -168,7 +168,7 @@ class TestLoanRatesAndCaps(TransactionCase):
         second = self.Loan.create(
             self._loan_vals(self.EmployeeAna, [("2027-03-01", 250.0)])
         )
-        # 250 + 250 = 500 of credits on liquid ≈ 905.5 exceeds 33.33%.
+        # 250 + 250 = 500 of credits on liquid ≈ 905.5 exceeds 30%.
         with self.assertRaises(ValidationError) as ctx:
             second.action_activate()
         self.assertIn("03/2027", str(ctx.exception))

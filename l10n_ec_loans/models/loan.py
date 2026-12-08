@@ -11,7 +11,7 @@ Audit findings 9, 10 and 12:
   ``models/loan_deduction_caps.py`` — no duplicated constants). A
   per-month ``deduction_cap_preview`` shows the resulting deduction
   against the caps.
-* **Citations (finding 10)**: the 40% / 33.33% caps are administrative
+* **Citations (finding 10)**: the 30% BIESS quota cap is from the
   parameters grounded on CT art. 91 (remuneración inembargable salvo
   pensiones alimenticias) and the BIESS/IESS credit policy. "art. 119
   CT" is NOT a valid citation for them (art. 119 regulates advances on

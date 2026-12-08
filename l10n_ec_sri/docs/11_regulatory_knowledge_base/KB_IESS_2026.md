@@ -36,6 +36,8 @@
 
 ## 2. CONTRIBUTION CEILING
 
+**No ceiling** — LSS Art. 11: base = full remuneration. (25×SBU removed per audit.)
+
 | Year | SBU | Ceiling (25×SBU) |
 |:-----|:----|:-----------------|
 | 2025 | $470 | $11,750 |

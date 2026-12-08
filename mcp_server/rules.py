@@ -464,6 +464,25 @@ def is_business_day(day, holidays=None):
     return day not in holidays
 
 
+def add_months(start, months):
+    """Return the date `months` calendar months after `start`.
+
+    Clamped to the end of the month when the target month is shorter
+    (e.g. 31-jan + 1m -> 28/29-feb).  Used for Ley 21 prescription and
+    warranty deadlines, which are stated in CALENDAR months — never in
+    30-day blocks (12×30 = 360 days would wrongly expire a claim a few
+    days early).
+    """
+    year = start.year + (start.month - 1 + months) // 12
+    month = (start.month - 1 + months) % 12 + 1
+    day = start.day
+    while True:
+        try:
+            return datetime.date(year, month, day)
+        except ValueError:
+            day -= 1  # clamp to month end
+
+
 def add_business_days(start, n, holidays=None):
     """Return the date `n` business days after `start` (start excluded).
     Weekends and Ecuadorian holidays are skipped."""
@@ -837,15 +856,12 @@ def warranty_claim_ok(purchase_date, claim_date=None, warranty_months=None,
         claim_date = _parse_iso(claim_date)
     if purchase_date is None:
         return {"allowed": False, "reason": "fecha de compra no válida"}
-    # Prescription: 12 months or warranty, whichever is longer
-    prescription = purchase_date + datetime.timedelta(
-        days=CONSUMER_PRESCRIPTION_MONTHS * 30
-    )
+    # Prescription: 12 months or warranty, whichever is longer.
+    # Ley 21 Art. 31: CALENDAR months from receipt (not 30-day blocks).
+    prescription = add_months(purchase_date, CONSUMER_PRESCRIPTION_MONTHS)
     warranty_deadline = None
     if warranty_months:
-        warranty_deadline = purchase_date + datetime.timedelta(
-            days=warranty_months * 30
-        )
+        warranty_deadline = add_months(purchase_date, warranty_months)
     effective_deadline = max(
         prescription,
         warranty_deadline or prescription,

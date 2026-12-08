@@ -523,12 +523,13 @@ class AccountChartTemplate(models.AbstractModel):
             # dividendos (el agente retiene el 100% del impuesto, cód.
             # 325-327) y la tasa de retención de IVA — nunca una tasa de IR.
             # ELIMINADO (ECUADORIAN-LAW-ONLY).
-            # 35% = pagos a personas residentes o establecidas en paraísos
-            # fiscales o con regímenes fiscales preferentes (Res. 26-00000009
-            # art. 4; tarifa máxima de personas naturales). La general para
-            # no residentes es 25% (tabla l10n_ec_withholding).
-            "ir_withholding_35": {
-                "name": "Retención IR 35%", "amount": -35.0, "amount_type": "percent",
+            # 37% = pagos a personas residentes o establecidas en paraísos
+            # fiscales o regímenes de menor imposición (LRTI art. 10;
+            # Res. 26-00000009 art. 4). La general para no residentes es
+            # 25% (tabla l10n_ec_withholding).
+            "ir_withholding_37": {
+                "name": "Retención IR 37% (paraísos fiscales / menor imposición)",
+                "amount": -37.0, "amount_type": "percent",
                 "type_tax_use": "purchase",
                 "tax_group_id": "tax_group_ret_ir",
                 "repartition_line_ids": retention_repartition("2010504"),

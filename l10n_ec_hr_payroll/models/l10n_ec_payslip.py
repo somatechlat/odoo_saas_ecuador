@@ -1072,8 +1072,12 @@ class L10nEcPayslip(models.Model):
         codes = list(calc.ACCOUNT_CODES[key])
         pattern = calc.ACCOUNT_NAME_PATTERNS[key]
         company = self.contract_id.company_id or self.env.company
+        # Odoo 18 removed account.account.company_id in favour of the
+        # company_ids Many2many + record rules (see the identical pattern
+        # in l10n_ec_customs._l10n_ec_account_domain): filter on
+        # company_ids — accounts shared with several companies match too.
         candidates = self.env["account.account"].sudo().search(
-            [("code", "in", codes), ("company_id", "in", [False, company.id])],
+            [("code", "in", codes), ("company_ids", "in", company.id)],
             order="code",
         )
         for account in candidates:

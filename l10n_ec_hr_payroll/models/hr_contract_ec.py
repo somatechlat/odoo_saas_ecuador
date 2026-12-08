@@ -43,3 +43,39 @@ class HrContract(models.Model):
         "Accumulated Jubilación Liability",
         help="Total actuarial calculation of liability to date.",
     )
+
+    # --- Cross-module integration: l10n_ec_contract_types (optional dep) ---
+    # These fields READ the contract type data when l10n_ec_contract_types
+    # is installed, falling back to safe defaults otherwise.  Ensures
+    # payroll, liquidación and planilla reflect the legal contract type.
+
+    l10n_ec_contract_surcharge_pct = fields.Float(
+        string="Contract Surcharge % (Art. 17)",
+        compute="_compute_contract_type_integration",
+        store=False,
+        help="Surcharge from contract type (eventual/ocasional +35%%, "
+        "Art. 17 CT).  Read from l10n_ec_contract_types when installed.",
+    )
+
+    l10n_ec_contract_severance_type = fields.Char(
+        string="Severance Type (from Contract)",
+        compute="_compute_contract_type_integration",
+        store=False,
+        help="Severance formula from contract type (art_188, art_185, "
+        "art_188_plus_185).  Drives liquidación computation.",
+    )
+
+    def _compute_contract_type_integration(self):
+        """Read contract type data from l10n_ec_contract_types (optional)."""
+        for contract in self:
+            ctype = getattr(contract, "l10n_ec_contract_type_id", None)
+            if ctype:
+                contract.l10n_ec_contract_surcharge_pct = getattr(
+                    ctype, "surcharge_percent", 0.0
+                )
+                contract.l10n_ec_contract_severance_type = getattr(
+                    ctype, "severance_type", ""
+                )
+            else:
+                contract.l10n_ec_contract_surcharge_pct = 0.0
+                contract.l10n_ec_contract_severance_type = ""

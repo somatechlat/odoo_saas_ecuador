@@ -88,6 +88,22 @@ class L10nEcLiquidacionWizard(models.TransientModel):
              "(giro del negocio) is treated as an indefinite contract —\n"
              "the worker is entitled to bonificación por desahucio (Art. 185).",
     )
+    contract_severance_type = fields.Char(
+        string="Severance from Contract Type",
+        compute="_compute_contract_severance",
+        help="Auto-read from contract type (l10n_ec_contract_types). "
+        "Drives which liquidación components apply.",
+    )
+
+    def _compute_contract_severance(self):
+        """Read severance_type from contract type (cross-module)."""
+        for rec in self:
+            contract = rec.contract_id
+            ctype = getattr(contract, "l10n_ec_contract_type_id", None)
+            if ctype:
+                rec.contract_severance_type = getattr(ctype, "severance_type", "")
+            else:
+                rec.contract_severance_type = ""
     region = fields.Selection(
         [
             ("costa", "Costa / Galápagos (pago 15 marzo)"),

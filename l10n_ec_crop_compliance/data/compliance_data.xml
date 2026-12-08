@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- ============================================================
+             Parámetros de configuración del cumplimiento de cultivos.
+             Los umbrales ARCSA compartidos (l10n_ec.arcsa_alert_months,
+             l10n_ec.arcsa_renewal_months) se leen con valores por defecto
+             codificados (3 y 6) y se siembran en l10n_ec_arcsa; aquí solo
+             se siembran los parámetros propios de este módulo.
+             ============================================================ -->
+        <record id="param_crop_certification_validity_months" model="ir.config_parameter">
+            <field name="key">l10n_ec.crop_certification_validity_months</field>
+            <field name="value">12</field>
+        </record>
+    </data>
+</odoo>

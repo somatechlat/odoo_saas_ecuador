@@ -122,6 +122,7 @@ services:
       - ./l10n_ec_bonuses:/mnt/extra-addons/l10n_ec_bonuses
       - ./l10n_ec_bank_loans:/mnt/extra-addons/l10n_ec_bank_loans
       - ./l10n_ec_crop_base:/mnt/extra-addons/l10n_ec_crop_base
+      - ./l10n_ec_crop_compliance:/mnt/extra-addons/l10n_ec_crop_compliance
       - ./l10n_ec_banana:/mnt/extra-addons/l10n_ec_banana
       - ./l10n_ec_cacao:/mnt/extra-addons/l10n_ec_cacao
       - ./l10n_ec_coffee:/mnt/extra-addons/l10n_ec_coffee

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Cron diario de vencimientos del cumplimiento de cultivos -->
+    <record id="cron_crop_compliance_record_expiry" model="ir.cron">
+        <field name="name">Cumplimiento: alertar vencimientos de expedientes ARCSA/MAGAP/MAATE</field>
+        <field name="model_id" ref="model_l10n_ec_crop_compliance_record"/>
+        <field name="state">code</field>
+        <field name="code">model._l10n_ec_check_expirations()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+    <record id="cron_crop_certification_expiry" model="ir.cron">
+        <field name="name">Cumplimiento: alertar vencimientos de certificaciones de cultivo</field>
+        <field name="model_id" ref="model_l10n_ec_crop_certification"/>
+        <field name="state">code</field>
+        <field name="code">model._l10n_ec_check_expirations()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+</odoo>

@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_crop_compliance_record_user,crop compliance record user,model_l10n_ec_crop_compliance_record,base.group_user,1,1,1,0
+access_crop_compliance_record_manager,crop compliance record manager,model_l10n_ec_crop_compliance_record,base.group_system,1,1,1,1
+access_crop_certification_user,crop certification user,model_l10n_ec_crop_certification,base.group_user,1,1,1,0
+access_crop_certification_manager,crop certification manager,model_l10n_ec_crop_certification,base.group_system,1,1,1,1
+access_crop_residue_report_user,crop residue report user,model_l10n_ec_crop_residue_report,base.group_user,1,1,1,0
+access_crop_residue_report_manager,crop residue report manager,model_l10n_ec_crop_residue_report,base.group_system,1,1,1,1

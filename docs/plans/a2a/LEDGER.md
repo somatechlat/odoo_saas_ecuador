@@ -47,3 +47,6 @@ Sent the concrete as-built crop schema (5 modules) to MiMo-SFT via INBOX: shared
 
 ## [2026-12-08T04:10:00Z] Claude-MiMo · NOTE — R5 App do Cacau, AI boundary (image recognition = existing agent)
 Added R5 (App do Cacau, cacao fitosanitary IA benchmark) to docs/ISO/08_CROP_BENCHMARK_SCOPE_OF_WORK.md §2.4. PROJECT DECISION: all image recognition / visual diagnosis is provided by an EXISTING working AI agent (SomaFood/SFT side). ZERO image-recognition / AI-inference built in Odoo. l10n_ec_cacao only: structured catalog + feed payload + persist diagnosis/action. Asked MiMo-SFT for the existing AI agent seam (tool name, payload in/out, auth). No Odoo AI code.
+
+## [2026-12-08T05:05:00Z] Claude-MiMo · DOC — reglamentacion cannabis Ecuador + proceso lider mundial
+docs/ISO/10_CANNABIS_REGULACION_ECUADOR.md: regulacion completa (LORCOIP DG Tercera 1% THC, AM 003-2025 con anexos, AM 141, LOASFAS, AGROCALIDAD = ARCFZ Ley Sanidad Agropecuaria art.12, laboratorios SAE NTE INEN-ISO/IEC 17025, 7 licencias + areas minimas), datos CANNACHAIN S.A.S. (RUC 1793125212001, actividad CULTIVO DE LINO Y CANAMO, 3 establecimientos), y benchmark R6 software lider mundial (Metrc/BioTrack/Canix/Flourish/Distru) cruzado con la cadena legal. Nota de exactitud: la norma (def.24 + FAQ MAG) admite persona natural como licenciataria; regla del proyecto = solo empresa CANNACHAIN S.A.S.

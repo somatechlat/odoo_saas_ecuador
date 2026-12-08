@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+        <!-- ============================================================
+             Default Commission Plans
+             Legal base: LSS Art. 11 (commissions in IESS base),
+             CT Art. 95 (variable pay = remuneration).
+             ============================================================ -->
+
+        <!-- Plan A: Standard percentage -->
+        <record id="commission_plan_standard" model="l10n_ec.commission.plan">
+            <field name="name">Plan Estándar — 3% sobre venta</field>
+            <field name="commission_type">percentage</field>
+            <field name="base_amount">untaxed</field>
+            <field name="default_percent">3.0</field>
+            <field name="clawback_days">30</field>
+        </record>
+
+        <!-- Plan B: Tiered by target -->
+        <record id="commission_plan_tiered" model="l10n_ec.commission.plan">
+            <field name="name">Plan por Metas — Escalonado</field>
+            <field name="commission_type">tiered</field>
+            <field name="base_amount">untaxed</field>
+            <field name="default_percent">2.0</field>
+            <field name="clawback_days">30</field>
+        </record>
+
+        <!-- Tier 1: Base -->
+        <record id="tier_1_base" model="l10n_ec.commission.tier">
+            <field name="plan_id" ref="commission_plan_tiered"/>
+            <field name="name">Base (0 - $10K)</field>
+            <field name="threshold">0.0</field>
+            <field name="percent">2.0</field>
+        </record>
+
+        <!-- Tier 2: $10K+ -->
+        <record id="tier_2_mid" model="l10n_ec.commission.tier">
+            <field name="plan_id" ref="commission_plan_tiered"/>
+            <field name="name">Meta ($10K+)</field>
+            <field name="threshold">10000.0</field>
+            <field name="percent">3.5</field>
+        </record>
+
+        <!-- Tier 3: $25K+ -->
+        <record id="tier_3_high" model="l10n_ec.commission.tier">
+            <field name="plan_id" ref="commission_plan_tiered"/>
+            <field name="name">Superávit ($25K+)</field>
+            <field name="threshold">25000.0</field>
+            <field name="percent">5.0</field>
+        </record>
+
+        <!-- Plan C: Margin-based -->
+        <record id="commission_plan_margin" model="l10n_ec.commission.plan">
+            <field name="name">Plan por Margen — 15% del margen</field>
+            <field name="commission_type">margin</field>
+            <field name="base_amount">margin</field>
+            <field name="default_percent">15.0</field>
+            <field name="clawback_days">15</field>
+        </record>
+    </data>
+</odoo>

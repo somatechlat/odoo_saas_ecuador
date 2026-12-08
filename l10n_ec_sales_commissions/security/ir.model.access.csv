@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_commission_plan_user,commission.plan user,model_l10n_ec_commission_plan,base.group_user,1,0,0,0
+access_commission_plan_manager,commission.plan manager,model_l10n_ec_commission_plan,sales_team.group_sale_manager,1,1,1,1
+access_commission_tier_user,commission.tier user,model_l10n_ec_commission_tier,base.group_user,1,0,0,0
+access_commission_tier_manager,commission.tier manager,model_l10n_ec_commission_tier,sales_team.group_sale_manager,1,1,1,1
+access_commission_line_user,commission.line user,model_l10n_ec_commission_line,base.group_user,1,0,0,0
+access_commission_line_manager,commission.line manager,model_l10n_ec_commission_line,sales_team.group_sale_manager,1,1,1,1

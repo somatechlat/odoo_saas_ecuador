@@ -19,32 +19,123 @@
 
 ---
 
-## PARTE 1 — BENCHMARK: BANANO (R1: FertiGlobal CMP)
+## PARTE 1 — BENCHMARK: BANANO (R1: FertiGlobal CMP + las 10 plataformas líderes mundiales de administración bananera)
 
-### 1.1 Qué hace FertiGlobal (referencia)
+### 1.1 Panorama del software líder mundial de banano
 
-| Capacidad | Descripción | Nivel |
-|-----------|-------------|-------|
-| **Programa por etapas fenológicas** | Manejo diferenciado por etapa: siembra → desarrollo vegetativo → floración → llenado → cosecha → poscosecha | ⭐⭐⭐⭐⭐ |
-| **8 tecnologías de nutrición** | EnNuVi (defensa), FOLIFLO (suspensión), FOLISTIM (bioestimulación), FOLIAREL (boro), ACES (escudo biológico), FOLIMAC (nitrógeno), FOLIKEL (quelación), FOLIEASE (eficiencia) | ⭐⭐⭐⭐⭐ |
-| **Recomendación por geografía** | Programa personalizado según zona, suelo, clima | ⭐⭐⭐⭐ |
-| **Sostenibilidad** | Certificaciones, ENVision (EU Life project) | ⭐⭐⭐⭐ |
-| **Formulación de productos** | Cada tecnología = línea de productos específicos | ⭐⭐⭐⭐⭐ |
+> **Decisión del proyecto:** benchmarkear contra **lo mejor del mundo**, no una sola
+> referencia. A continuación las plataformas que definen el estado del arte en
+> producción/exportación de banano (2024-2026), con lo que aporta cada una.
 
-### 1.2 Gap analysis: lo que necesitamos en Odoo vs. FertiGlobal
+| # | Software / plataforma | Origen | Qué es | Punto fuerte que adoptamos |
+|---|----------------------|--------|--------|----------------------------|
+| **R1.1** | **FARMS / FARMS Digital** (Compagnie Fruitière) | Francia — **opera en Ecuador** | Software bananero propio del mayor productor europeo de banano (Fairtrade), hoy comercializado como empresa independiente (FARMS Digital, Aix-en-Provence) | **El benchmark bananero #1 del mundo**: ciclo completo racimo flor→pallet, geolocalización de datos a 1 m, perfil de racimo en empacadora, 25 millones de racimos/año (2024), 2.750 terminales en 4 países (Camerún, Costa de Marfil, Ghana, **Ecuador**), 100M operaciones/año |
+| **R1.2** | **BanaNext** | Vietnam | Framework de producción estandarizada para exportadores Cavendish | **9 etapas de crecimiento** como blueprint de producción; forecasting **9–15 semanas** (horizonte de contratos y reserva de contenedores); RBAC; trazabilidad por lote lista para auditoría de compradores internacionales |
+| **R1.3** | **FarmERP** (Shivrai Technologies) | India / global | Agriculture ERP (finca, packhouse, exportación) — 680+ despliegues, 1,2M acres | Caso bananero real (Annual Report 2023): exportador 35.000 t/año África→Europa, 800 ha — **código/sticker único + timestamp por etapa** (empaque de caja, composición de pallet, carga de contenedor, despacho, entrega), tracking de contenedor en tiempo real puerto→destino, contratos de productores, planificación anual de ventas |
+| **R1.4** | **XASS / Agrosoft LATAM** | LATAM (contexto Ecuador) | ERP bananero regional: producción, pesaje, contabilidad, nómina, exportación | Cadena **enfunde→contenedor**; **Pesadata** (pesaje automatizado de racimos/bandejas/cajas, inventario de racimos por lote, avance de empacadora, mermas visibles); costo real por caja/ha/lote; nómina agrícola; trazabilidad digital con geocercas, fotos en vivo y usuarios autorizados |
+| **R1.5** | **Cropin** | India / global | Plataforma satélite + IA (Grow / Connect / Trace) | Geotag de parcelas, detección de cultivo, alertas de plagas/enfermedades, adhesión a *package-of-practices*, pronóstico de rendimiento, trazabilidad seed-to-shelf (RootTrace), monitoreo de créditos de carbono |
+| **R1.6** | **AGRIVI** | Croacia / global | Farm task management (n.º 1 plantation mgmt, WorldMetrics 2026) | Scouting → *tasking* atado a la línea de tiempo por parcela; registros de campo consistentes por lote |
+| **R1.7** | **SAP Rural Sourcing Management** | Alemania | Sourcing rural empresarial | Trazabilidad de origen *audit-grade* para procurement de materias primas |
+| **R1.8** | **Farmsoft Banana Packing** | — | Packhouse puro | Lavado, tratamiento, selección y empaque con **tally por cada cambio de estado** (ninguna merma invisible), inventario de bodega, contenedores, análisis post-venta |
+| **R1.9** | **XportPlan** | LATAM | Cumplimiento de exportación de fruta | **Partner GlobalG.A.P.** (validez automática de certificados), plagas cuarentenarias **por mercado destino**, tratamientos pre-embarque, descalificación automática de campos, **comparación de LMR/MRL por mercado**, registro de aplicaciones con firma del productor, vista de destinos habilitados/bloqueados por productor-especie |
+| **R1.10** | **Itern Systems — Agri Export Management** | África | Exportación: granja→comprador (offline) | **SSCC por pallet**, mass balance por lote/temporada/certificado, diario de aplicaciones por bloque (ingrediente activo, dosis), registro de certificados con alertas de vencimiento, **registro de remediación de trabajo infantil + age check**, cadena de frío (temperatura/tiempo por pallet y contenedor), demoras/estadías, doc pack de exportación (packing list, factura, solicitud fitosanitaria, certificado de origen), **bloqueo de despacho hasta adjuntar docs**, recall en 1 clic |
+| **R1.11** | **Plataformas de certificación** (los "entes" con los que el software se conecta): **GLOBALG.A.P.** (lista pública de FMS aprobados + add-on IDA), **Rainforest Alliance MultiTrace** (registro transaccional de banano/plátano certificado), **HortiNet/APEDA** (India — sistema **estatal** de certificación y trazabilidad de banano y fruta de exportación: registro de fincas, monitoreo de residuos, laboratorios, forward/backward trace) | — | Infraestructura de cumplimiento | Nuestro módulo debe poder **reportar a estos formatos** (MultiTrace, GlobalG.A.P. IDA, certificados con vencimiento). El analogo estatal ecuatoriano (MAG/AGROCALIDAD + buscador de licenciatarios) ya está cubierto en `l10n_ec_crop_compliance` |
 
-| Feature FertiGlobal | Estado actual Odoo | Gap | Prioridad |
-|--------------------|--------------------|-----|-----------|
-| Manejo por etapa fenológica del banano | ❌ No existe | **CRÍTICO** | P0 |
-| Plan de fertilización por etapa | ❌ No existe | **CRÍTICO** | P0 |
-| Registro de aplicaciones (producto, dosis, fecha, intervalo seguridad) | 🟠 Parcial (MAGAP BPA tiene free-text) | **ALTO** | P1 |
-| Calendario agronómico (siembra, deshije, floración, corte) | ❌ No existe | **ALTO** | P1 |
-| Control de plagas/enfermedades (Sigatoka, Moko, Nemátodos) | ❌ No existe | **ALTO** | P1 |
-| Rendimiento por hectárea (racimos/ha/año) | ❌ No existe | **ALTO** | P1 |
-| Trazabilidad de corte → empaque → exportación | 🟠 MAGAP tiene lote básico | **ALTO** | P1 |
+**FertiGlobal CMP (R1 — referencia agronómica complementaria):** programa por etapas
+fenológicas con 8 tecnologías de nutrición/bioactivación (EnNuVi, FOLIFLO, FOLISTIM,
+FOLIAREL, ACES, FOLIMAC, FOLIKEL, FOLIEASE), recomendación por geografía/suelo/clima.
+Su valor: el **plan de fertilización por etapa fenológica** que complementa el
+proceso operativo de las plataformas anteriores.
+
+#### 1.1.1 Deep-dive: FARMS (Compagnie Fruitière) — el estándar de facto bananero
+- **Por qué importa:** diseñado *por bananeros, para bananeros* (no por vendors
+  generalistas). Desplegado en **14.000+ ha**; en 2024 procesó **25 millones de
+  racimos** con 2.750 terminales móviles (Famoco) — incluye **Ecuador**.
+- **Ciclo del racimo:** identifica cada racimo **de la flor al pallet**; cada dato
+  geolocalizado con precisión de 1 metro; parcelas y sub-parcelas (intra-parcela)
+  historizadas en mapas compartidos con cartografía por dron.
+- **Campo:** marcar/mapear/tratar cada planta débil o enferma; dietas de nutrición
+  y zonas de infestación geolocalizadas y monitoreadas; seguimiento de plantas no
+  productivas hasta su recuperación; horas y desempeño de trabajadores.
+- **Empacadora:** al llegar, se registra un **"perfil" por racimo** — tamaño, número
+  de manos, motivos de rechazo, presencia de cochinilla — luego pesaje y encajado;
+  datos de pallet al salir de bodega; monitoreo de centros de maduración.
+- **Integración plug & play:** estaciones meteorológicas, riego, básculas,
+  trazabilidad, BI, **nómina**.
+- **Pronóstico:** soluciones de pronóstico de producción para empresas exportadoras
+  (reserva de contenedores); apoya cumplimiento Fair Trade y otras certificaciones.
+
+#### 1.1.2 Deep-dive: BanaNext — el framework de producción exportadora
+- **9 etapas de crecimiento del banano** como blueprint de producción maestro.
+- **Catálogo maestro de tareas e insumos** referenciado en toda la plantación.
+- **Plot & lifecycle tracking:** etapa de crecimiento **automática por lote** (sin
+  depender de memoria humana).
+- **Production logs** móviles (Team Lead → aprobación Supervisor) que **descuentan
+  inventario automáticamente** al aprobarse y actualizan el output de cada jornalero.
+- **Forecasting 9–15 semanas** — el horizonte real de negociación de contratos,
+  reserva de contenedores y programa de exportación.
+- **Export audit-ready:** prácticas registradas por parcela individual, conforme a
+  estándares exigentes de compradores internacionales.
+
+#### 1.1.3 Deep-dive: XportPlan + Itern — el cumprimiento de exportación (lo que auditoría exige)
+- **Certificaciones:** GlobalG.A.P. (estado automático del certificado), BRC, HACCP,
+  Rainforest, SMETA, FSMA, USDA Organic — con alertas de vencimiento y renovación.
+- **Fitosanitario:** plagas cuarentenarias **por país de destino**, tratamientos
+  pre-embarque, descalificación automática de campos.
+- **LMR/MRL:** resultados de laboratorio comparados **automáticamente contra las
+  restricciones de cada mercado**; vista de destinos abiertos/bloqueados por
+  productor-especie con el motivo.
+- **Cadena de custodia (Itern):** lote con merge/split e historial completo hacia
+  fincas y entregas; mass balance (certified in/out); trazabilidad 1 clic
+  embarque→pallet→caja→finca→aplicaciones→recibos; recall e interceptación.
+
+### 1.2 Proceso canónico mundial del banano (sintetizado de los 10 líderes)
+
+```
+SIEMBRA / RENOVACIÓN ─→ DESARROLLO (hasta 9 etapas fenológicas) ─→ ENFUNDE ─→ FLORACIÓN / LLENADO ─→ COSECHA
+ │ variedad, densidad       │ labores por etapa, fertilización         │ fecha, lote,     │              │ edad, peso, calidad del
+ │ GPS parcela              │ monitoreo plagas (Sigatoka, Moko,        │ responsable      │              │ racimo
+ │                          │ nemátodos), marcar plantas débiles       │                  │              │
+ ▼                          ▼                                          ▼                  ▼              ▼
+EMPACADORA (recepción del racimo → "perfil": manos, tamaño, cochina, motivos de rechazo)
+→ DESMANE / LAVADO / SELECCIÓN / EMBOLSE / PESAJE (cajas, mermas por cambio de estado)
+→ PALLET (ID único SSCC) → CONTENEDOR (frío, GPS, tiempo en cámara) → TRANSPORTE → DESTINO / MADURACIÓN → VENTA
+```
+
+**Capas transversales (todas exigidas por los líderes):**
+1. **Pronóstico de cosecha 9–15 semanas** (contratos, reserva de contenedores).
+2. **Mano de obra:** jornales, output por trabajador por operación aprobada, nómina.
+3. **Costos reales:** por caja, por hectárea, por lote, por período (contabilidad unida a producción).
+4. **Certificaciones + cumplimiento:** GlobalG.A.P./GRASP, Rainforest Alliance (MultiTrace), SMETA, BRC, HACCP — con vencimientos, no-conformidades y acciones correctivas.
+5. **Mercados destino:** LMR/MRL por mercado, plagas cuarentenarias, tratamientos pre-embarque, descalificación de campos.
+6. **Trazabilidad total + recall:** caja→pallet→contenedor→racimo→lote→finca.
+7. **Nota EUDR:** el banano/plátano **NO está en el Anexo I del EUDR** (cacao, café, soya, palma, caucho, madera, ganado), pero los compradores internacionales (Dole, Chiquita, Del Monte) exigen políticas *deforestation-free* y RA; el módulo debe poder emitir el evidenciado de origen.
+
+**Ancla ecuatoriana (Dole Ecuador):** GlobalG.A.P. en plantaciones propias
+(Banaloli, María José, Elba, Lola), Rainforest Alliance, Primus Labs GMP, AWS
+(Alliance for Water Stewardship), Chain of Custody (CoC) — la documentación que
+auditoría e importadores piden hoy.
+
+### 1.3 Gap analysis: lo que necesitamos en Odoo vs. los líderes mundiales
+
+| Feature (líder mundial) | Estado actual Odoo | Gap | Prioridad |
+|------------------------|--------------------|-----|-----------|
+| Manejo por etapa fenológica del banano (hasta 9 etapas — BanaNext/FARMS) | 🟠 `growth.stage` creado (siembra→cosecha) | Ampliar a catálogo completo de 9 etapas + auto-tracking por lote | P0 |
+| Plan de fertilización por etapa (FertiGlobal) | ❌ No existe | **CRÍTICO** | P0 |
+| Registro de aplicaciones (producto ARCSA, dosis, fecha, intervalo seguridad, firma responsable — XportPlan/Itern) | 🟠 `banana.treatment` creado | Añadir firma/digital signature + lista de insumos aprobados por mercado | P1 |
+| **Enfunde** (fecha, lote, responsable — XASS) | ❌ No existe | **ALTO** | P1 |
+| **Perfil de racimo en empacadora** (manos, tamaño, cochinilla, rechazos — FARMS) | ❌ No existe | **ALTO** | P1 |
+| Pesaje automatizado racimos/bandejas/cajas + mermas por cambio de estado (Pesadata/Farmsoft) | ❌ No existe | **ALTO** | P1 |
+| Pallet SSCC + carga de contenedor + tracking marítimo (Itern/FarmERP) | ❌ No existe | **ALTO** | P1 |
+| **Pronóstico de cosecha 9–15 semanas** (BanaNext) | ❌ No existe | **ALTO** | P1 |
+| Costos reales por caja/ha/lote conectados a contabilidad (XASS) | 🟠 `banana.cost`/`yield` especificados | Implementar cálculo real por lote | P1 |
+| Certificaciones GlobalG.A.P./RA/SMETA/BRC con vencimiento + NC/AC (XportPlan/Itern) | 🟠 `l10n_ec_crop_compliance` cubre ARCSA/MAGAP/MAATE | Extender a certificaciones internacionales + MultiTrace | P1 |
+| LMR/MRL por mercado destino + descalificación de campos (XportPlan) | ❌ No existe | **ALTO** | P1 |
+| Trazabilidad caja→pallet→contenedor→racimo→finca + recall (todos) | 🟠 `batch_code` en harvest | Cadena completa de custodia | P1 |
+| Monitoreo de plagas/enfermedades + marcar plantas (Sigatoka, Moko, Nemátodos — FARMS/Cropin) | 🟠 `banana.pest` creado | Alertas + mapa de plantas marcadas | P1 |
 | Registro de suelo/análisis foliar | ❌ No existe | MEDIO | P2 |
-| Costos de producción por ha | ❌ No existe | **ALTO** | P1 |
-| Certificaciones (GlobalG.A.P., Rainforest, Organic) | 🟠 BPA existe pero no certificaciones internacionales | MEDIO | P2 |
+| Remediación trabajo infantil + age check (Itern/Fairtrade) | ❌ (laboral: `l10n_ec_hr_*` tiene base) | Módulo de evidencia social de campo | P2 |
+| Monitoreo de carbono/agua (Cropin/AWS) | ❌ No existe | MEDIO | P2 |
 
 ### 1.3 Especificación funcional — Módulo Banano (`l10n_ec_banana`)
 
@@ -79,12 +170,91 @@ l10n_ec.banana.yield         — Rendimiento por lote/periodo (racimos/ha, kg/ha
 
 ---
 
-## PARTE 2 — BENCHMARK: CACAO (R2: CacaoX App)
+## PARTE 2 — BENCHMARK: CACAO (R2: CacaoX App + las 20+ plataformas líderes mundiales de cacao)
 
-### 2.1 Qué hace CacaoX (referencia)
+### 2.1 Panorama del software líder mundial de cacao
 
-| Capacidad | Descripción | Nivel |
-|-----------|-------------|-------|
+> Benchmarkear contra **lo mejor del mundo**: los sistemas de los grandes
+> procesadores/traders (que definen el estándar de trazabilidad real), las
+> plataformas independientes de trazabilidad/EUDR, y el proceso de calidad
+> post-cosecha (fermentación/secado/cut test) que Odoo debe modelar.
+
+#### 2.1.1 Sistemas de los grandes traders/procesadores (los que mueven el mercado)
+
+| Empresa | Plataforma | Punto fuerte |
+|---------|-----------|--------------|
+| **Olam / ofi** | **AtSource** + **OFIS** (Olam Farmer Information System) | 100% trazabilidad de su cadena directa (2020, ~12% del cacao mundial); 79% de fincas con polígono mapeado; Cocoa Compass; monitoreo y remediación de deforestación; CLMRS (trabajo infantil); Farmer Income Tool |
+| **Barry Callebaut** | **Katchilè** (con SAP) + **código de barra por bolsa** (Ghana, todo el sourcing directo) | 1,5M fincas mapeadas (2024/25); *transparency level 4b* (coordenadas/polígonos de parcela, polígono obligatorio >4 ha); **modelo de control de rendimiento**: banderas automáticas cuando el volumen entregado supera el esperado por parcela (tamaño de finca, edad de árboles, condiciones agroecológicas) → **anti-infiltración de cacao no trazable**; 100% deforestation-free GH/CI |
+| **Cargill** | **CocoaWise** (eFinance, ProFarm, ProCoop) + Harvest + **Farmforce** + **Meridia** + **Satelligence** | 100% polígonos en cadena directa CI/GH; **barcode por entrega → parcela**; verificación continua de geodata y legalidad de tierra (Meridia); monitoreo satelital casi-tiempo-real de deforestación (Satelligence + Global Forest Watch + mapas oficiales) |
+| **ECOM** | SMS (Sustainability Management Services) | Desarrollo interno |
+| **SUCDEN** | Responsible Cocoa Platform + **Sourcemap** | — |
+| **Touton / ETG-Beyond Beans** | **Mergdata (Farmerline)** | — |
+| **Cémoi** | **MINKA (Ecotierra)** | — |
+| **Tony's Chocolonely** | Bean Tracker | — |
+| **Puratos** | Cacao-Trace | — |
+| **ICE** | ICE Commodity Traceability (ICE CoT) | — |
+
+#### 2.1.2 Plataformas independientes de trazabilidad / EUDR (benchmark Nitidæ: 34 evaluadas → 21; WUR: 42 herramientas en 7 categorías)
+
+| Plataforma | Qué hace | Dato duro |
+|-----------|----------|-----------|
+| **Koltiva (KoltiTrace / CocoaTrace)** | First-mile: registro y mapeo GPS/**polígono** offline de productores y parcelas, transacciones con acopiadores, **segregación por nivel de distribuidor** (tagging + capacitación), KoltiVerify (chequeo de datos), DDS semiautomáticas a TRACES, **KoltiSkills**: agentes de campo que capacitan a productores en riesgo (evita excluir smallholders), piloto de IA para detectar anomalías (AI Singapore/SUGATA, feb-2026) | ~2M productores registrados, 94 países, 68 cultivos |
+| **TraceX** | Onboarding de proveedores/cooperativas, validación de **GeoJSON/KML**, screening de deforestación vs **cut-off 31-dic-2020**, procurement→agregación→lotes→procesamiento con reconciliación de cantidades, DDS, evidencia de debida diligencia | Caso Nigeria: 5.000–8.000 productores conectados a exportación; ISO 27001, SOC 1/2; metodología EUDR validada por Maruszkin Law Firm |
+| **Sourcemap** | Mapa de cadena multi-tier, filing de EUDR a **EU TRACES** en vivo + integración ERP | 250 marcas, 6M+ proveedores; recomendado por el **protocolo EUDR de la European Cocoa Association** (sept-2025) |
+| **Meridia (Verify)** | Verificación de calidad de geodata de fincas + legalidad de tierra | Partner de Cargill |
+| **SourceTrace (DATAGREEN)** | Datos de finca, certificaciones, procurement, almacenes, logística, farm-to-retail | 37 países, ISO 27001 |
+| **Farmforce** | First-mile + **CLMRS** (monitoreo y remediación de trabajo infantil) + EUDR smallholders | Usado por Cargill (Camerún) |
+| **Farmerline / Mergdata** | Captura de datos first-mile (móvil) | Partner de Touton, ETG |
+| **BanQu · Bext360 · Farmer Connect · INATrace (open source, QR al consumidor) · seedtrace · Trusty · Beyco · Plant-for-the-Planet Tracer** | Trazabilidad blockchain/SaaS finca→consumidor | Categoría "supply chain" del benchmark WUR |
+| **RedEarthOne** | **Workspace cacao de 13 pantallas** (el desglose de proceso más completo del mercado) | Ver §2.1.3 |
+| Impact Buying · IntegrityNext · Kodiak Hub | ESG/sourcing y riesgo de proveedores | — |
+
+#### 2.1.3 Deep-dive: el proceso cacao de clase mundial (RedEarthOne + estándares ICCO/ISO/FAO)
+
+**Campo y producción (RedEarthOne, 8 pantallas):**
+- **Parcelas:** genotipo (Nacional/Arriba, CCN-51, Trinitario), año de siembra, área.
+- **Cosechas:** registro de *pod-break* y **grano fresco por parcela**.
+- **Plagas/enfermedades:** black pod (*Phytophthora*), swollen shoot, frosty pod
+  (*Moniliophthora roreri*), escoba de bruja, capsid (Monalonion) — *watch* continuo.
+- **Rendimiento + satélite:** observaciones de dosel y cuajado de mazorcas → pronóstico.
+- **Mecanización:** telemetría de cosechadoras, podadoras, pulverizadoras, drones.
+- **Renovación:** edad y genotipo del bloque vs planes de replante/rehabilitación/injerto.
+- **Valoración de activos biológicos** de plantaciones en maduración + retorno de replante.
+
+**Post-cosecha — el proceso que Odoo DEBE modelar (estándares ICCO/ISO/FAO):**
+
+| Etapa | Parámetros del estándar mundial | Norma |
+|-------|--------------------------------|-------|
+| **Fermentación** | Caja de madera / montón / canasta; **volteos cada 2–3 días** desde el día 2–3; **pico de temperatura 45–50 °C**; pH de pulpa 3,5 → ~4,5 (equilibrio con cotiledón ~6,5 → 4,5); duración típica **5–8 días** (variedad/clima); color púrpura→marrón uniforme; registro de temperatura y pH **por volteo** | FAO/ICCO |
+| **Secado** | Humedad objetivo **6–8 %** (>8% → moho interno; <5% → grano frágil); 5–7 días de secado lento; si artificial **≤60 °C** (evita *off-flavors*); medidor de humedad calibrado | FAO |
+| **Cut test** | **300 granos** cortados longitudinalmente (ISO 2292:2017 muestreo; ISO 2451:2017 clasificación): *well-fermented, slightly fermented, violet/purple, slaty, mouldy, insect-damaged, germinated, flat* → **% defectos = nᵢ/300×100**; exposición a luz ≤30 min; si un grano tiene varios defectos cuenta el primero en orden de importancia | ISO / CROSQ |
+| **Fermentation Index** | Ratio de absorbancia 460/530 nm (método Gourieva) + bean count/100 g + humedad por estufa | CoEx Guide |
+| **Almacenamiento** | <8 % humedad anti-moho; estabilización de acidez ≥6 semanas antes de evaluación sensorial | FAO / estudios Ecuador |
+
+**Ancla ecuatoriana:** Ecuador = 3.er productor mundial y mayor exportador de **cacao
+fino de aroma ("Arriba"/Nacional)** (ANECACAO, ICCO). Estudio de post-cosecha en 5
+intermediarios ecuatorianos (Manabí, Los Ríos ×2, Cotopaxi, Guayas): fermentación en
+**cajas de madera, sacos plásticos (sin volteo = peor resultado) y tinas**; cut test
+≥80 % de granos fermentados como mínimo de mercado. CCN-51 = bulk.
+
+**Cumplimiento (los que compran exigen):**
+- **EUDR (HS 1801 — el cacao SÍ está en el Anexo I):** polígonos de parcela
+  (GeoJSON/KML), cut-off **31-dic-2020**, screening de deforestación (Global Forest
+  Watch/mapas oficiales), **DDS (Due Diligence Statement) vía TRACES**,
+  declaración de legislación relevante (fair wage, trabajo infantil, EPP).
+- **Fairtrade Standard for Cocoa req. 2.1.4:** solución **digital obligatoria** de
+  trazabilidad grano→finca del miembro (3 niveles: Excel, captura móvil→DB, software
+  con **código de barra por bolsa**).
+- **Mass balance vs preservación de identidad vs segregación física** (Nitidæ):
+  Fairtrade = mass balance; UTZ/RA = MB o IP; Orgánico = IP + segregación total;
+  mapeo de parcelas obligatorio para Orgánico.
+- **CLMRS** (trabajo infantil) + salarios justos + EPP → evidencia de debida
+  diligencia que alimenta la declaración EUDR y Fairtrade/RA (RedEarthOne).
+
+#### 2.1.4 CacaoX (R2) + App do Cacau (R5) — referencias funcionales/IA
+
+| Capacidad CacaoX | Descripción | Nivel |
+|------------------|-------------|-------|
 | **QR por árbol** | Cada árbol tiene QR único → perfil completo | ⭐⭐⭐⭐⭐ |
 | **Perfil del árbol** | Variedad genética, fecha siembra, ubicación GPS, estado productivo | ⭐⭐⭐⭐⭐ |
 | **Tracking de cosecha** | Mazorcas por árbol, evaluación salud, notas, productividad histórica | ⭐⭐⭐⭐⭐ |
@@ -96,22 +266,30 @@ l10n_ec.banana.yield         — Rendimiento por lote/periodo (racimos/ha, kg/ha
 | **Analytics** | Seed vs Grafted, precocious detection, underperformer alerts, variety ranking | ⭐⭐⭐⭐⭐ |
 | **Métricas** | Pod health rate, trees tracked, total pods YTD, avg pods/tree | ⭐⭐⭐⭐ |
 
-### 2.2 Gap analysis: lo que necesitamos en Odoo vs. CacaoX
+*(App do Cacau / R5: diagnóstico IA de fitosanidad — frontera de integración en §2.4.)*
 
-| Feature CacaoX | Estado actual Odoo | Gap | Prioridad |
-|---------------|--------------------|-----|-----------|
-| QR por árbol/individuo | ❌ No existe | **CRÍTICO** | P0 |
-| Perfil del árbol (variedad, siembra, GPS, estado) | 🟠 MAGAP tiene "crop declaration" pero no por árbol | **CRÍTICO** | P0 |
-| Tracking de mazorcas por árbol | ❌ No existe | **CRÍTICO** | P0 |
-| Registro de actividades (poda, fertilización, scouting) | 🟠 MAGAP BPA tiene `protocol_items` free-text | **ALTO** | P1 |
-| Analytics: seed vs grafted | ❌ No existe | **ALTO** | P1 |
-| Underperformer alerts | ❌ No existe | **ALTO** | P1 |
-| Variety performance ranking | ❌ No existe | MEDIO | P2 |
-| Offline mode (field data collection) | ❌ No existe | **ALTO** | P1 |
-| Moon phase windows | ❌ No existe | BAJO | P3 |
-| Weather integration | ❌ No existe | MEDIO | P2 |
-| Team collaboration (roles por trabajador) | ✅ Odoo tiene roles nativos | ✅ OK | — |
-| Precocious tree detection | ❌ No existe | MEDIO | P2 |
+### 2.2 Gap analysis: lo que necesitamos en Odoo vs. los líderes mundiales de cacao
+
+| Feature (líder mundial) | Estado actual Odoo | Gap | Prioridad |
+|------------------------|--------------------|-----|-----------|
+| QR por árbol/individuo | 🟠 `cacao.tree.qr_code` creado | ✅ base lista | P0 |
+| Perfil del árbol (variedad, siembra, GPS, estado) | 🟠 `cacao.tree` + `cacao.variety` creados | ✅ base lista | P0 |
+| Tracking de mazorcas por árbol | 🟠 `cacao.harvest` creado | Ampliar a pod-break + grano fresco por parcela | P0 |
+| **Post-cosecha: fermentación** (caja/montón/canasta, volteos 2–3 días, temperatura 45–50 °C, pH 3,5→4,5, 5–8 días) | ❌ falta (gap R5b) | **Modelo `cacao.processing` etapa fermentación** | **P0** |
+| **Post-cosecha: secado** (humedad objetivo 6–8 %, 5–7 días, ≤60 °C artificial) | ❌ falta (gap R5b) | **Modelo `cacao.processing` etapa secado** | **P0** |
+| **Cut test 300 granos** (ISO 2292/2451: well/slightly/violet/slaty/mouldy/insect/germinated/flat → % defectos, fermentation index) | ❌ falta | **`cacao.quality`** (calidad física del grano, grado) | **P0** |
+| Cadena de proceso cacao (cosecha→fermentación→secado→almacenamiento→venta) | ⚠️ parcial (solo `harvest`) | Encadenar etapas en proceso con trazabilidad por lote | P0 |
+| **Código de barra por bolsa** (Barry Callebaut/Fairtrade) → parcela | ❌ | Etiquetado por bolsa con enlace a lote/parcela | P1 |
+| **EUDR:** polígonos GeoJSON/KML, cut-off 31-dic-2020, screening deforestación, DDS vía TRACES (HS 1801) | 🟠 `crop.plot` tiene GPS | Polígonos + evidencia EUDR + generación de DDS | P1 |
+| **Mass balance / identidad / segregación** (Fairtrade/RA/Orgánico) | ❌ | Motor de reconciliación por certificación | P1 |
+| **CLMRS + salarios justos + EPP** (evidencia debida diligencia — Farmforce/RedEarthOne) | 🟠 base laboral en `l10n_ec_hr_*` | Evidencia social de campo enlazada a lotes | P1 |
+| **Control de rendimiento anti-infiltración** (Barry Callebaut: volumen esperado vs real por parcela) | ❌ | Regla de consistencia cosecha/área/edad | P1 |
+| Registro de actividades (poda, fertilización, scouting) | 🟠 MAGAP BPA `protocol_items` free-text | Estructurar por lote/árbol | P1 |
+| Analytics: seed vs grafted, underperformer alerts, variety ranking (CacaoX) | 🟠 datos en tree/harvest | Reportes + alertas | P1 |
+| Offline mode (field data collection — todos) | ❌ | Captura offline (bridge SFT o app) | P1 |
+| Plagas: black pod, swollen shoot, frosty pod, escoba de bruja, capsid (RedEarthOne) | 🟠 `cacao.health` (moniliasis, escoba, phytophthora, borer) | Ampliar catálogo (P1, ver gap R5 §2.4) | P1 |
+| Valoración de activos biológicos + renovación (RedEarthOne) | ❌ | MEDIO | P2 |
+| Moon phase windows (CacaoX) | ❌ | BAJO | P3 |
 
 ### 2.3 Especificación funcional — Módulo Cacao (`l10n_ec_cacao`)
 
@@ -493,9 +671,9 @@ D2. Integration tests:
 
 ### Lo que los 4 benchmarks demuestran:
 
-1. **Banano (FertiGlobal)**: El manejo por ETAPA FENOLÓGICA es el core. Sin esto, no hay programación agronómica real. Necesitamos: plot → growth stage → treatment plan → harvest → yield.
+1. **Banano (11 referencias: FARMS, BanaNext, FarmERP, XASS, Cropin, AGRIVI, SAP RSM, Farmsoft, XportPlan, Itern + FertiGlobal)**: el core es el manejo por ETAPA FENOLÓGICA (hasta 9 etapas) + la cadena EMPACADORA (perfil de racimo → pesaje → pallet SSCC → contenedor) + pronóstico 9–15 semanas + cumplimiento de exportación (GlobalG.A.P./RA/MRL por mercado). Necesitamos: plot → growth stage (9) → enfunde → treatment plan → harvest → packhouse → pallet/container → certification/MRL.
 
-2. **Cacao (CacaoX)**: El QR POR ÁRBOL + analytics de productividad es lo que separa un "ERP genérico" de un "sistema de precisión agrícola". Necesitamos: tree QR → harvest per tree → variety analytics → underperformer alerts.
+2. **Cacao (20+ referencias: AtSource/OFIS, Katchilè+CocoaWise+CocoaTrace, Koltiva, TraceX, Sourcemap, Meridia, SourceTrace, Farmforce, RedEarthOne + CacaoX)**: el core es (a) QR POR ÁRBOL + analytics de productividad (CacaoX) y (b) el PROCESO POST-COSECHA de clase mundial — fermentación (volteos, temperatura, pH), secado (humedad 6–8%, ≤60°C), cut test de 300 granos (ISO) — más EUDR (polígonos, DDS vía TRACES, HS 1801), código de barra por bolsa, mass balance y control de rendimiento anti-infiltración. Necesitamos: tree QR → harvest per tree → **processing (fermentación/secado)** → **quality (cut test)** → lot barcode → EUDR/DDS → variety analytics.
 
 3. **Café (FoodReady benchmark)**: La TRAZABILIDAD + % MERMA + QUALITY CONTROL son los 3 pilares. Sin mock recall <30 min y sin % merma en BOM, no hay compliance serio. Necesitamos: coffee lot → quality → roasting batch (with shrinkage) → traceability chain → mock recall.
 

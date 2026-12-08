@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Banana phenological stages (FertiGlobal CMP benchmark). -->
+        <record id="stage_planting" model="l10n_ec.banana.growth.stage">
+            <field name="name">Siembra</field>
+            <field name="code">planting</field>
+            <field name="sequence">10</field>
+            <field name="days_from_planting">0</field>
+            <field name="duration_days">30</field>
+        </record>
+        <record id="stage_vegetative" model="l10n_ec.banana.growth.stage">
+            <field name="name">Desarrollo Vegetativo</field>
+            <field name="code">vegetative</field>
+            <field name="sequence">20</field>
+            <field name="days_from_planting">30</field>
+            <field name="duration_days">150</field>
+        </record>
+        <record id="stage_flowering" model="l10n_ec.banana.growth.stage">
+            <field name="name">Floración</field>
+            <field name="code">flowering</field>
+            <field name="sequence">30</field>
+            <field name="days_from_planting">180</field>
+            <field name="duration_days">60</field>
+        </record>
+        <record id="stage_filling" model="l10n_ec.banana.growth.stage">
+            <field name="name">Llenado</field>
+            <field name="code">filling</field>
+            <field name="sequence">40</field>
+            <field name="days_from_planting">240</field>
+            <field name="duration_days">60</field>
+        </record>
+        <record id="stage_harvest" model="l10n_ec.banana.growth.stage">
+            <field name="name">Cosecha</field>
+            <field name="code">harvest</field>
+            <field name="sequence">50</field>
+            <field name="days_from_planting">300</field>
+            <field name="duration_days">65</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Ecuadorian cacao varieties (INIAP / MAGAP reference). -->
+        <record id="variety_ccn51" model="l10n_ec.cacao.variety">
+            <field name="name">CCN-51</field>
+            <field name="code">ccn51</field>
+            <field name="propagation">graft</field>
+            <field name="productive_years">2.0</field>
+        </record>
+        <record id="variety_nacional" model="l10n_ec.cacao.variety">
+            <field name="name">Nacional (Arriba)</field>
+            <field name="code">nacional</field>
+            <field name="propagation">seed</field>
+            <field name="productive_years">3.0</field>
+        </record>
+        <record id="variety_trinitario" model="l10n_ec.cacao.variety">
+            <field name="name">Trinitario</field>
+            <field name="code">trinitario</field>
+            <field name="propagation">seed</field>
+            <field name="productive_years">3.0</field>
+        </record>
+    </data>
+</odoo>

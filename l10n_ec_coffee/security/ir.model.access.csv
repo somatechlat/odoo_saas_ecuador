@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_coffee_lot_user,coffee.lot user,model_l10n_ec_coffee_lot,base.group_user,1,1,1,0
+access_coffee_lot_manager,coffee.lot manager,model_l10n_ec_coffee_lot,base.group_system,1,1,1,1
+access_coffee_quality_user,coffee.quality user,model_l10n_ec_coffee_quality,base.group_user,1,1,1,0
+access_coffee_quality_manager,coffee.quality manager,model_l10n_ec_coffee_quality,base.group_system,1,1,1,1
+access_coffee_roasting_user,coffee.roasting user,model_l10n_ec_coffee_roasting,base.group_user,1,1,1,0
+access_coffee_roasting_manager,coffee.roasting manager,model_l10n_ec_coffee_roasting,base.group_system,1,1,1,1
+access_coffee_traceability_user,coffee.traceability user,model_l10n_ec_coffee_traceability,base.group_user,1,1,1,0
+access_coffee_traceability_manager,coffee.traceability manager,model_l10n_ec_coffee_traceability,base.group_system,1,1,1,1

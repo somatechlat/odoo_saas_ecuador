@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_banana_growth_stage_user,banana.growth.stage user,model_l10n_ec_banana_growth_stage,base.group_user,1,0,0,0
+access_banana_growth_stage_manager,banana.growth.stage manager,model_l10n_ec_banana_growth_stage,base.group_system,1,1,1,1
+access_banana_treatment_user,banana.treatment user,model_l10n_ec_banana_treatment,base.group_user,1,1,1,0
+access_banana_treatment_manager,banana.treatment manager,model_l10n_ec_banana_treatment,base.group_system,1,1,1,1
+access_banana_harvest_user,banana.harvest user,model_l10n_ec_banana_harvest,base.group_user,1,1,1,0
+access_banana_harvest_manager,banana.harvest manager,model_l10n_ec_banana_harvest,base.group_system,1,1,1,1
+access_banana_pest_user,banana.pest user,model_l10n_ec_banana_pest,base.group_user,1,1,1,0
+access_banana_pest_manager,banana.pest manager,model_l10n_ec_banana_pest,base.group_system,1,1,1,1

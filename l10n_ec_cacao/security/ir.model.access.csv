@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_cacao_variety_user,cacao.variety user,model_l10n_ec_cacao_variety,base.group_user,1,0,0,0
+access_cacao_variety_manager,cacao.variety manager,model_l10n_ec_cacao_variety,base.group_system,1,1,1,1
+access_cacao_tree_user,cacao.tree user,model_l10n_ec_cacao_tree,base.group_user,1,1,1,0
+access_cacao_tree_manager,cacao.tree manager,model_l10n_ec_cacao_tree,base.group_system,1,1,1,1
+access_cacao_harvest_user,cacao.harvest user,model_l10n_ec_cacao_harvest,base.group_user,1,1,1,0
+access_cacao_harvest_manager,cacao.harvest manager,model_l10n_ec_cacao_harvest,base.group_system,1,1,1,1
+access_cacao_health_user,cacao.health user,model_l10n_ec_cacao_health,base.group_user,1,1,1,0
+access_cacao_health_manager,cacao.health manager,model_l10n_ec_cacao_health,base.group_system,1,1,1,1

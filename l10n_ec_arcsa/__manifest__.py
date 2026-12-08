@@ -29,10 +29,11 @@ Base legal: Reglamento Técnico ARCSA, Ley Orgánica de Salud.
 """,
     "author": "Somatech.dev",
     "license": "LGPL-3",
-    "depends": ["product", "stock", "l10n_ec_base"],
+    "depends": ["product", "stock", "mail", "l10n_ec_base"],
     "data": [
         "security/ir.model.access.csv",
         "data/arcsa_data.xml",
+        "data/arcsa_cron.xml",
         "views/arcsa_views.xml",
     ],
     "installable": True,

@@ -37,10 +37,11 @@ Acuerdos Ministeriales MAATE.
 """,
     "author": "Somatech.dev",
     "license": "LGPL-3",
-    "depends": ["product", "stock", "l10n_ec_base"],
+    "depends": ["product", "stock", "mail", "l10n_ec_base"],
     "data": [
         "security/ir.model.access.csv",
         "data/environmental_data.xml",
+        "data/environmental_cron.xml",
         "views/environmental_views.xml",
     ],
     "installable": True,

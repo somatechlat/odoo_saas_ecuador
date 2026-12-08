@@ -179,3 +179,57 @@ class TestEmployeeLoans(TransactionCase):
         first._l10n_ec_mark_paid()
         self.assertTrue(first.paid)
         self.assertTrue(first.paid_date)
+
+    # ==================================================================
+    # Tests: F-03 parámetros de configuración
+    # ==================================================================
+    def test_15_rate_bounds_read_from_params(self):
+        """Los rangos BIESS se leen de los parámetros configurables."""
+        ICP = self.env["ir.config_parameter"].sudo()
+        ICP.set_param("l10n_ec.biess_quirografario_min_rate", "7.00")
+        with self.assertRaises(ValidationError):
+            self._make_loan(
+                loan_type="quirografario_biess",
+                annual_interest_rate=6.8,
+                term_months=12,
+            )
+
+    def test_16_max_quota_percent_default_from_param(self):
+        """El tope de cuota por defecto lee l10n_ec.biess_max_quota_percent."""
+        ICP = self.env["ir.config_parameter"].sudo()
+        ICP.set_param("l10n_ec.biess_max_quota_percent", "25.0")
+        loan = self._make_loan()
+        self.assertAlmostEqual(loan.max_quota_percent, 25.0)
+
+    # ==================================================================
+    # Tests: F-01 cron de vencimientos
+    # ==================================================================
+    def test_17_cron_settles_fully_paid_expired_loan(self):
+        """Préstamo vencido con todas las cuotas pagadas se cierra."""
+        loan = self._make_loan(date_start="2020-01-01", term_months=3)
+        loan._l10n_ec_activate()
+        for installment in loan.installment_ids:
+            installment._l10n_ec_mark_paid()
+        loan._l10n_ec_check_expirations()
+        self.assertEqual(loan.state, "paid")
+
+    def test_18_cron_alerts_overdue_installments(self):
+        """Cuotas vencidas generan actividad para el responsable."""
+        Activity = self.env["mail.activity"].sudo()
+        loan = self._make_loan(date_start="2020-01-01", term_months=3)
+        loan._l10n_ec_activate()
+        loan._l10n_ec_check_expirations()
+        self.assertEqual(loan.state, "active")
+        model = self.env["ir.model"]._get("l10n_ec.employee.loan")
+        activities = Activity.search([
+            ("res_model_id", "=", model.id),
+            ("res_id", "=", loan.id),
+        ])
+        self.assertTrue(activities)
+
+    def test_19_settle_rejects_unpaid_installments(self):
+        """No se puede cerrar con cuotas pendientes."""
+        loan = self._make_loan(term_months=3)
+        loan._l10n_ec_activate()
+        with self.assertRaises(ValidationError):
+            loan._l10n_ec_settle()

@@ -33,10 +33,11 @@ Base legal: Res. BCU, convenios bancarios.
 """,
     "author": "Somatech.dev",
     "license": "LGPL-3",
-    "depends": ["account", "l10n_ec_base"],
+    "depends": ["account", "mail", "l10n_ec_base", "l10n_ec_sut"],
     "data": [
         "security/ir.model.access.csv",
         "data/banking_formats_data.xml",
+        "data/banking_formats_cron.xml",
         "views/banking_formats_views.xml",
     ],
     "installable": True,

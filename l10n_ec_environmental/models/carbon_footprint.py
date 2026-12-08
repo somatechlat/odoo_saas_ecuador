@@ -65,7 +65,11 @@ class L10nEcCarbonFootprint(models.Model):
     )
     reduction_target_percent = fields.Float(
         "Meta de Reducción (%)",
-        help="Porcentaje de reducción respecto al año base.",
+        default=lambda self: float(
+            self.env["ir.config_parameter"].sudo().get_param(
+                "l10n_ec.carbon_reduction_target_percent", "5.0") or 5.0),
+        help="Porcentaje de reducción respecto al año base.  Valor por "
+             "defecto: parámetro l10n_ec.carbon_reduction_target_percent.",
     )
     reduction_achieved_percent = fields.Float(
         "Reducción Lograda (%)",

@@ -8,7 +8,12 @@ Sistema de amortización francés (cuota fija).
 from odoo import models, fields, api, _
 from odoo.exceptions import ValidationError
 from datetime import date
-import math
+
+from . import loan_amortization
+
+# Tipos BIESS: el tope de cuota (30% de los haberes líquidos) es una
+# política BIESS vigente (Manual de Crédito) y aplica a estos tipos.
+BIESS_LOAN_TYPES = ("quirografario_biess", "hipotecario_biess")
 
 
 class L10nEcEmployeeLoan(models.Model):
@@ -76,9 +81,18 @@ class L10nEcEmployeeLoan(models.Model):
     )
     max_quota_percent = fields.Float(
         "Tope de Cuota (%) del Salario Neto",
-        default=30.0,
-        help="Política BIESS vigente: la cuota no puede exceder 30% del "
-             "salario neto del trabajador.",
+        default=lambda self: float(
+            self.env["ir.config_parameter"].sudo().get_param(
+                "l10n_ec.biess_max_quota_percent", "30.0") or 30.0),
+        help="Política BIESS vigente: la cuota no puede exceder el porcentaje "
+             "configurado (parámetro l10n_ec.biess_max_quota_percent, "
+             "defecto 30%) del salario neto del trabajador.",
+    )
+    user_id = fields.Many2one(
+        "res.users",
+        "Responsable",
+        default=lambda self: self.env.user,
+        help="Usuario responsable de gestionar el préstamo y sus alertas.",
     )
 
     # --- Estado ---
@@ -143,13 +157,11 @@ class L10nEcEmployeeLoan(models.Model):
             if rec.principal_amount <= 0 or rec.term_months <= 0:
                 rec.monthly_payment = 0.0
                 continue
-            r = rec.annual_interest_rate / 100.0 / 12.0
-            n = rec.term_months
-            if r == 0:
-                rec.monthly_payment = rec.principal_amount / n
-            else:
-                factor = (1 + r) ** n
-                rec.monthly_payment = rec.principal_amount * (r * factor) / (factor - 1)
+            rec.monthly_payment = loan_amortization.french_monthly_payment(
+                rec.principal_amount,
+                rec.annual_interest_rate,
+                rec.term_months,
+            )
 
     @api.depends("principal_amount", "monthly_payment", "term_months")
     def _compute_totals(self):
@@ -189,36 +201,84 @@ class L10nEcEmployeeLoan(models.Model):
 
     @api.constrains("annual_interest_rate", "loan_type")
     def _check_interest_rate(self):
+        # BIESS: quirografario y hipotecario con rangos configurables
+        # (parámetros l10n_ec.biess_* con valores por defecto BIESS).
+        ICP = self.env["ir.config_parameter"].sudo()
+        quiro_min = float(ICP.get_param(
+            "l10n_ec.biess_quirografario_min_rate", "6.50") or 6.50)
+        quiro_max = float(ICP.get_param(
+            "l10n_ec.biess_quirografario_max_rate", "12.99") or 12.99)
+        hipo_min = float(ICP.get_param(
+            "l10n_ec.biess_hipotecario_min_rate", "2.99") or 2.99)
+        hipo_max = float(ICP.get_param(
+            "l10n_ec.biess_hipotecario_max_rate", "8.74") or 8.74)
         for rec in self:
             if rec.annual_interest_rate < 0:
                 raise ValidationError(
                     _("La tasa de interés no puede ser negativa.")
                 )
-            # BIESS: quirografario 6.50-12.99%, hipotecario 2.99-8.74%
             if rec.loan_type == "quirografario_biess":
-                if rec.annual_interest_rate < 6.50 or rec.annual_interest_rate > 12.99:
+                if not (quiro_min <= rec.annual_interest_rate <= quiro_max):
                     raise ValidationError(
-                        _("BIESS: la tasa quirografaria está entre 6.50%% "
-                          "y 12.99%%.  Ingresada: %s%%.") % rec.annual_interest_rate
+                        _("BIESS: la tasa quirografaria está entre %s%% "
+                          "y %s%%.  Ingresada: %s%%.")
+                        % (quiro_min, quiro_max, rec.annual_interest_rate)
                     )
             if rec.loan_type == "hipotecario_biess":
-                if rec.annual_interest_rate < 2.99 or rec.annual_interest_rate > 8.74:
+                if not (hipo_min <= rec.annual_interest_rate <= hipo_max):
                     raise ValidationError(
-                        _("BIESS: la tasa hipotecaria está entre 2.99%% "
-                          "y 8.74%%.  Ingresada: %s%%.") % rec.annual_interest_rate
+                        _("BIESS: la tasa hipotecaria está entre %s%% "
+                          "y %s%%.  Ingresada: %s%%.")
+                        % (hipo_min, hipo_max, rec.annual_interest_rate)
                     )
 
-    def _check_quota_limit(self, net_salary):
-        """BIESS: cuota no puede exceder 30% del salario neto."""
+    @api.constrains("max_quota_percent", "loan_type")
+    def _check_max_quota_percent(self):
+        """BIESS: el tope de cuota no puede exceder el 30% de los haberes
+        líquidos (política BIESS vigente — Manual de Crédito).
+
+        El campo es de solo lectura para tipos BIESS en la vista, y esta
+        restricción lo blinda también contra escrituras vía API/ORM: un
+        usuario no puede elevar el tope al 90% para evadir el control de
+        cuota.
+        """
+        for rec in self:
+            if rec.loan_type in BIESS_LOAN_TYPES and not (
+                0 < rec.max_quota_percent <= 30.0
+            ):
+                raise ValidationError(
+                    _("BIESS: el tope de cuota debe estar entre 0%% y 30%% "
+                      "de los haberes líquidos.  Ingresado: %s%%.")
+                    % rec.max_quota_percent
+                )
+
+    @api.onchange("loan_type")
+    def _onchange_loan_type_quota(self):
+        """Los tipos BIESS quedan fijados en el tope legal del 30%."""
+        for rec in self:
+            if rec.loan_type in BIESS_LOAN_TYPES:
+                rec.max_quota_percent = 30.0
+
+    def _check_quota_limit(self, net_salary, other_quota=0.0):
+        """BIESS: la cuota no puede exceder el tope del salario neto.
+
+        ``other_quota`` suma las cuotas mensuales de los DEMÁS préstamos
+        activos del empleado: el tope se evalúa sobre el descuento total
+        por préstamos, no sobre la cuota del préstamo individual.
+        """
         self.ensure_one()
+        total_quota = self.monthly_payment + other_quota
         if net_salary > 0:
             max_quota = net_salary * self.max_quota_percent / 100.0
-            if self.monthly_payment > max_quota:
+            if total_quota > max_quota:
                 raise ValidationError(
-                    _("BIESS: la cuota mensual ($%s) excede el %s%% "
-                      "del salario neto ($%s).  Tope: $%s.")
+                    _("BIESS: el descuento total por préstamos ($%s = cuota "
+                      "$%s + otros préstamos $%s) excede el %s%% de los "
+                      "haberes líquidos ($%s).  Tope: $%s.")
                     % (
+                        total_quota,
                         self.monthly_payment,
+                        other_quota,
                         self.max_quota_percent,
                         net_salary,
                         max_quota,
@@ -229,36 +289,93 @@ class L10nEcEmployeeLoan(models.Model):
     # ==================================================================
     # Métodos
     # ==================================================================
+    def _l10n_ec_get_net_salary(self):
+        """Haberes líquidos del empleado para el control de cuota.
+
+        Fuente primaria: ``net_wage`` de la última nómina procesada
+        (``l10n_ec.payslip``).  Sin nómina: salario del contrato más
+        reciente.  Devuelve 0.0 si no hay forma de verificarlo.
+        """
+        self.ensure_one()
+        slip = self.env["l10n_ec.payslip"].sudo().search(
+            [("employee_id", "=", self.employee_id.id)],
+            order="date_end desc, id desc",
+            limit=1,
+        )
+        if slip and slip.net_wage > 0:
+            return slip.net_wage
+        contract = self.env["hr.contract"].sudo().search(
+            [("employee_id", "=", self.employee_id.id)],
+            order="date_start desc, id desc",
+            limit=1,
+        )
+        return contract.wage if contract else 0.0
+
+    def _l10n_ec_other_active_quota(self):
+        """Suma de las cuotas mensuales de los demás préstamos activos del
+        empleado (la capacidad de endeudamiento considera todos los
+        descuentos por préstamos, no solo el préstamo nuevo)."""
+        self.ensure_one()
+        others = self.search([
+            ("employee_id", "=", self.employee_id.id),
+            ("state", "=", "active"),
+            ("id", "!=", self.id),
+        ])
+        return sum(others.mapped("monthly_payment"))
+
     def _l10n_ec_approve(self):
         self.ensure_one()
         self.state = "approved"
 
     def _l10n_ec_activate(self):
-        """Activa el préstamo y genera tabla de amortización."""
+        """Activa el préstamo y genera tabla de amortización.
+
+        ANTES de activar se verifica el tope de cuota (BIESS: 30% de los
+        haberes líquidos) sobre el descuento TOTAL por préstamos del
+        empleado, incluidas las cuotas de los demás préstamos activos.
+        Para tipos BIESS la activación sin haberes líquidos verificables
+        se rechaza: no se puede certificar el tope legal sin salario.
+        """
         self.ensure_one()
+        net_salary = self._l10n_ec_get_net_salary()
+        if net_salary > 0:
+            self._check_quota_limit(
+                net_salary, self._l10n_ec_other_active_quota()
+            )
+        elif self.loan_type in BIESS_LOAN_TYPES:
+            raise ValidationError(
+                _("BIESS: no se puede activar el préstamo sin haberes "
+                  "líquidos verificables (nómina procesada o contrato "
+                  "vigente) para controlar el tope de cuota del %s%%.")
+                % self.max_quota_percent
+            )
         self.state = "active"
         self._l10n_ec_generate_installments()
 
     def _l10n_ec_generate_installments(self):
-        """Genera la tabla de amortización (sistema francés)."""
+        """Genera la tabla de amortización (sistema francés).
+
+        La última cuota absorbe el residuo de redondeo: su capital es el
+        saldo insoluto previo redondeado y el saldo final queda en 0.00
+        (ver ``loan_amortization.amortization_rows``).
+        """
         self.ensure_one()
         self.installment_ids.unlink()
-        r = self.annual_interest_rate / 100.0 / 12.0
-        n = self.term_months
-        balance = self.principal_amount
+        rows = loan_amortization.amortization_rows(
+            self.principal_amount,
+            self.annual_interest_rate,
+            self.term_months,
+        )
         installment_vals = []
-        for i in range(1, n + 1):
-            interest = balance * r
-            capital = self.monthly_payment - interest
-            balance -= capital
+        for row in rows:
             installment_vals.append({
                 "loan_id": self.id,
-                "sequence": i,
-                "due_date": self._installment_date(i),
-                "capital_amount": round(capital, 2),
-                "interest_amount": round(interest, 2),
-                "total_payment": round(self.monthly_payment, 2),
-                "remaining_balance": round(max(0, balance), 2),
+                "sequence": row["sequence"],
+                "due_date": self._installment_date(row["sequence"]),
+                "capital_amount": row["capital_amount"],
+                "interest_amount": row["interest_amount"],
+                "total_payment": row["total_payment"],
+                "remaining_balance": row["remaining_balance"],
             })
         self.env["l10n_ec.loan.installment"].create(installment_vals)
 
@@ -273,3 +390,75 @@ class L10nEcEmployeeLoan(models.Model):
     def _l10n_ec_cancel(self):
         self.ensure_one()
         self.state = "cancelled"
+
+    def _l10n_ec_settle(self):
+        """Cierra el préstamo como pagado (todas las cuotas canceladas)."""
+        self.ensure_one()
+        unpaid = self.installment_ids.filtered(lambda i: not i.paid)
+        if unpaid:
+            raise ValidationError(
+                _("No se puede cerrar el préstamo: hay %d cuota(s) "
+                  "pendiente(s) de pago.") % len(unpaid)
+            )
+        self.state = "paid"
+
+    def _l10n_ec_notify_responsible(self, summary, note=""):
+        """Programa una ``mail.activity`` para el responsable (sin duplicados)."""
+        self.ensure_one()
+        responsible = self.user_id or self.create_uid or self.env.user
+        model = self.env["ir.model"]._get(self._name)
+        Activity = self.env["mail.activity"].sudo()
+        existing = Activity.search([
+            ("res_model_id", "=", model.id),
+            ("res_id", "=", self.id),
+            ("summary", "=", summary),
+        ], limit=1)
+        if existing:
+            return existing
+        activity_type = self.env.ref(
+            "mail.mail_activity_data_todo", raise_if_not_found=False)
+        return Activity.create({
+            "activity_type_id": activity_type.id if activity_type else False,
+            "res_model_id": model.id,
+            "res_id": self.id,
+            "user_id": responsible.id,
+            "summary": summary,
+            "note": note,
+            "date_deadline": fields.Date.context_today(self),
+        })
+
+    def _l10n_ec_check_expirations(self):
+        """Cron diario: alerta préstamos y cuotas vencidas.
+
+        * ``date_end`` < hoy con estado ``active``:
+            - todas las cuotas pagadas → estado ``paid`` (cierre);
+            - cuotas pendientes → ``mail.activity`` al responsable.
+        * Cuotas con ``due_date`` < hoy y sin pagar (préstamo ``active``)
+          → ``mail.activity`` al responsable.
+        """
+        today = fields.Date.context_today(self)
+        for loan in self.search([("date_end", "<", today), ("state", "=", "active")]):
+            unpaid = loan.installment_ids.filtered(lambda i: not i.paid)
+            if not unpaid:
+                loan._l10n_ec_settle()
+            else:
+                loan._l10n_ec_notify_responsible(
+                    _("Préstamo vencido con cuotas pendientes: %s") % loan.display_name,
+                    _("El préstamo %s venció el %s con %d cuota(s) "
+                      "pendiente(s) de pago.")
+                    % (loan.display_name, loan.date_end, len(unpaid)),
+                )
+        installments = self.env["l10n_ec.loan.installment"].search([
+            ("due_date", "<", today),
+            ("paid", "=", False),
+            ("loan_id.state", "=", "active"),
+        ])
+        for installment in installments:
+            installment.loan_id._l10n_ec_notify_responsible(
+                _("Cuota vencida: %s #%s")
+                % (installment.loan_id.display_name, installment.sequence),
+                _("La cuota %s del préstamo %s venció el %s (monto: %s).")
+                % (installment.sequence, installment.loan_id.display_name,
+                   installment.due_date, installment.total_payment),
+            )
+        return True

@@ -202,3 +202,47 @@ class TestBankingFormats(TransactionCase):
         batch.line_ids[0].beneficiary_id_number = ""
         with self.assertRaises(ValidationError):
             batch._l10n_ec_validate()
+
+    # ==================================================================
+    # Tests: F-01 cron de lotes vencidos
+    # ==================================================================
+    def test_13_cron_alerts_stale_batches(self):
+        """Lotes con fecha valor vencida sin confirmar generan actividad."""
+        Activity = self.env["mail.activity"].sudo()
+        fmt = self._make_format()
+        batch = self.PaymentBatch.create({
+            "company_id": self.company.id,
+            "bank_format_id": fmt.id,
+            "payment_type": "vendor",
+            "date": "2020-01-15",
+        })
+        self.BatchLine.create({
+            "batch_id": batch.id,
+            "sequence": 1,
+            "beneficiary_id_number": "1713488185001",
+            "beneficiary_name": "Proveedor Test",
+            "amount": 1500.0,
+        })
+        batch._l10n_ec_generate_file()
+        batch._l10n_ec_check_expirations()
+        model = self.env["ir.model"]._get("l10n_ec.payment.batch")
+        activities = Activity.search([
+            ("res_model_id", "=", model.id),
+            ("res_id", "=", batch.id),
+        ])
+        self.assertTrue(activities)
+
+    def test_14_cron_skips_confirmed_batches(self):
+        """Lotes confirmados no generan alertas."""
+        Activity = self.env["mail.activity"].sudo()
+        batch = self._make_batch(date="2020-01-15")
+        batch._l10n_ec_generate_file()
+        batch._l10n_ec_mark_sent()
+        batch._l10n_ec_mark_confirmed()
+        batch._l10n_ec_check_expirations()
+        model = self.env["ir.model"]._get("l10n_ec.payment.batch")
+        activities = Activity.search([
+            ("res_model_id", "=", model.id),
+            ("res_id", "=", batch.id),
+        ])
+        self.assertFalse(activities)

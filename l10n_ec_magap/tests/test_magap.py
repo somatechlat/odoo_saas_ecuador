@@ -17,7 +17,16 @@ class TestMagap(TransactionCase):
         self.PhysCert = self.env["l10n_ec.phytosanitary.certificate"]
         self.BPA = self.env["l10n_ec.good.agricultural.practices"]
         self.Product = self.env["product.template"]
+        self.Activity = self.env["mail.activity"].sudo()
+        self.ICP = self.env["ir.config_parameter"].sudo()
         self.product = self.Product.create({"name": "Planta Medicinal"})
+
+    def _activities(self, record):
+        model = self.env["ir.model"]._get(record._name)
+        return self.Activity.search([
+            ("res_model_id", "=", model.id),
+            ("res_id", "=", record.id),
+        ])
 
     def _make_producer(self, **kw):
         vals = {
@@ -100,6 +109,54 @@ class TestMagap(TransactionCase):
         })
         cert._l10n_ec_register_inspection("approved", "Ing. Pérez")
         self.assertEqual(cert.inspection_result, "approved")
+        self.assertEqual(cert.state, "inspected")
+
+    def test_07b_phytosanitary_workflow_states_persist(self):
+        """F-02: los estados de flujo no se pierden."""
+        prod = self._make_producer()
+        cert = self.PhysCert.create({
+            "producer_id": prod.id,
+            "product_id": self.product.id,
+            "destination_country": "Japón",
+            "issue_date": "2026-01-01",
+            "expiry_date": "2026-12-31",
+        })
+        self.assertEqual(cert.state, "draft")
+        cert._l10n_ec_request()
+        cert.invalidate_recordset()
+        self.assertEqual(cert.state, "requested")
+        cert._l10n_ec_issue("CF-2026-001")
+        cert.invalidate_recordset()
+        self.assertEqual(cert.state, "issued")
+        self.assertEqual(cert.certificate_number, "CF-2026-001")
+
+    def test_07c_phytosanitary_default_validity_from_param(self):
+        """F-03: la vigencia por defecto usa magap_certificate_validity_months."""
+        self.ICP.set_param("l10n_ec.magap_certificate_validity_months", "12")
+        prod = self._make_producer()
+        cert = self.PhysCert.create({
+            "producer_id": prod.id,
+            "product_id": self.product.id,
+            "destination_country": "Japón",
+            "issue_date": datetime.date.today(),
+        })
+        expected = datetime.date.today() + datetime.timedelta(days=365)
+        self.assertLess(abs((cert.expiry_date - expected).days), 5)
+
+    def test_07d_phytosanitary_expired_cron(self):
+        """El cron marca vencidos y alerta al responsable."""
+        prod = self._make_producer()
+        cert = self.PhysCert.create({
+            "producer_id": prod.id,
+            "product_id": self.product.id,
+            "destination_country": "Japón",
+            "issue_date": "2024-01-01",
+            "expiry_date": "2025-01-01",
+        })
+        cert._l10n_ec_issue("CF-2024-001")
+        cert._l10n_ec_check_expirations()
+        self.assertEqual(cert.state, "expired")
+        self.assertTrue(self._activities(cert))
 
     # ==================================================================
     # Tests: BPA
@@ -128,7 +185,7 @@ class TestMagap(TransactionCase):
             })
 
     def test_10_bpa_audit_pass(self):
-        """BPA: auditoría aprobada con 85%."""
+        """BPA: auditoría aprobada con 85% certifica."""
         prod = self._make_producer()
         bpa = self.BPA.create({
             "producer_id": prod.id,
@@ -137,7 +194,58 @@ class TestMagap(TransactionCase):
             "audit_score": 85.0,
             "audit_result": "approved",
         })
+        self.assertEqual(bpa.state, "draft")
+        bpa._l10n_ec_register_audit(85.0, "approved")
         self.assertEqual(bpa.state, "certified")
+
+    def test_10b_bpa_min_score_param(self):
+        """F-03: el mínimo BPA se lee de l10n_ec.bpa_min_score."""
+        self.ICP.set_param("l10n_ec.bpa_min_score", "90.0")
+        prod = self._make_producer()
+        bpa = self.BPA.create({
+            "producer_id": prod.id,
+            "certification_date": "2026-01-01",
+            "expiry_date": "2027-01-01",
+            "audit_score": 85.0,
+        })
+        with self.assertRaises(ValidationError):
+            bpa._l10n_ec_register_audit(85.0, "approved")
+
+    def test_10c_bpa_workflow_states_persist(self):
+        """F-02: los estados de flujo no se pierden."""
+        prod = self._make_producer()
+        bpa = self.BPA.create({
+            "producer_id": prod.id,
+            "certification_date": "2026-01-01",
+            "expiry_date": "2027-01-01",
+        })
+        bpa._l10n_ec_start_implementation()
+        bpa.invalidate_recordset()
+        self.assertEqual(bpa.state, "in_progress")
+
+    def test_10d_bpa_expired_cron(self):
+        """El cron marca vencidos y alerta al responsable."""
+        prod = self._make_producer()
+        bpa = self.BPA.create({
+            "producer_id": prod.id,
+            "certification_date": "2024-01-01",
+            "expiry_date": "2025-01-01",
+        })
+        bpa._l10n_ec_register_audit(92.0, "approved", "Auditor X")
+        bpa._l10n_ec_check_expirations()
+        self.assertEqual(bpa.state, "expired")
+        self.assertTrue(self._activities(bpa))
+
+    def test_10e_bpa_default_validity_from_param(self):
+        """F-03: la vigencia por defecto usa magap_certificate_validity_months."""
+        self.ICP.set_param("l10n_ec.magap_certificate_validity_months", "12")
+        prod = self._make_producer()
+        bpa = self.BPA.create({
+            "producer_id": prod.id,
+            "certification_date": datetime.date.today(),
+        })
+        expected = datetime.date.today() + datetime.timedelta(days=365)
+        self.assertLess(abs((bpa.expiry_date - expected).days), 5)
 
     def test_11_bpa_dates(self):
         """Fechas BPA validadas."""

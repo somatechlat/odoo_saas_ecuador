@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- F-01: cron diario de vencimientos MAATE (no existía ninguno) -->
+    <record id="cron_environmental_registration_expiry" model="ir.cron">
+        <field name="name">MAATE: alertar vencimientos de registro ambiental</field>
+        <field name="model_id" ref="model_l10n_ec_environmental_registration"/>
+        <field name="state">code</field>
+        <field name="code">model._l10n_ec_check_expirations()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+    <!-- F-03: la frecuencia de reporte ANHA (l10n_ec.water_report_frequency)
+         define la fecha límite de cada período de uso de agua -->
+    <record id="cron_environmental_water_report_deadlines" model="ir.cron">
+        <field name="name">MAATE: alertar reportes ANHA de uso de agua vencidos</field>
+        <field name="model_id" ref="model_l10n_ec_water_usage"/>
+        <field name="state">code</field>
+        <field name="code">model._l10n_ec_check_expirations()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+</odoo>

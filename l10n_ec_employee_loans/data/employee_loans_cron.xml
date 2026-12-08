@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- F-01: cron diario de vencimientos de préstamos (no existía ninguno) -->
+    <record id="cron_employee_loans_expiry" model="ir.cron">
+        <field name="name">Préstamos Empleados: alertar vencimientos y cuotas vencidas</field>
+        <field name="model_id" ref="model_l10n_ec_employee_loan"/>
+        <field name="state">code</field>
+        <field name="code">model._l10n_ec_check_expirations()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+</odoo>

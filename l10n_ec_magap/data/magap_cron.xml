@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- F-01: cron diario de vencimientos MAGAP (no existía ninguno) -->
+    <record id="cron_magap_bpa_expiry" model="ir.cron">
+        <field name="name">MAGAP: alertar vencimientos de certificados BPA</field>
+        <field name="model_id" ref="model_l10n_ec_good_agricultural_practices"/>
+        <field name="state">code</field>
+        <field name="code">model._l10n_ec_check_expirations()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+    <record id="cron_magap_phytosanitary_expiry" model="ir.cron">
+        <field name="name">MAGAP: alertar vencimientos de certificados fitosanitarios</field>
+        <field name="model_id" ref="model_l10n_ec_phytosanitary_certificate"/>
+        <field name="state">code</field>
+        <field name="code">model._l10n_ec_check_expirations()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+</odoo>

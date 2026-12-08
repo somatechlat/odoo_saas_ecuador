@@ -16,7 +16,16 @@ class TestEnvironmental(TransactionCase):
         self.WasteManifest = self.env["l10n_ec.waste.manifest"]
         self.WaterUsage = self.env["l10n_ec.water.usage"]
         self.CarbonFootprint = self.env["l10n_ec.carbon.footprint"]
+        self.Activity = self.env["mail.activity"].sudo()
+        self.ICP = self.env["ir.config_parameter"].sudo()
         self.company = self.env.company
+
+    def _activities(self, record):
+        model = self.env["ir.model"]._get(record._name)
+        return self.Activity.search([
+            ("res_model_id", "=", model.id),
+            ("res_id", "=", record.id),
+        ])
 
     # ==================================================================
     # Tests: registro ambiental
@@ -39,6 +48,38 @@ class TestEnvironmental(TransactionCase):
         reg._l10n_ec_approve("REG-2026-001")
         self.assertEqual(reg.state, "approved")
         self.assertEqual(reg.registration_number, "REG-2026-001")
+
+    def test_02b_registration_submit_persists(self):
+        """F-02: el estado presentado no se pierde."""
+        reg = self.Registration.create({
+            "activity_name": "Cultivo",
+            "activity_classification": "ii",
+        })
+        reg._l10n_ec_submit()
+        reg.invalidate_recordset()
+        self.assertEqual(reg.state, "submitted")
+
+    def test_02c_registration_expired_cron(self):
+        """El cron marca vencidos y alerta al responsable."""
+        reg = self.Registration.create({
+            "activity_name": "Procesamiento",
+            "activity_classification": "i",
+            "registration_date": "2024-01-01",
+            "expiry_date": "2025-01-01",
+        })
+        reg._l10n_ec_check_expirations()
+        self.assertEqual(reg.state, "expired")
+        self.assertTrue(self._activities(reg))
+
+    def test_02d_registration_manual_state_is_not_lost(self):
+        """F-02: escrituras manuales de state no se pierden."""
+        reg = self.Registration.create({
+            "activity_name": "Cultivo",
+            "activity_classification": "ii",
+        })
+        reg.write({"state": "submitted"})
+        reg.invalidate_recordset()
+        self.assertEqual(reg.state, "submitted")
 
     def test_03_registration_dates(self):
         """Fechas validadas."""
@@ -171,3 +212,62 @@ class TestEnvironmental(TransactionCase):
         cf._l10n_ec_report()
         self.assertEqual(cf.state, "reported")
         self.assertTrue(cf.report_date)
+
+    # ==================================================================
+    # Tests: F-03 parámetros de configuración
+    # ==================================================================
+    def test_14_carbon_target_default_from_param(self):
+        """La meta de reducción por defecto lee el parámetro configurado."""
+        self.ICP.set_param("l10n_ec.carbon_reduction_target_percent", "7.5")
+        cf = self.CarbonFootprint.create({
+            "company_id": self.company.id,
+            "period_year": 2025,
+        })
+        self.assertAlmostEqual(cf.reduction_target_percent, 7.5)
+
+    def test_15_water_report_frequency_param(self):
+        """La frecuencia de reporte ANHA lee el parámetro configurado."""
+        self.ICP.set_param("l10n_ec.water_report_frequency", "quarterly")
+        usage = self.WaterUsage.create({
+            "company_id": self.company.id,
+            "period_year": 2026,
+            "period_month": 3,
+            "water_source": "surface",
+        })
+        self.assertEqual(usage.report_frequency, "quarterly")
+
+    def test_16_water_report_due_date(self):
+        """Fecha límite: fin del mes resultante según la frecuencia."""
+        usage = self.WaterUsage.create({
+            "company_id": self.company.id,
+            "period_year": 2026,
+            "period_month": 1,
+            "water_source": "surface",
+            "report_frequency": "monthly",
+        })
+        self.assertEqual(usage._l10n_ec_report_due_date(),
+                         datetime.date(2026, 2, 28))
+
+    def test_17_water_report_deadline_cron(self):
+        """El cron alerta reportes ANHA vencidos por presentar."""
+        usage = self.WaterUsage.create({
+            "company_id": self.company.id,
+            "period_year": 2020,
+            "period_month": 1,
+            "water_source": "surface",
+            "report_frequency": "monthly",
+        })
+        usage._l10n_ec_check_expirations()
+        self.assertTrue(self._activities(usage))
+        # Con el reporte ya presentado no vuelve a alertar.
+        usage._l10n_ec_report_to_anha()
+        usage2 = self.WaterUsage.create({
+            "company_id": self.company.id,
+            "period_year": 2020,
+            "period_month": 2,
+            "water_source": "surface",
+            "report_frequency": "monthly",
+        })
+        usage2._l10n_ec_report_to_anha()
+        usage2._l10n_ec_check_expirations()
+        self.assertFalse(self._activities(usage2))

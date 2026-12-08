@@ -32,10 +32,11 @@ Base legal: LSS, Res. BIESS, Código del Trabajo Art. 107.
 """,
     "author": "Somatech.dev",
     "license": "LGPL-3",
-    "depends": ["hr_contract", "l10n_ec_hr_payroll"],
+    "depends": ["hr_contract", "mail", "l10n_ec_hr_payroll"],
     "data": [
         "security/ir.model.access.csv",
         "data/employee_loans_data.xml",
+        "data/employee_loans_cron.xml",
         "views/employee_loans_views.xml",
     ],
     "installable": True,

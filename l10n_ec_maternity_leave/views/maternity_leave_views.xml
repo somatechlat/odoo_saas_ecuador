@@ -5,7 +5,7 @@
         <field name="name">l10n_ec.maternity.leave.tree</field>
         <field name="model">l10n_ec.maternity.leave</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="leave_type"/>
                 <field name="date_start"/>
@@ -13,7 +13,7 @@
                 <field name="legal_days"/>
                 <field name="protection_end"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -81,7 +81,7 @@
     <record id="action_maternity_leave" model="ir.actions.act_window">
         <field name="name">Licencias Maternidad/Paternidad</field>
         <field name="res_model">l10n_ec.maternity.leave</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
         <field name="search_view_id" ref="view_maternity_leave_search"/>
     </record>
 

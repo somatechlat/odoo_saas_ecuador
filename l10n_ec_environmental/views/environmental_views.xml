@@ -5,12 +5,12 @@
         <field name="name">l10n_ec.environmental.registration.tree</field>
         <field name="model">l10n_ec.environmental.registration</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="activity_name"/>
                 <field name="activity_classification"/>
                 <field name="province"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -51,13 +51,13 @@
         <field name="name">l10n_ec.water.usage.tree</field>
         <field name="model">l10n_ec.water.usage</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="water_source"/>
                 <field name="water_volume_m3"/>
                 <field name="effluent_volume_m3"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -139,13 +139,13 @@
         <field name="name">l10n_ec.carbon.footprint.tree</field>
         <field name="model">l10n_ec.carbon.footprint</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="total_co2e"/>
                 <field name="reduction_target_percent"/>
                 <field name="reduction_achieved_percent"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -153,22 +153,22 @@
     <record id="action_environmental_registration" model="ir.actions.act_window">
         <field name="name">Registros Ambientales</field>
         <field name="res_model">l10n_ec.environmental.registration</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <record id="action_waste_manifest" model="ir.actions.act_window">
         <field name="name">Manifiestos de Residuos</field>
         <field name="res_model">l10n_ec.waste.manifest</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <record id="action_water_usage" model="ir.actions.act_window">
         <field name="name">Uso de Agua</field>
         <field name="res_model">l10n_ec.water.usage</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <record id="action_carbon_footprint" model="ir.actions.act_window">
         <field name="name">Huella de Carbono</field>
         <field name="res_model">l10n_ec.carbon.footprint</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
 
     <!-- Menus -->

@@ -5,7 +5,7 @@
         <field name="name">l10n_ec.sanitary.registry.tree</field>
         <field name="model">l10n_ec.sanitary.registry</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="registry_number"/>
                 <field name="holder_name"/>
@@ -13,7 +13,7 @@
                 <field name="expiry_date"/>
                 <field name="days_until_expiry"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -62,13 +62,13 @@
         <field name="name">l10n_ec.establishment.license.tree</field>
         <field name="model">l10n_ec.establishment.license</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="establishment_type"/>
                 <field name="license_number"/>
                 <field name="expiry_date"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -101,12 +101,12 @@
     <record id="action_sanitary_registry" model="ir.actions.act_window">
         <field name="name">Registros Sanitarios ARCSA</field>
         <field name="res_model">l10n_ec.sanitary.registry</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <record id="action_establishment_license" model="ir.actions.act_window">
         <field name="name">Licencias de Funcionamiento</field>
         <field name="res_model">l10n_ec.establishment.license</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
 
     <!-- Menus -->

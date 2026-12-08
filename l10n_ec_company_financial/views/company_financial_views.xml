@@ -5,13 +5,13 @@
         <field name="name">l10n_ec.financial.report.tree</field>
         <field name="model">l10n_ec.financial.report</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="period_year"/>
                 <field name="deadline_date"/>
                 <field name="state"/>
                 <field name="fine_amount"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -101,12 +101,12 @@
     <record id="action_financial_report" model="ir.actions.act_window">
         <field name="name">Informes Anuales SCVS</field>
         <field name="res_model">l10n_ec.financial.report</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <record id="action_external_audit" model="ir.actions.act_window">
         <field name="name">Auditorías Externas</field>
         <field name="res_model">l10n_ec.external.audit</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
 
     <!-- Menus -->

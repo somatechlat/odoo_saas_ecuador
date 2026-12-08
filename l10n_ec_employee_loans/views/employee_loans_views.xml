@@ -5,7 +5,7 @@
         <field name="name">l10n_ec.employee.loan.tree</field>
         <field name="model">l10n_ec.employee.loan</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="loan_type"/>
                 <field name="principal_amount"/>
@@ -13,7 +13,7 @@
                 <field name="term_months"/>
                 <field name="monthly_payment"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -51,7 +51,7 @@
                     <notebook>
                         <page string="Tabla de Amortización">
                             <field name="installment_ids">
-                                <tree editable="bottom">
+                                <list editable="bottom">
                                     <field name="sequence"/>
                                     <field name="due_date"/>
                                     <field name="capital_amount"/>
@@ -59,7 +59,7 @@
                                     <field name="total_payment"/>
                                     <field name="remaining_balance"/>
                                     <field name="paid"/>
-                                </tree>
+                                </list>
                             </field>
                         </page>
                     </notebook>
@@ -72,7 +72,7 @@
     <record id="action_employee_loan" model="ir.actions.act_window">
         <field name="name">Préstamos a Empleados</field>
         <field name="res_model">l10n_ec.employee.loan</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
 
     <!-- Menus -->

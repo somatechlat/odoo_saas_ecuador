@@ -5,7 +5,7 @@
         <field name="name">l10n_ec.training.tree</field>
         <field name="model">l10n_ec.training</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="training_type"/>
                 <field name="date_start"/>
@@ -13,7 +13,7 @@
                 <field name="attendance_count"/>
                 <field name="notified_mdt"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -45,12 +45,12 @@
                     <notebook>
                         <page string="Asistencias">
                             <field name="attendance_ids">
-                                <tree editable="bottom">
+                                <list editable="bottom">
                                     <field name="employee_id"/>
                                     <field name="hours_attended"/>
                                     <field name="attended"/>
                                     <field name="certificate_filename"/>
-                                </tree>
+                                </list>
                             </field>
                         </page>
                         <page string="Evidencia">
@@ -69,7 +69,7 @@
     <record id="action_training" model="ir.actions.act_window">
         <field name="name">Capacitaciones Laborales</field>
         <field name="res_model">l10n_ec.training</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
 
     <!-- Menu -->

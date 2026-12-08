@@ -5,14 +5,14 @@
         <field name="name">l10n_ec.bank.format.tree</field>
         <field name="model">l10n_ec.bank.format</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="bank_code"/>
                 <field name="name"/>
                 <field name="format_type"/>
                 <field name="supports_vendor_payment"/>
                 <field name="supports_payroll"/>
                 <field name="active"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -51,14 +51,14 @@
         <field name="name">l10n_ec.payment.batch.tree</field>
         <field name="model">l10n_ec.payment.batch</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="payment_type"/>
                 <field name="date"/>
                 <field name="line_count"/>
                 <field name="total_amount"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -90,7 +90,7 @@
                     <notebook>
                         <page string="Líneas de Pago">
                             <field name="line_ids">
-                                <tree editable="bottom">
+                                <list editable="bottom">
                                     <field name="sequence"/>
                                     <field name="beneficiary_id_number"/>
                                     <field name="beneficiary_name"/>
@@ -98,7 +98,7 @@
                                     <field name="beneficiary_bank_code"/>
                                     <field name="amount"/>
                                     <field name="concept"/>
-                                </tree>
+                                </list>
                             </field>
                         </page>
                         <page string="Archivo">
@@ -115,12 +115,12 @@
     <record id="action_bank_format" model="ir.actions.act_window">
         <field name="name">Formatos Bancarios</field>
         <field name="res_model">l10n_ec.bank.format</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <record id="action_payment_batch" model="ir.actions.act_window">
         <field name="name">Lotes de Pago</field>
         <field name="res_model">l10n_ec.payment.batch</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
 
     <!-- Menus -->

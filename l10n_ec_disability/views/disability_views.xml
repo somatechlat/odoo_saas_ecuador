@@ -5,7 +5,7 @@
         <field name="name">l10n_ec.disability.quota.tree</field>
         <field name="model">l10n_ec.disability.quota</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="total_employees"/>
                 <field name="applies_quota"/>
@@ -13,7 +13,7 @@
                 <field name="actual_disabled_count"/>
                 <field name="is_compliant"/>
                 <field name="quota_deficit"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -60,7 +60,7 @@
     <record id="action_disability_quota" model="ir.actions.act_window">
         <field name="name">Cuota Discapacidad</field>
         <field name="res_model">l10n_ec.disability.quota</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
 
     <!-- Employee form extension for disability fields -->

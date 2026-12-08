@@ -5,7 +5,7 @@
         <field name="name">l10n_ec.municipal.property.tree</field>
         <field name="model">l10n_ec.municipal.property</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="property_code"/>
                 <field name="name"/>
                 <field name="municipality"/>
@@ -13,7 +13,7 @@
                 <field name="cadastral_value"/>
                 <field name="exemption_percent"/>
                 <field name="taxable_value"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -57,7 +57,7 @@
         <field name="name">l10n_ec.municipal.tax.tree</field>
         <field name="model">l10n_ec.municipal.tax</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="name"/>
                 <field name="tax_type"/>
                 <field name="base_amount"/>
@@ -65,7 +65,7 @@
                 <field name="tax_amount"/>
                 <field name="total_amount"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -107,12 +107,12 @@
     <record id="action_municipal_property" model="ir.actions.act_window">
         <field name="name">Predios Municipales</field>
         <field name="res_model">l10n_ec.municipal.property</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <record id="action_municipal_tax" model="ir.actions.act_window">
         <field name="name">Impuestos Municipales</field>
         <field name="res_model">l10n_ec.municipal.tax</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
 
     <!-- Menus -->

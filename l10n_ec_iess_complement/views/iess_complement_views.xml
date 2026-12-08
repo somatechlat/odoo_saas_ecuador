@@ -5,14 +5,14 @@
         <field name="name">l10n_ec.iess.notice.tree</field>
         <field name="model">l10n_ec.iess.notice</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="employee_id"/>
                 <field name="notice_type"/>
                 <field name="date"/>
                 <field name="contract_date"/>
                 <field name="is_within_deadline"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -46,14 +46,14 @@
         <field name="name">l10n_ec.iess.campesino.tree</field>
         <field name="model">l10n_ec.iess.campesino</field>
         <field name="arch" type="xml">
-            <tree>
+            <list>
                 <field name="employee_id"/>
                 <field name="aportation_percent"/>
                 <field name="base_amount"/>
                 <field name="monthly_contribution"/>
                 <field name="employer_contribution"/>
                 <field name="state"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -113,17 +113,17 @@
     <record id="action_iess_notice" model="ir.actions.act_window">
         <field name="name">Avisos Afiliatorios IESS</field>
         <field name="res_model">l10n_ec.iess.notice</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <record id="action_iess_campesino" model="ir.actions.act_window">
         <field name="name">Seguro Social Campesino</field>
         <field name="res_model">l10n_ec.iess.campesino</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <record id="action_iess_montepio" model="ir.actions.act_window">
         <field name="name">Seguro de Montepío</field>
         <field name="res_model">l10n_ec.iess.montepio</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
 
     <!-- Menus -->

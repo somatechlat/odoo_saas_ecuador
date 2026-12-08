@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+        <!-- ============================================================
+             Default Ecuadorian bonus types.
+             Legal base: LSS Art. 11 (full remuneration = IESS base),
+             CT Art. 95 (remuneration), CT Art. 111 (décimos),
+             CT Art. 71 (vacation), Acuerdos del Directorio del IESS
+             (non-remunerative alimentación / transporte caps).
+             ============================================================ -->
+
+        <!-- REMUNERATIVE: always in IESS base, décimos, vacation -->
+        <record id="bonus_production" model="l10n_ec.bonus.type">
+            <field name="name">Bonificación por Producción</field>
+            <field name="code">PROD</field>
+            <field name="category">production</field>
+            <field name="classification">remunerative</field>
+            <field name="notes">LSS Art. 11 / CT Art. 95: constituye remuneración. Base IESS completa.</field>
+        </record>
+
+        <record id="bonus_performance" model="l10n_ec.bonus.type">
+            <field name="name">Bonificación por Desempeño</field>
+            <field name="code">DESEMP</field>
+            <field name="category">performance</field>
+            <field name="classification">remunerative</field>
+            <field name="notes">LSS Art. 11 / CT Art. 95: constituye remuneración.</field>
+        </record>
+
+        <record id="bonus_seniority" model="l10n_ec.bonus.type">
+            <field name="name">Bonificación por Antigüedad</field>
+            <field name="code">ANTIG</field>
+            <field name="category">seniority</field>
+            <field name="classification">remunerative</field>
+            <field name="notes">LSS Art. 11: constituye remuneración.</field>
+        </record>
+
+        <!-- NON-REMUNERATIVE: exempt up to IESS Directorio cap -->
+        <record id="bonus_food" model="l10n_ec.bonus.type">
+            <field name="name">Bonificación de Alimentación</field>
+            <field name="code">ALIM</field>
+            <field name="category">food</field>
+            <field name="classification">non_remunerative</field>
+            <field name="notes">LSS Art. 11 + Acuerdo Directorio IESS: exenta hasta el tope mensual configurado. El exceso es remunerativo.</field>
+        </record>
+
+        <record id="bonus_transport" model="l10n_ec.bonus.type">
+            <field name="name">Bonificación de Transporte</field>
+            <field name="code">TRANS</field>
+            <field name="category">transport</field>
+            <field name="classification">non_remunerative</field>
+            <field name="notes">LSS Art. 11 + Acuerdo Directorio IESS: exenta hasta el tope mensual configurado. El exceso es remunerativo.</field>
+        </record>
+
+        <!-- REPRESENTATION: typically non-remunerative (gastos de representación) -->
+        <record id="bonus_representation" model="l10n_ec.bonus.type">
+            <field name="name">Gastos de Representación</field>
+            <field name="code">REPR</field>
+            <field name="category">representation</field>
+            <field name="classification">non_remunerative</field>
+            <field name="notes">Gastos de representación: no constituyen remuneración cuando responden a gastos reales del cargo.</field>
+        </record>
+    </data>
+</odoo>

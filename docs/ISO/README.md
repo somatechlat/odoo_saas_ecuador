@@ -101,6 +101,8 @@ verificable contra el código; toda ley, contra fuente primaria citada.
 |---|---|---|
 | ISO-EC-06 | `06_CREDITOS_PRESTAMOS_MODULOS.md` | ✅ |
 
+| ISO-EC-29 | `29_PLAN_DE_ACCION.md` | 1.0 |  (plan de acción completo: verificación firma digital + servicios gratuitos + sprints) |
+
 ### Familia G — Planificación y revisión (`docs/plans/`, `docs/reviews/`)
 | Documento | Estado |
 |---|---|

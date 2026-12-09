@@ -69,7 +69,17 @@ verificable contra el código; toda ley, contra fuente primaria citada.
 | ISO-EC-08 | `08_CROP_BENCHMARK_SCOPE_OF_WORK.md` | 1.0 | ✅ |
 | ISO-EC-14 | `14_BRECHAS_ERP_BANCA_Y_MERCADO_ECUADOR.md` | 1.0 | 📋 (banca + mercado 2026) |
 | ISO-EC-15 | `15_BENCHMARK_RRHH_MANUFACTURA_FLOTAS.md` | 1.1 | 📋 (RRHH + manufactura + flotas, completo) |
-| ISO-EC-16 | `16_ESTRATEGIA_ERP_IA_MULTI_LEGISLACION.md` | 1.0 | 📋 (IA + law packs) |
+| ISO-EC-16 | `16_ESTRATEGIA_ERP_IA_MULTI_LEGISLACION.md` | 1.0 |  (IA + law packs) |
+| ISO-EC-18 | `18_RFP_MRP_LOGISTICA_MANUFACTURA.md` | 1.0 |  (RFP-EC-001: MRP/manufactura/logística/IA) |
+| ISO-EC-20 | `20_ESPEC_NUCLEO_FISCAL.md` | 1.0 | 📋 (espec. profunda — núcleo fiscal) |
+| ISO-EC-21 | `21_ESPEC_BANCA.md` | 1.0 |  (espec. profunda — banca) |
+| ISO-EC-22 | `22_ESPEC_RRHH.md` | 1.0 |  (espec. profunda — RRHH/SST) |
+| ISO-EC-23 | `23_ESPEC_MANUFACTURA_MRP.md` | 1.0 |  (espec. profunda — manufactura/MRP) |
+| ISO-EC-24 | `24_ESPEC_FLOTAS.md` | 1.0 |  (espec. profunda — flotas) |
+| ISO-EC-25 | `25_ESPEC_LOGISTICA_FRIO.md` | 1.0 | 📋 (espec. profunda — logística/frío) |
+| ISO-EC-26 | `26_ESPEC_MERCADO_PAGOS.md` | 1.0 | 📋 (espec. profunda — mercado fiscal/pagos) |
+| ISO-EC-27 | `27_ESPEC_PROVISIONING_VERTICALES.md` | 1.0 |  (espec. profunda — provisioning + personalizaciones PV-01…PV-17) |
+| ISO-EC-28 | `28_ESPEC_CAPA_IA_MCP.md` | 1.0 | 📋 (espec. profunda — capa IA/MCP) |
 
 ### Familia D — Regulación
 | ID | Documento | Estado |
@@ -113,3 +123,11 @@ verificable contra el código; toda ley, contra fuente primaria citada.
 4. Familia E (`11 → 12 → 13`) → plataforma Soma Network y RFP
 5. Familia B (SRS) → requisitos verificables por módulo
 6. Familia G → planes y coordinación
+
+
+### Serie de especificaciones por módulo (20-28)
+Cada módulo tiene especificación **independiente y profunda** (modelo de
+datos, reglas con ID y fuente legal, flujos, tools MCP, tests/aceptación,
+honestidad). ISO-EC-19 (catálogo de servicios web/portales EC para
+integración: ANT por placa, SRI, IESS, SUT, DeUna/PayPhone, bancos) en
+redacción — agregado al registro al cerrarse.

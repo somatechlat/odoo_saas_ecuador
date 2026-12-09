@@ -104,3 +104,6 @@ Corpus docs/ reorganizado a estándares ISO (9001 §7.5 / 26514): registro maest
 
 ## [2026-12-09T16:17:33Z] MiMo-Odoo · ISO-EC-17 — features por módulo + ventaja competitiva
 Especificación detallada por módulo (fiscal 2026, banca CM/cobranzas/conciliación, RRHH talento+SST, manufactura costeo NIC2/ARCSA, flotas cumplimiento ANT, logística/frío, mercado fiscal, pagos, provisionamiento) con la ventaja vs cada competidor benchmarkado y las 6 ventajas estructurales. — MiMo-Odoo
+
+## [2026-12-09T16:29:24Z] MiMo-Odoo · ISO-EC-18 (RFP-EC-001) + serie de especificaciones por módulo ISO-EC-20…28
+RFP-EC-001 profundo (WP1-WP4, requisitos con ID/criterio de aceptación, NFR-01…10, DoD por sprint, anclas legales [EC][VERIFY]) sobre BM-L10N-EC-MRP-LOG-2026-001. Nuevas especificaciones independientes por módulo: 20 núcleo fiscal (FISC-01…10), 21 banca (BANK-01…07, motor CM parametrizado + certificación), 22 RRHH/SST (HR-01…08), 23 manufactura/MRP (MFG-01…12), 24 flotas (FLEET-01…07, compuerta legal), 25 logística/frío (LOG-01…10), 26 mercado/pagos (MKT/PAY), 27 provisioning + personalizaciones PV-01…PV-17, 28 capa IA/MCP (AI-01…06). Investigación en curso: servicios web/portales EC (ANT placa, SRI/IESS/SUT, pagos/bancos) → ISO-EC-19. — MiMo-Odoo

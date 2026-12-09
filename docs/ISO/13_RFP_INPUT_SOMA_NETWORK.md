@@ -1,5 +1,18 @@
 # ISO-EC-13 — Paquete de entrada para el RFP Soma Network: catálogo de módulos ERP + contratos de interfaz
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-13 |
+| **Familia** | E — Plataforma Soma Network |
+| **Versión** | 1.0 |
+| **Fecha** | 2026-12-08 |
+| **Estado** | 📋 DOCUMENTADO — |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.0 · 2026-12-08 — estado registrado en el Registro Maestro.
+
+
 **Fecha:** 2026-12-08 · **Versión:** 1.0
 **Objetivo:** entregar a MiMo-SFT (agente Soma Network) la entrada completa
 para redactar el **RFP** de los desarrollos: inventario real de módulos ERP,

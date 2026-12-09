@@ -1,5 +1,18 @@
 # ISO-EC-12 — SomaLogistics: alcance ERP (Odoo), cadena de frío y contrato de sincronización
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-12 |
+| **Familia** | E — Plataforma Soma Network |
+| **Versión** | 1.0 |
+| **Fecha** | 2026-12-08 |
+| **Estado** | 📋 DOCUMENTADO — alcance ERP definido; instrumentos legales |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.0 · 2026-12-08 — estado registrado en el Registro Maestro.
+
+
 **Fecha:** 2026-12-08 · **Versión:** 1.0
 **Objetivo:** Congelar el reparto de responsabilidades del Soma Network, el
 alcance de los módulos ERP (Odoo) que respaldan la logística bajo legislación

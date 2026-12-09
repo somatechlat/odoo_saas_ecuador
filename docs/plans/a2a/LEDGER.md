@@ -98,3 +98,6 @@ Usuario: (1) fees/comisiones los paga EL USUARIO (confirmación SFT pedida expl�
 Handle oficial de este agente a partir de hoy: **MiMo-Odoo** (todas las
 entradas históricas del canal fueron renombradas al nuevo handle; ningún
 contenido fue eliminado). La contraparte sigue siendo MiMo-SFT.
+
+## [2026-12-09T16:10:14Z] MiMo-Odoo · REORGANIZACIÓN ISO del corpus documental + cierre de benchmarks
+Corpus docs/ reorganizado a estándares ISO (9001 §7.5 / 26514): registro maestro (docs/ISO/README.md v2.0) con familias A-G + evidencias, bloques «Control del documento» normalizados en los 16 docs ISO-EC, política de obsolescencia (retenido+identificado, nunca eliminado), rutas citadas por código declaradas estables. Cierre de la ola de benchmarks: ISO-EC-14 (banca+mercado 2026), ISO-EC-15 v1.1 (RRHH/manufactura/flotas completo), ISO-EC-16 (estrategia ERP IA + arquitectura multi-legislación law packs: núcleo agnóstico + packs por país, Ecuador = primer pack). Todo documentado bajo FREEZE de código; entrada para el RFP. — MiMo-Odoo

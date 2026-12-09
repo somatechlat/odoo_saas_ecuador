@@ -1,5 +1,18 @@
 # ISO-EC-09 — Informe Maestro de Auditoría de Cumplimiento
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-09 |
+| **Familia** | A — Sistema y calidad |
+| **Versión** | 1.0 |
+| **Fecha** | 2026-12-07 |
+| **Estado** | ✅ FASE 1-2 completas · FASE 3 (cultivos) en progreso |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.0 · 2026-12-07 — estado registrado en el Registro Maestro.
+
+
 **Fecha:** 2026-12-07 · **Versión:** 1.0
 **Objetivo:** Consolidar los hallazgos de las 6 auditorías de cumplimiento y su estado de remediación
 **Estado:** ✅ FASE 1-2 completas · FASE 3 (cultivos) en progreso

@@ -1,5 +1,18 @@
 # ISO-EC-00 — Estado Real del Sistema
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-00 |
+| **Familia** | A — Sistema y calidad |
+| **Versión** | 1.0 |
+| **Fecha** | 2026-12-06 |
+| **Estado** | ver Registro Maestro |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.0 · 2026-12-06 — estado registrado en el Registro Maestro.
+
+
 **Proyecto:** Odoo 18 Ecuador Localization · **Fecha:** 2026-12-06
 **Fuente:** Auditoría automatizada de código + suite de tests (host 349 passed, contenedor 155 passed)
 **Clasificación:** Uso interno · **Principio:** toda afirmación es verificable contra el código

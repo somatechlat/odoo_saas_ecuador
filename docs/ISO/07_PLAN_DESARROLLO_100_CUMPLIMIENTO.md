@@ -1,5 +1,18 @@
 # ISO-EC-07 — Plan de Desarrollo para 100% Cumplimiento
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-07 |
+| **Familia** | G — Planificación |
+| **Versión** | 2.0 |
+| **Fecha** | 2026-12-07 |
+| **Estado** | ver Registro Maestro |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 2.0 · 2026-12-07 — estado registrado en el Registro Maestro.
+
+
 **Fecha:** 2026-12-07 · **Versión:** 2.0
 **Objetivo:** 100% cumplimiento legal Ecuador — cero gaps
 **Metodología:** TDD, sin stubs, sin TODOs, producción-grade

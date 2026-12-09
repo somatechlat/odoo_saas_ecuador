@@ -1,5 +1,18 @@
 # ISO-EC-06 — Créditos, Préstamos y Módulos del Sistema
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-06 |
+| **Familia** | F — Módulos funcionales |
+| **Versión** | 1.0 |
+| **Fecha** | 2026-12-07 |
+| **Estado** | ver Registro Maestro |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.0 · 2026-12-07 — estado registrado en el Registro Maestro.
+
+
 **Fecha:** 2026-12-07 · **Versión:** 1.0
 **Base:** Auditoría legal completa (IESS, BIESS, MDT, SRI, Código del Trabajo)
 **Objetivo:** Taxonomía completa de créditos/préstamos ecuatorianos + roadmap de módulos

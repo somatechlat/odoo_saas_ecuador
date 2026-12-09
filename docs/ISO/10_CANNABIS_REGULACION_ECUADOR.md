@@ -1,5 +1,18 @@
 # ISO-EC-10 — Regulación del Cannabis / Cáñamo en Ecuador + Proceso de Clase Mundial
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-10 |
+| **Familia** | D — Regulación |
+| **Versión** | 1.0 |
+| **Fecha** | 2021-02-26 |
+| **Estado** | ver Registro Maestro |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.0 · 2021-02-26 — estado registrado en el Registro Maestro.
+
+
 > **Alcance:** documentación completa de la regulación ecuatoriana del cannabis y el
 > cáñamo industrial (LICENCIA, THC, trazabilidad, AGROCALIDAD/MAG), los datos de la
 > empresa operadora **CANNACHAIN S.A.S.**, y el proceso de producción tomado del

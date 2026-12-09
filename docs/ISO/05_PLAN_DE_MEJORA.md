@@ -1,5 +1,18 @@
 # ISO-EC-05 — Plan de Mejora para 100% Cumplimiento
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-05 |
+| **Familia** | A — Sistema y calidad |
+| **Versión** | 1.0 |
+| **Fecha** | 2026-12-07 |
+| **Estado** | ✅ FASE 0-3 COMPLETADAS — 571 tests passing |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.0 · 2026-12-07 — estado registrado en el Registro Maestro.
+
+
 **Fecha:** 2026-12-07 · **Base:** Gap analysis (ver `00_ESTADO_REAL_DEL_SISTEMA.md`)
 **Objetivo:** 100% cumplimiento regulatorio Ecuador + perfeccionamiento
 **Estado:** ✅ FASE 0-3 COMPLETADAS — 571 tests passing

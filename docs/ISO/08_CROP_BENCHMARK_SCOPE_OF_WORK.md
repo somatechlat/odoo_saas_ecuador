@@ -1,5 +1,18 @@
 # ISO-EC-08 — Crop-Type Benchmark & Scope of Work
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-08 |
+| **Familia** | C — Benchmarks e investigación |
+| **Versión** | 1.0 |
+| **Fecha** | 2026-12-07 |
+| **Estado** | 📋 DOCUMENTACIÓN — NO CODIFICAR HASTA APROBACIÓN |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.0 · 2026-12-07 — estado registrado en el Registro Maestro.
+
+
 **Fecha:** 2026-12-07 · **Versión:** 1.0
 **Objetivo:** Benchmark real por tipo de cultivo + Scope of Work aprobado antes de codificar
 **Estado:** 📋 DOCUMENTACIÓN — NO CODIFICAR HASTA APROBACIÓN

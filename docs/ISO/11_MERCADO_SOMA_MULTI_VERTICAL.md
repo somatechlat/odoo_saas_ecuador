@@ -1,5 +1,18 @@
 # ISO-EC-11 — Tenants Multi-Vertical + Mercado Soma (farm → restaurante)
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-11 |
+| **Familia** | E — Plataforma Soma Network |
+| **Versión** | 1.3 |
+| **Fecha** | 2026-12-08 |
+| **Estado** | 📋 DOCUMENTADO — decisiones abiertas marcadas como tal (§5). |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.3 · 2026-12-08 — estado registrado en el Registro Maestro.
+
+
 **Fecha:** 2026-12-08 · **Versión:** 1.3 (O-1/O-2/O-3 CERRADAS: precio combinado
 finca + recomendación IA §2.8; fees + comisiones combinados §2.9; SomaLogistics
 módulo completo + app Flutter §2.10)

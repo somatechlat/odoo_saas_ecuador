@@ -1,5 +1,18 @@
 # ISO-EC-04 — Control de Cambios
 
+| Control del documento | |
+|---|---|
+| **ID** | ISO-EC-04 |
+| **Familia** | A — Sistema y calidad |
+| **Versión** | 1.0 |
+| **Fecha** | 2026-12-06 |
+| **Estado** | ver Registro Maestro |
+| **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
+| **Registro maestro** | `docs/ISO/README.md` |
+
+**Historial de revisiones:** 1.0 · 2026-12-06 — estado registrado en el Registro Maestro.
+
+
 **Fecha:** 2026-12-06 · **Sistema:** Git + GitHub
 
 ---

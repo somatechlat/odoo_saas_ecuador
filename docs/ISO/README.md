@@ -70,8 +70,9 @@ verificable contra el código; toda ley, contra fuente primaria citada.
 | ISO-EC-14 | `14_BRECHAS_ERP_BANCA_Y_MERCADO_ECUADOR.md` | 1.0 | 📋 (banca + mercado 2026) |
 | ISO-EC-15 | `15_BENCHMARK_RRHH_MANUFACTURA_FLOTAS.md` | 1.1 | 📋 (RRHH + manufactura + flotas, completo) |
 | ISO-EC-16 | `16_ESTRATEGIA_ERP_IA_MULTI_LEGISLACION.md` | 1.0 |  (IA + law packs) |
-| ISO-EC-18 | `18_RFP_MRP_LOGISTICA_MANUFACTURA.md` | 1.0 |  (RFP-EC-001: MRP/manufactura/logística/IA) |
+| ISO-EC-18 | `18_RFP_MRP_LOGISTICA_MANUFACTURA.md` | 1.1 |  (RFP-EC-001: MRP/manufactura/logística/IA; Anexo A = requisitos de mercado R-MKT) |
 | ISO-EC-19 | `19_SERVICIOS_WEB_PORTALES_EC.md` | 1.1 |  (servicios web/portales EC: SRI/IESS/SUT/SCVS/ARCSA/SENAE/MAATE/BCE, ANT+placas, pagos/bancos, agregadores; plan de pruebas CANNACHAIN) |
+| ISO-EC-30 | `30_REQUISITOS_MERCADO_EC.md` | 1.0 |  (requisitos de mercado local C-01…C-12 → R-MKT-01…18 con evidencia de código verificada) |
 | ISO-EC-20 | `20_ESPEC_NUCLEO_FISCAL.md` | 1.0 | 📋 (espec. profunda — núcleo fiscal) |
 | ISO-EC-21 | `21_ESPEC_BANCA.md` | 1.0 |  (espec. profunda — banca) |
 | ISO-EC-22 | `22_ESPEC_RRHH.md` | 1.0 |  (espec. profunda — RRHH/SST) |
@@ -132,4 +133,5 @@ verificable contra el código; toda ley, contra fuente primaria citada.
 Cada módulo tiene especificación **independiente y profunda** (modelo de
 datos, reglas con ID y fuente legal, flujos, tools MCP, tests/aceptación,
 honestidad). ISO-EC-19 = catálogo de integraciones (servicios web/portales
-EC) consumido por todas.
+EC) consumido por todas. ISO-EC-30 = requisitos de mercado local verificados
+contra el código (fuente: `annexes/BM-L10N-EC-MARKET-2026-002.md`).

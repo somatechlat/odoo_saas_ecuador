@@ -10,6 +10,11 @@
 | **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
 | **Registro maestro** | `docs/ISO/README.md` |
 
+**Requisitos de mercado vinculados (ISO-EC-30):** R-MKT-01 (expediente
+PDF por lote), R-MKT-02 (liberación de lotes), R-MKT-04 (checklist BPM ARCSA),
+R-MKT-05 (costo MP+MO+CIF), R-MKT-06 (MO receta fija), R-MKT-08 (dossier
+cosecha→exportación), R-MKT-13 (`recall_risk`), R-MKT-16 (liberación firmada).
+
 **Historial:** 1.0 · 2026-12-09 — creado. **Relacionados:** ISO-EC-15 Parte B,
 ISO-EC-17 §4, ISO-EC-18 (RFP-EC-001 WP1/WP3), BM-L10N M-01…M-11, F-01…F-15.
 

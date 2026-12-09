@@ -10,6 +10,10 @@
 | **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
 | **Registro maestro** | `docs/ISO/README.md` |
 
+**Requisitos de mercado vinculados (ISO-EC-30):** R-MKT-07 (WMS+aduanas,
+guía 06 + DAE Régimen 40), R-MKT-08 (dossier exportación), R-MKT-09 (costos
+logísticos por ruta), R-MKT-15 (check de etiquetado INEN en despacho).
+
 **Historial:** 1.0 · 2026-12-09 — creado. **Relacionados:** ISO-EC-12
 (SomaLogistics + frío + paridad InDriver §2.11), ISO-EC-17 §6, ISO-EC-18
 (WP2), BM-L10N L-01…L-12 / T-01…T-07.

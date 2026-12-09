@@ -4,13 +4,15 @@
 |---|---|
 | **ID** | ISO-EC-18 |
 | **Familia** | E — Plataforma Soma Network / adquisiciones |
-| **Versión** | 1.0 |
+| **Versión** | 1.1 |
 | **Fecha** | 2026-12-09 |
 | **Estado** | 📋 DOCUMENTADO — RFP completo para selección/asignación de implementación |
 | **Propietario** | Agente Odoo (MiMo-Odoo) · Aprobación: usuario |
 | **Registro maestro** | `docs/ISO/README.md` |
 
-**Historial de revisiones:** 1.0 · 2026-12-09 — creado (RFP-EC-001, entrada:
+**Historial de revisiones:** 1.1 · 2026-12-09 — **Anexo A: requisitos de
+mercado local R-MKT-01…18** (dossier BM-L10N-EC-MARKET-2026-002) incorporados
+con evidencia de código (ISO-EC-30). 1.0 · 2026-12-09 — creado (RFP-EC-001, entrada:
 BM-L10N-EC-MRP-LOG-2026-001 + ISO-EC-15 B + ISO-EC-14/16/17).
 
 **Alcance de este RFP:** adquisición/implementación de la capa **MRP,
@@ -329,8 +331,40 @@ documento (regla del benchmark fuente).
 - **Dependencia SFT** para tracking en vivo y app del chofer (partición
   S-1…S-3); este RFP no las incluye.
 
+# 15. Anexo A — Requisitos de mercado local (R-MKT-01…18) **[EC]**
+
+Fuente: `annexes/BM-L10N-EC-MARKET-2026-002.md` (dossier de mercado
+ecuatoriano, 16 consultas 2026-12-09). Matriz completa con evidencia de
+código y criterios de aceptación: **ISO-EC-30**. Obligatorios para la
+aceptación del RFP; se implementan en los sprints de §10 ya definidos.
+
+| Req | Requisito (mercado local) | Sección/Work package de este RFP | Sprint |
+|---|---|---|---|
+| R-MKT-01 | Expediente PDF por lote (recall/auditoría) | §5 Manufactura (genealogía) + §6 IA | S6/S10 |
+| R-MKT-02 | Liberación de lotes ligada a resultados de calidad | §5 (calidad) | S6 |
+| R-MKT-03 | Trazabilidad proveedor → despacho consultable en lenguaje natural | §4 MRP + §6 | S10 |
+| R-MKT-04 | Checklist BPM ARCSA (Res. ARCSA-DE-2022-016-AKRG + reforma 2025) con evidencia diaria firmada | §5 (calidad) | S6 |
+| R-MKT-05 | Receta con costo real MP + mano de obra + CIF (Estado de Costos) | §5 Manufactura | S6 |
+| R-MKT-06 | Órdenes de producción simples para receta fija | §4 MRP | S6 |
+| R-MKT-07 | WMS + aduanas integrados (guía 06 + DAE Régimen 40) | §3 Logística/WMS | S3/S4 |
+| R-MKT-08 | Dossier de trazabilidad cosecha → exportación | §5 + §3 | S6/S7 |
+| R-MKT-09 | Control de costos logísticos por ruta/envío (exportadores) | §3 | S7 |
+| R-MKT-10 | Capa de IA operativa (MCP) — 24 tools actuales, ampliar con recall/trace | §6 | S10 |
+| R-MKT-11 | Ediciones por tamaño (Básico/Pro/Enterprise) sin romper cumplimiento | embalaje SaaS (ISO-EC-13) | S8 |
+| R-MKT-12 | Facturación SRI + firma en la nube (paridad — ya verificada 46/885 tests) | fuera de este RFP (ISO-EC-20) | V-1 |
+| R-MKT-13 | `recall_risk`: alcance de recall (genealogía + clientes + guías vigentes) | §6 | S10 |
+| R-MKT-14 | `trace_lot` conversacional con respuesta honesta "sin datos suficientes" | §6 | S10 |
+| R-MKT-15 | Check de etiquetado INEN en despacho | §3/§5 | S7 |
+| R-MKT-16 | Liberación de lote con firma electrónica (.p12) | §5 | S6 |
+| R-MKT-17 | Matriz benchmark vivo vs PAC/SIDESOFT/AS2/SIPRO/Factumaster/P4 | §11 aceptación | continuo |
+| R-MKT-18 | Emisiones por edición sin desactivar obligaciones legales | embalaje SaaS | S8 |
+
+**Criterio de aceptación transversal:** cada R-MKT cierra con test +
+evidencia en la matriz de §11, igual que los requisitos §3-§5.
+
 ---
 
 **Documento relacionado:** `docs/ISO/annexes/BM-L10N-EC-MRP-LOG-2026-001.md`
 (benchmark fuente, aprobado), `docs/plans/2026-12-09-PLAN_MRP_LOGISTICA_MANUFACTURA.md`
-(plan consolidado), ISO-EC-14/15/16/17.
+(plan consolidado), `annexes/BM-L10N-EC-MARKET-2026-002.md` (dossier de
+mercado), ISO-EC-14/15/16/17/30.

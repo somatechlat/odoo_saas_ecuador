@@ -71,6 +71,7 @@ verificable contra el código; toda ley, contra fuente primaria citada.
 | ISO-EC-15 | `15_BENCHMARK_RRHH_MANUFACTURA_FLOTAS.md` | 1.1 | 📋 (RRHH + manufactura + flotas, completo) |
 | ISO-EC-16 | `16_ESTRATEGIA_ERP_IA_MULTI_LEGISLACION.md` | 1.0 |  (IA + law packs) |
 | ISO-EC-18 | `18_RFP_MRP_LOGISTICA_MANUFACTURA.md` | 1.0 |  (RFP-EC-001: MRP/manufactura/logística/IA) |
+| ISO-EC-19 | `19_SERVICIOS_WEB_PORTALES_EC.md` | 1.1 |  (servicios web/portales EC: SRI/IESS/SUT/SCVS/ARCSA/SENAE/MAATE/BCE, ANT+placas, pagos/bancos, agregadores; plan de pruebas CANNACHAIN) |
 | ISO-EC-20 | `20_ESPEC_NUCLEO_FISCAL.md` | 1.0 | 📋 (espec. profunda — núcleo fiscal) |
 | ISO-EC-21 | `21_ESPEC_BANCA.md` | 1.0 |  (espec. profunda — banca) |
 | ISO-EC-22 | `22_ESPEC_RRHH.md` | 1.0 |  (espec. profunda — RRHH/SST) |
@@ -128,6 +129,5 @@ verificable contra el código; toda ley, contra fuente primaria citada.
 ### Serie de especificaciones por módulo (20-28)
 Cada módulo tiene especificación **independiente y profunda** (modelo de
 datos, reglas con ID y fuente legal, flujos, tools MCP, tests/aceptación,
-honestidad). ISO-EC-19 (catálogo de servicios web/portales EC para
-integración: ANT por placa, SRI, IESS, SUT, DeUna/PayPhone, bancos) en
-redacción — agregado al registro al cerrarse.
+honestidad). ISO-EC-19 = catálogo de integraciones (servicios web/portales
+EC) consumido por todas.

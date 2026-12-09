@@ -25,7 +25,6 @@
 
 **[Somatech.dev](https://somatech.dev)**
 
-*En colaboración con la Odoo Community Association (OCA)*
 
 </div>
 

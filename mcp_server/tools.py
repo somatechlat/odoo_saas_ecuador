@@ -2638,6 +2638,91 @@ def tool_get_txn_status(client, args):
 
 
 # ---------------------------------------------------------------------------
+# Vehicle registry lookups (ISO-EC-24 FLEET-07) — AMT/ATM/ANT/SRI
+# ---------------------------------------------------------------------------
+
+def _vehicle_lookup(client, args, service_method, *service_args):
+    """Despachador común: via 'odoo' (servicio l10n_ec.vehicle.registry.
+    service, default) o 'direct' (vehicle_client standalone).  Ambas rutas
+    devuelven el dict honesto de la fuente — jamás se inventan datos."""
+    via = (args.get("via") or "odoo").lower()
+    if via == "direct":
+        import vehicle_client  # import perezoso: sin consulta no hay red
+        fn = {
+            "consultar_placa": vehicle_client.consultar_placa,
+            "consultar_citaciones": vehicle_client.consultar_citaciones,
+            "consultar_rubros_matricula":
+                vehicle_client.consultar_rubros_matricula,
+            "validar_certificado": getattr(
+                vehicle_client, "validar_certificado", None),
+        }.get(service_method)
+        if fn is None:
+            raise ToolError(
+                "servicio no disponible en modo direct: %s" % service_method)
+        return fn(*service_args)
+    if via != "odoo":
+        raise ToolError("via inválida: %r (use 'odoo' o 'direct')" % (via,))
+    client = _require(client)
+    return _odoo_call(client, "l10n_ec.vehicle.registry.service",
+                      service_method, list(service_args))
+
+
+def tool_lookup_plate(client, args):
+    """Datos del vehículo por PLACA (AMT rtvHistory + ficha ATM): marca,
+    modelo, año, tipo, revisiones RTV.  Datos REALES de los portales
+    oficiales; 'sin datos' honesto cuando la fuente no responde."""
+    placa = (args.get("placa") or "").strip()
+    if not placa:
+        raise ToolError("indique la placa a consultar")
+    res = _vehicle_lookup(client, args, "consultar_placa", placa)
+    return {"status": "ok" if res.get("success") else "error",
+            "lookup": res}
+
+
+def tool_lookup_fines(client, args):
+    """Citaciones/multas de tránsito por PLAca o CÉDula (fuente ANT
+    clp_grid_citaciones + fuentes GAD según ISO-EC-19).  Si la fuente está
+    caída se reporta fuente_caida=true — jamás se inventan multas."""
+    identificacion = (args.get("identificacion") or args.get("placa")
+                      or args.get("cedula") or "").strip()
+    if not identificacion:
+        raise ToolError("indique la placa o cédula a consultar")
+    tipo = (args.get("tipo") or "").upper()
+    if not tipo:
+        digits = re.sub(r"\D", "", identificacion)
+        tipo = "CED" if len(digits) == 10 else "PLA"
+    res = _vehicle_lookup(client, args, "consultar_citaciones",
+                          identificacion, tipo)
+    return {"status": "ok" if res.get("success") else "error",
+            "lookup": res}
+
+
+def tool_lookup_vehicle_taxes(client, args):
+    """Valores pendientes por MATRÍCULA (SRI consultaRubros: IPVM, tasas
+    ANT, SPPAT, JB + AMT paymentOrders: rodaje/infracciones).  Si el SRI
+    exige autenticación se reporta requiere_auth=true (limitación
+    documentada) y se entregan los valores AMT verificables."""
+    placa = (args.get("placa") or "").strip()
+    if not placa:
+        raise ToolError("indique la placa a consultar")
+    res = _vehicle_lookup(client, args, "consultar_rubros_matricula", placa)
+    return {"status": "ok" if res.get("success") else "error",
+            "lookup": res}
+
+
+def tool_verify_certificate(client, args):
+    """Valida el certificado de REVISIÓN VEHICULAR (RTV) vigente vía AMT
+    (numCertificado, estado, vencimiento, defectos).  Sin datos del
+    vehículo no hay certificado — error honesto, jamás inventado."""
+    placa = (args.get("placa") or "").strip()
+    if not placa:
+        raise ToolError("indique la placa del certificado a validar")
+    res = _vehicle_lookup(client, args, "validar_certificado", placa)
+    return {"status": "ok" if res.get("success") else "error",
+            "lookup": res}
+
+
+# ---------------------------------------------------------------------------
 # Registry
 # ---------------------------------------------------------------------------
 TOOLS = [
@@ -3324,6 +3409,84 @@ TOOLS = [
             },
         },
         "handler": tool_get_txn_status,
+    },
+    {
+        "name": "lookup_plate",
+        "description": (
+            "Datos del vehículo por PLACA desde portales oficiales "
+            "ecuatorianos (AMT rtvHistory + ficha ATM): marca, modelo, año, "
+            "tipo/subtipo, revisiones RTV. Datos reales; 'sin datos' honesto "
+            "cuando la fuente no responde — nunca inventa campos."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["placa"],
+            "properties": {
+                "placa": {"type": "string",
+                          "description": "Placa (ABC123 se normaliza a ABC0123)"},
+                "via": {"type": "string",
+                        "description": "odoo (servicio ERP, default) | "
+                                       "direct (vehicle_client standalone)"},
+            },
+        },
+        "handler": tool_lookup_plate,
+    },
+    {
+        "name": "lookup_fines",
+        "description": (
+            "Citaciones/multas de tránsito por placa o cédula (fuente ANT "
+            "clp_grid_citaciones + fuentes GAD, ISO-EC-19). Si la fuente "
+            "está caída reporta fuente_caida=true con el error exacto — "
+            "jamás inventa multas."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["identificacion"],
+            "properties": {
+                "identificacion": {"type": "string",
+                                   "description": "Placa o cédula"},
+                "tipo": {"type": "string",
+                         "description": "PLA | CED (autodetect si se omite)"},
+                "via": {"type": "string",
+                        "description": "odoo (default) | direct"},
+            },
+        },
+        "handler": tool_lookup_fines,
+    },
+    {
+        "name": "lookup_vehicle_taxes",
+        "description": (
+            "Valores pendientes por matrícula: SRI consultaRubros (IPVM, "
+            "tasas ANT, SPPAT, JB) + AMT paymentOrders (rodaje, "
+            "infracciones AMT Quito). Si el SRI exige autenticación reporta "
+            "requiere_auth=true (limitación documentada) y entrega los "
+            "valores AMT verificables."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["placa"],
+            "properties": {
+                "placa": {"type": "string"},
+                "via": {"type": "string",
+                        "description": "odoo (default) | direct"},
+            },
+        },
+        "handler": tool_lookup_vehicle_taxes,
+    },
+    {
+        "name": "verify_certificate",
+        "description": (
+            "Valida el certificado de revisión vehicular (RTV) vigente vía "
+            "AMT: numCertificado, estado, vencimiento y defectos "
+            "(mecatrónicos/visuales/medibles). Sin datos del vehículo no "
+            "hay certificado — error honesto, jamás inventado."),
+        "inputSchema": {
+            "type": "object",
+            "required": ["placa"],
+            "properties": {
+                "placa": {"type": "string"},
+                "via": {"type": "string",
+                        "description": "odoo (default) | direct"},
+            },
+        },
+        "handler": tool_verify_certificate,
     },
 ]
 

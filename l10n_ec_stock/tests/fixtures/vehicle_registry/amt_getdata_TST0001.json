@@ -1,0 +1,169 @@
+{
+  "ok": true,
+  "codRetorno": "0001",
+  "responseLength": 1,
+  "responseCount": 1,
+  "message": "TRANSACCION EXITOSA",
+  "retorno": {
+    "vehiculo": {
+      "numVehiculo": "000000",
+      "placa": "TST0001",
+      "chasis": "WB**********27",
+      "dui": "G0**********19",
+      "placaAnt": "",
+      "anio": "2003",
+      "motor": "39**********98",
+      "institucion": "",
+      "marca": "BMW",
+      "modelo": "525I",
+      "tipo": "LIVIANO",
+      "subTipo": "AUTOMOVIL 4 TIEMPOS"
+    },
+    "revisiones": [
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2026-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2025-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2024-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2023-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2022-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2021-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2020-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2019-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2018-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2017-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2016-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2015-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "CENTRO LIVIANOS FLORIDA ALTA",
+        "fechaPresentacion": "2014-10-23",
+        "fechaVencimiento": "2014-12-31",
+        "estadoRevision": "APROBADO",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2013-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2012-07-05",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      },
+      {
+        "numConvocatoria": "1",
+        "numRevision": "1",
+        "centroRevision": "",
+        "fechaPresentacion": "Ninguna",
+        "fechaVencimiento": "2011-12-31",
+        "estadoRevision": "NO SE PRESENTÓ",
+        "codRevision": "00000000"
+      }
+    ]
+  }
+}

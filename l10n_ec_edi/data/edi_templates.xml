@@ -80,9 +80,9 @@
                         </detalle>
                     </t>
                 </detalles>
-                <infoAdicional t-if="move.narration or partner.email">
+                <infoAdicional t-if="narration_text or partner.email">
                     <campoAdicional nombre="Email" t-if="partner.email" t-out="partner.email"/>
-                    <campoAdicional nombre="Notas" t-if="move.narration" t-out="move.narration[:300]"/>
+                    <campoAdicional nombre="Notas" t-if="narration_text" t-out="narration_text"/>
                 </infoAdicional>
             </factura>
         </template>
@@ -167,9 +167,9 @@
                         </detalle>
                     </t>
                 </detalles>
-                <infoAdicional t-if="move.narration or partner.email">
+                <infoAdicional t-if="narration_text or partner.email">
                     <campoAdicional nombre="Email" t-if="partner.email" t-out="partner.email"/>
-                    <campoAdicional nombre="Notas" t-if="move.narration" t-out="move.narration[:300]"/>
+                    <campoAdicional nombre="Notas" t-if="narration_text" t-out="narration_text"/>
                 </infoAdicional>
             </liquidacionCompra>
         </template>
@@ -245,9 +245,9 @@
                         </detalle>
                     </t>
                 </detalles>
-                <infoAdicional t-if="move.narration or partner.email">
+                <infoAdicional t-if="narration_text or partner.email">
                     <campoAdicional nombre="Email" t-if="partner.email" t-out="partner.email"/>
-                    <campoAdicional nombre="Notas" t-if="move.narration" t-out="move.narration[:300]"/>
+                    <campoAdicional nombre="Notas" t-if="narration_text" t-out="narration_text"/>
                 </infoAdicional>
             </notaCredito>
         </template>
@@ -316,9 +316,9 @@
                         <valor t-out="format_monetary(move.amount_total)"/>
                     </motivo>
                 </motivos>
-                <infoAdicional t-if="move.narration or partner.email">
+                <infoAdicional t-if="narration_text or partner.email">
                     <campoAdicional nombre="Email" t-if="partner.email" t-out="partner.email"/>
-                    <campoAdicional nombre="Notas" t-if="move.narration" t-out="move.narration[:300]"/>
+                    <campoAdicional nombre="Notas" t-if="narration_text" t-out="narration_text"/>
                 </infoAdicional>
             </notaDebito>
         </template>

@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "codRetorno": "0011",
+  "totalRegistros": 0,
+  "countRegistros": 0,
+  "message": "AMT001: No pudimos encontrar información relacionada para el vehículo. Verifica la información ingresada o utiliza otro tipo de búsqueda.",
+  "retorno": {}
+}

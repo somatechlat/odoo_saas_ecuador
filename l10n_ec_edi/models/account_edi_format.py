@@ -1,13 +1,35 @@
 # -*- coding: utf-8 -*-
+from html import unescape as _html_unescape
+
 from odoo import models, _
 from odoo.exceptions import UserError
-from odoo.tools import html2plaintext
 from collections import defaultdict
 import base64
 import logging
 import re
 
 from . import sri_catalog
+
+
+def _plain_from_html(value):
+    """HTML -> texto plano estricto para campos simples de los XSD SRI.
+
+    Los esquemas SRI (campoAdicional, motivo) son simpleType: jamás deben
+    contener elementos hijos.  Este aplanador elimina etiquetas HTML y
+    decodifica entidades antes de que el render QWeb las vuelva a escapar
+    correctamente en el XML.  A diferencia de ``html2plaintext`` NO deja
+    marcas de énfasis (*negrita* / _itálica_) como artefactos — defecto
+    detectado en campaña V-1 (celcer, 2026-12-09: el campo traía
+    "*campana*" en lugar de "campana").
+
+    Colapsa espacios y recorta.  No altera caracteres legítimos del texto
+    del usuario y nunca inventa contenido.
+    """
+    if not value:
+        return ""
+    text = re.sub(r"<[^>]*>", " ", str(value))
+    text = _html_unescape(text)
+    return re.sub(r"\s+", " ", text).strip()
 
 _logger = logging.getLogger(__name__)
 
@@ -298,8 +320,9 @@ class AccountEdiFormat(models.Model):
 
         # narration is a fields.Html (Odoo wraps it in <p>...): flatten it to
         # the plain string the SRI <motivo> element requires (xsd:string) --
-        # never emit nested markup inside <motivo>.
-        motivo = re.sub(r"\s+", " ", html2plaintext(invoice.narration or "")).strip()
+        # never emit nested markup inside <motivo>.  _plain_from_html (no
+        # html2plaintext): sin artefactos *negrita* en el XML firmado.
+        motivo = _plain_from_html(invoice.narration)[:300]
         if not motivo:
             raise UserError(
                 _(
@@ -369,10 +392,18 @@ class AccountEdiFormat(models.Model):
                 % {"move": invoice.display_name, "reason": str(exc)}
             )
 
+        # narration es fields.Html (Markup): t-out NO lo escapa y sus
+        # <p> se colaban como elementos XML dentro de <campoAdicional>
+        # (XSD: simpleType sin hijos) — rechazo SRI 35 "ARCHIVO NO
+        # CUMPLE ESTRUCTURA XML" detectado en la campaña V-1
+        # (celcer, 2026-12-09). Texto plano REAL: se eliminan etiquetas,
+        # entidades HTML y marcas de énfasis (*negrita* / _itálica_) que
+        # html2plaintext deja como artefactos; colapsado, acotado a 300.
         vals = {
             "move": invoice,
             "company": invoice.company_id,
             "partner": invoice.partner_id,
+            "narration_text": _plain_from_html(invoice.narration)[:300],
             "environment": sri_catalog.environment_digit(
                 invoice.company_id.l10n_ec_sri_environment
             ),

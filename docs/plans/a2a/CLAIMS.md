@@ -12,3 +12,7 @@
 | docs/plans/2026-12-08-industry-tenant-wizard-design.md | MiMo-Odoo | Diseño wizard de tenants por industria (DB-per-tenant + template DBs) | 2026-12-08T20:06:44Z | ACTIVE |
 | l10n_ec_industry/ | MiMo-Odoo (industry subagent) | Registro congelado de industrias + wizard de creación de tenants | 2026-12-08T20:06:44Z | ACTIVE |
 | scripts/provision_tenant.py | MiMo-Odoo | Provisioner deploy-side (CREATE DATABASE ... TEMPLATE + config + verificación) | 2026-12-08T20:06:44Z | ACTIVE |
+| mcp_server/vehicle_client.py, mcp_server/tests/fixtures/vehicle/ | MiMo-Odoo | Servicio registro vehicular (AMT rtvHistory, ATM, ANT grid, SRI rubros) | 2026-12-09T17:45:00Z | ACTIVE |
+| l10n_ec_stock/models/l10n_ec_registry_lookup.py + tests | MiMo-Odoo | Enriquecimiento guía 06 desde servicios de registro (placa/cédula) | 2026-12-09T17:45:00Z | ACTIVE |
+| l10n_ec_edi/models/sri_service.py + account_edi_format.py + tests | MiMo-Odoo | Campaña V-1: fix zeep settings, tz datetime, campoAdicional plano | 2026-12-09T17:45:00Z | ACTIVE |
+| l10n_ec_stock/models/l10n_ec_vehicle_registry_service.py + tests | MiMo-Odoo | CORRECCIÓN de nombre de claim previo (l10n_ec_registry_lookup.py): archivo real construido + servicio Odoo l10n_ec.vehicle.registry.service + acción action_l10n_ec_enrich_guia_data | 2026-12-09T18:35:00Z | ACTIVE |

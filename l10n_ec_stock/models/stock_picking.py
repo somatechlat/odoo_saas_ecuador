@@ -255,6 +255,64 @@ class StockPicking(models.Model):
             record.l10n_ec_sri_access_key = key
 
     # ------------------------------------------------------------------
+    # Registry enrichment (mandato 2026-12-09: cero datos tecleados)
+    # ------------------------------------------------------------------
+    def action_l10n_ec_enrich_guia_data(self):
+        """Rellena vehículo (AMT) y verifica chofer (SRI cédula) desde los
+        servicios de registro — los datos de la guía 06 se OBTIENEN de las
+        fuentes oficiales, jamás se teclean a mano.
+
+        Fallo ruidoso: si una fuente no responde se aborta con el error
+        EXACTO de la fuente; no se rellena nada a ciegas.
+        """
+        self.ensure_one()
+        vehicle_service = self.env["l10n_ec.vehicle.registry.service"]
+        if not self.l10n_ec_vehicle_id or not self.l10n_ec_vehicle_id.license_plate:
+            raise UserError(_(
+                "Debe indicar un vehículo con placa antes de consultar el "
+                "registro vehicular."
+            ))
+        res_vehicle = vehicle_service.enrich_vehicle_from_registry(
+            self.l10n_ec_vehicle_id
+        )
+        messages = [_("Vehículo %s: marca %s, año %s.") % (
+            self.l10n_ec_vehicle_id.license_plate,
+            self.l10n_ec_vehicle_id.brand or "?",
+            self.l10n_ec_vehicle_id.model_year or "?",
+        )]
+        # Chofer: la cédula se VERIFICA contra el SRI (consultar_cedula).
+        # Si el SRI responde "no existe", se aborta — el dato es erróneo y
+        # la guía 06 no puede llevar una cédula inválida.
+        res_driver = None
+        if self.l10n_ec_driver_id and self.l10n_ec_driver_id.identification_number:
+            ruc_service = self.env["l10n_ec.sri.ruc.service"]
+            res_driver = ruc_service.consultar_cedula(
+                self.l10n_ec_driver_id.identification_number
+            )
+            if not res_driver.get("success"):
+                raise UserError(_(
+                    "La cédula del chofer %s no pudo verificarse en el SRI: %s"
+                ) % (
+                    self.l10n_ec_driver_id.identification_number,
+                    res_driver.get("error") or "sin datos",
+                ))
+            nombre = (res_driver.get("data") or {}).get("razon_social") or \
+                (res_driver.get("data") or {}).get("nombre")
+            if nombre and self.l10n_ec_driver_id.name != nombre:
+                self.l10n_ec_driver_id.write({"name": nombre})
+                messages.append(_("Chofer verificado en el SRI: %s.") % nombre)
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Datos de guía obtenidos de fuentes oficiales"),
+                "message": " ".join(messages),
+                "type": "success",
+                "sticky": False,
+            },
+        }
+
+    # ------------------------------------------------------------------
     # Transmission (reuses l10n_ec_edi signer + SOAP client)
     # ------------------------------------------------------------------
     def action_send_guia_sri(self):

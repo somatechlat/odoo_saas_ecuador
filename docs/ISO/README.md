@@ -135,3 +135,13 @@ datos, reglas con ID y fuente legal, flujos, tools MCP, tests/aceptación,
 honestidad). ISO-EC-19 = catálogo de integraciones (servicios web/portales
 EC) consumido por todas. ISO-EC-30 = requisitos de mercado local verificados
 contra el código (fuente: `annexes/BM-L10N-EC-MARKET-2026-002.md`).
+
+### Evidencia de campaña (`docs/EVIDENCIA/`)
+Artefactos medidos de las campañas de verificación en vivo (SRI celcer,
+portales AMT/ATM/ANT), sin datos reescritos:
+- `CAMPANA_V1_SERVICIOS_REGISTRO_2026-12-09.md` — verificación en vivo de
+  los cuatro servicios de registro vehicular (placa, citaciones, rubros,
+  certificado RTV) con estados honestos por fuente.
+- `CAMPANA_V1_NC04_GUIA06_2026-12-09.md` — NC 04 AUTORIZADA (clave/autorización,
+  XML firmado verificado limpio) y puerta de datos de guía 06 (vehículo
+  enriquecido vía AMT; cédula de chofer bloqueada por SRI 404).

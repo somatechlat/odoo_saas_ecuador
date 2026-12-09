@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "codRetorno": "0001",
+  "responseLength": 1,
+  "responseCount": 1,
+  "message": "TRANSACCION EXITOSA",
+  "retorno": {
+    "revision": {
+      "codRevision": "00000000",
+      "numCertificado": "00000000",
+      "numAdhesivo": "00000000",
+      "fechaEmision": "0000-00-00",
+      "centroRevision": "",
+      "numRevision": "00000000-01",
+      "numConvocatoria": "1",
+      "fechaVencimientoRt": "2026-12-31",
+      "fechaPrimeraRevision": "0000-00-00",
+      "kilometraje": "0",
+      "institucion": "",
+      "convo2": "1",
+      "estadoRevision": "NO SE PRESENTÓ"
+    },
+    "defectosMecatronicos": [],
+    "defectosVisuales": [],
+    "defectosMedibles": [],
+    "total": {
+      "tipo1": 0,
+      "tipo2": 0,
+      "tipo3": 0
+    }
+  }
+}

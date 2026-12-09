@@ -106,13 +106,24 @@ consultar siempre ANT + GAD (multas no sincronizadas).
 | Agregadores de datos | solo si el usuario aprueba (opcional futuro) | excluido hoy |
 | Bancos | convenio G-1 para certificación de layouts | pendiente decisión |
 
-## 5. Decisiones pendientes del usuario
-1. **G-1** convenio con banco piloto (certificación CM) — necesario en S2.
-2. **T-2** tasas de comisión del mercado (O-2) — S8.
-3. **S-1…S-3** partición Odoo/SFT (aguarda ACK MiMo-SFT).
-4. **POD v1** (recomendado firma+foto+temperatura) — confirmar en S7.
-5. **O-7** opinión legal para transporte de cannabis — antes de PV-02.
-6. **Archivo .p12 de CADENA PEÑA** para ejecutar V-1.0.3+ (hoy).
+## 5. Decisiones del usuario (2026-12-09)
+1. **G-1 RESUELTO:** bancos piloto de certificación CM = **Banco Pichincha +
+   Banco del Pacífico** (ambos; motor parametrizado ISO-EC-21 cubre ambos
+   layouts).
+2. **POD v1 APROBADO** = firma + foto + temperatura (S7).
+3. **FREEZE DE CÓDIGO LEVANTADO** por el usuario (2026-12-09): mandato
+   "desarrollar todo lo necesario para ser el mejor software de Ecuador,
+   sin dejar nada para después, probando todo".
+4. **.p12 CADENA PEÑA entregado y verificado** (password correcta; CN
+   CADENA PENA ADRIAN RAFAEL, vigencia 2026-09-02 → 2027-09-02).
+5. **T-2** tasas de comisión del mercado (O-2) — pendiente, S8.
+6. **S-1…S-3** partición Odoo/SFT (aguarda ACK MiMo-SFT).
+7. **O-7** opinión legal para transporte de cannabis — antes de PV-02.
+
+**Datos SRI verificados en vivo (2026-12-09, consolidado):** CANNACHAIN S.A.S.
+(1793125212001) ACTIVA, SOCIEDAD, obligada a contabilidad, régimen GENERAL;
+CADENA PEÑA ADRIAN RAFAEL (1713488185001) ACTIVO, PERSONA NATURAL, **no
+obligado a contabilidad**, RIMPE GENERAL — escenario exacto Mercado Soma.
 
 ## 6. Verificación y evidencia
 Cada paso de Fase 0 deja evidencia (logs, XML/RIDE anonimizados, capturas de

@@ -14,10 +14,86 @@ try:
     from zeep.transports import Transport
     from zeep.exceptions import Fault
     import requests
-except ImportError:
-    logging.getLogger(__name__).warning("Zeep library not installed")
+
+    _ZEEP_IMPORT_ERROR = None
+except ImportError as _zeep_exc:
+    # Fallo ruidoso (NFR-07): _get_client() reporta el error real; aquí NO se
+    # silencia nada con un stub.
+    Client = Settings = Transport = Fault = None
+    requests = None
+    _ZEEP_IMPORT_ERROR = _zeep_exc
 
 _logger = logging.getLogger(__name__)
+
+# Dureza XML exigida contra billion-laughs / entity expansion (P3-5). Cada
+# versión de zeep expone parámetros distintos (p.ej. 4.2.1 tiene
+# ``forbid_entities``/``forbid_external`` y NO ``resolve_entities``); se
+# construye Settings con la firma EXACTA de la zeep instalada.
+_ZEEP_HARDENING = {
+    "strict": False,
+    "xml_huge_tree": False,
+    "resolve_entities": False,
+    "forbid_entities": True,
+    "forbid_external": True,
+    "forbid_dtd": True,
+}
+# Sin al menos uno de estos controles la instalación NO es segura: se
+# rechaza en vez de conectar con expansion de entidades habilitada.
+_ZEEP_ENTITY_CONTROL = ("resolve_entities", "forbid_entities")
+
+
+def normalize_sri_datetime(value):
+    """Normaliza fechas del SRI a ``datetime`` naive UTC.
+
+    zeep devuelve ``fechaAutorizacion`` como datetime CON zona horaria
+    (p.ej. 2026-12-09 12:23:46-05:00); asignarla a un ``fields.Datetime``
+    de Odoo lanza ``ValueError: Datetime field expects a naive datetime``
+    (defecto real detectado en la campaña V-1 contra celcer, 2026-12-09).
+    Conversión: a UTC y sin tzinfo (convención Odoo). Los valores que no
+    son ``datetime`` pasan sin tocar: aquí no se inventa nada.
+    """
+    if value is None:
+        return None
+    import datetime as _dt
+
+    if not isinstance(value, _dt.datetime):
+        return value
+    if value.tzinfo is not None:
+        return value.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def zeep_settings():
+    """``zeep.Settings`` con la dureza XML completa soportada por la versión
+    instalada de zeep.
+
+    Las versiones de zeep cambian su API de ``Settings``; pasar un kwarg
+    desconocido lanza ``TypeError`` (defecto real detectado en la campaña
+    V-1 contra celcer, 2026-12-09). Se filtra por firma y se exige control
+    de entidades: si la zeep instalada no lo ofrece, error ruidoso.
+    """
+    if Settings is None:
+        raise UserError(
+            _(
+                "La librería 'zeep' no está instalada en el servidor Odoo. "
+                "No se puede hablar SOAP con el SRI. Error de importación: %s"
+            )
+            % (_ZEEP_IMPORT_ERROR or "desconocido")
+        )
+    import inspect
+
+    params = inspect.signature(Settings.__init__).parameters
+    applied = {k: v for k, v in _ZEEP_HARDENING.items() if k in params}
+    if not any(k in applied for k in _ZEEP_ENTITY_CONTROL):
+        raise UserError(
+            _(
+                "La versión instalada de 'zeep' no permite desactivar la "
+                "expansión de entidades XML (Settings sin %s). Riesgo de "
+                "billion-laughs: no se conecta al SRI."
+            )
+            % "/".join(_ZEEP_ENTITY_CONTROL)
+        )
+    return Settings(**applied)
 
 
 class SriService(models.AbstractModel):
@@ -28,14 +104,25 @@ class SriService(models.AbstractModel):
         """
         Factory method to create a Zeep Client with proper timeouts and settings.
         """
+        if Client is None or Transport is None:
+            raise UserError(
+                _(
+                    "La librería 'zeep' no está instalada en el servidor Odoo. "
+                    "No se puede hablar SOAP con el SRI. Error de importación: %s"
+                )
+                % (_ZEEP_IMPORT_ERROR or "desconocido")
+            )
         try:
-            # P3-5: xml_huge_tree=False + resolve_entities=False — harden
+            # P3-5: xml_huge_tree=False + entidades desactivadas — harden
             # against billion-laughs / entity-expansion bombs in XML.
-            # SRI responses are small documents; no huge-tree need.
-            settings = Settings(strict=False, xml_huge_tree=False,
-                                resolve_entities=False)
+            # SRI responses are small documents; no huge-tree need. La firma
+            # exacta de la zeep instalada la resuelve zeep_settings().
             transport = Transport(timeout=30, operation_timeout=30)
-            return Client(wsdl=url, settings=settings, transport=transport)
+            return Client(
+                wsdl=url, settings=zeep_settings(), transport=transport
+            )
+        except UserError:
+            raise
         except Exception as e:
             raise UserError(
                 _("Could not connect to SRI WSDL at %s. Error: %s") % (url, str(e))
@@ -152,7 +239,10 @@ class SriService(models.AbstractModel):
 
         result = {
             "status": state,
-            "date": getattr(auth, "fechaAutorizacion", None),
+            # Naive UTC: los fields.Datetime de Odoo rechazan tz-aware.
+            "date": normalize_sri_datetime(
+                getattr(auth, "fechaAutorizacion", None)
+            ),
             "xml": getattr(auth, "comprobante", None),
             # Número de autorización del SRI: requisito legal del RIDE
             # (Anexo 3 RDE) y de la trazabilidad del comprobante.
